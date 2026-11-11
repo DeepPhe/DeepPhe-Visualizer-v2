@@ -137,3 +137,48 @@ What is left after the network is done (about 1 s) is client rendering of the ch
 
 ### Equivalence
 Per card (text, patient dots, row count, selected rows, disabled rows) after each of: select third card, select seventh, deselect seventh, deselect third. Old and new: 0 of 65 cards differ in all four steps. Card heights come out as 194 or 212 px depending on the run, for the old build as well (layout timing), so heights are not compared. Hashes also depend on the viewport size.
+
+## Collapsible sections (2026-11-11)
+
+Goal: let the user fold filter sections, with the concept cards folded by default, and make a folded section cost nothing: no cards mounted, no row counts asked.
+
+### What a "section" is
+The page has no separate concept sections: a filter set mixes attribute and concept cards (only "Uncategorized Concepts" is concepts alone). So:
+- every filter set is a section (id = the set id; omop and attribute/concept sets with the same id, such as cancer-type, are one section because the second is drawn inside the first);
+- a set with concept cards among other cards also has a **concept group**, id `<set id>#concepts`, with its own button; the concept cards stay in the set's grid, so with everything open the page is laid out exactly as before;
+- default rule (`collapsibleSections.js`): concept groups and concept-only sets are collapsed, everything else open. A set's `defaultExpanded: false` would collapse it too (none is configured).
+
+### Behaviour
+- Header: the label is a `button` inside the `h2` with `aria-expanded`, `aria-controls` (the section's grid id) and a chevron. The concept group has a second, small button ("Concepts", or "Concepts: 5 cards, 2 selected" when folded). A folded section shows "N cards" and "N selected", counted from the selection state, not from counts. Buttons are real `button`s, so Enter and Space work; focus shows an outline.
+- Persistence: `localStorage` key `dphe.filters.collapsedSections.v1`, `{ "<id>": true|false }` (every user choice, both ways). Every read and write is in try/catch, a damaged value is ignored, ids that no longer exist are ignored, sections that are new use the default rule.
+- Folded = not drawn: only the header is rendered (no Masonry, no layout planning, no card measurement, no reveal-gate wait). Selections stay in `activeFilters`, so they keep filtering every other card, the chips and the patient list.
+- Row counts: the count effect works on `visibleChartClassRows` (cards that are drawn), so collapse state is part of the pass signature. Opening a section adds only its rows to the next pass; the rows of the open sections come from the row-count cache.
+- Cache and in-flight work (`filters.jsx`): a chunk that arrives after its pass was replaced is no longer dropped but written to the cache (the new pass finds it there); rows the cache answers are shown at once while the rest is fetched, so other sections' numbers do not fall back to plain counts. This is tested (the test fails without the cache write).
+- Outer layout: the lanes are balanced into columns from measured heights. After the user folds or unfolds a section the lanes keep their columns (`buildFixedColumnMasonryLayout`) instead of being balanced again, so nothing else jumps. A change of data, density or column count balances again.
+- Not done: the optional "Expand all / Collapse all" in the toolbar.
+
+### A/B on deep (production builds, back to back, load average 3.4-4.8, iframe harness at 800x470, fresh frame per run)
+Old = `33355e8`, new = `380bdce`, defaults (concepts folded), three alternating runs, median in brackets.
+
+| step | old | new |
+|---|---|---|
+| ready ("Loading filters" gone), ms | 3833, 4472, 4317 (4317) | 2603, 2233, 2065 (2233) |
+| main thread blocked until ready, ms | 3141, 3745, 3592 (3592) | 1853, 1749, 781 (1749) |
+| blocked in 12 s, ms | 3431, 4431, 4241 (4241) | 2089, 2065, 1738 (2065) |
+| count batches at load / response bytes | 7 / 376-399 KB | 4 / 148-150 KB |
+| select third card: first numerators / all, ms | 2090, 2060, 1600 / 3576, 3585, 3508 (2060 / 3576) | 1821, 1733, 1796 / same (1796) |
+| select seventh: first / all, ms | 213, 205, 213 / 2147, 2097, 2171 (213 / 2147) | 119, 120, 123 / 927, 990, 913 (120 / 927) |
+| deselect seventh: all, ms | 2561, 2597, 2652 (2597) | 1122, 1129, 1073 (1122) |
+| blocked after the three clicks (median), ms | 2633 / 1240 / 1839 | 1471 / 604 / 1013 |
+| batches per click | 11, 10, 10 | 6, 5, 0 (deselect was answered from the cache) |
+
+Opening the staging concept group (5 cards, a selection active), three runs: cards on screen after 207, 197, 178 ms (197), all numbers and dots after 490, 492, 542 ms (492), 2 batches, 180-210 ms blocked. With every section open the new build matches the old one (one run: ready 4202 ms, blocked 2690 ms at ready, 7 batches, same click timings), so the saving comes from the cards that are not drawn.
+
+### Equivalence (per-card hash of text outside the rows, the first six rows' text, patient dots, selected and disabled flags, number of selected rows; keyed by section and title)
+How many rows are drawn depends on the card height, which varies run to run, so only the first six rows are hashed. Old build against itself: 65 of 65 equal.
+- All sections open (new) against old, after load and after each of select Gender, select Topography major, deselect it, deselect Gender: 65 of 65 equal in all five states.
+- Defaults (new) against old, same five states: the 31 cards that are drawn are equal in all five states (the 34 concept cards are not drawn).
+- Select a Lymph Node row with everything open (65 of 65 equal), fold the staging concept group (the other 60 equal), then fold Pathology & Grade as well (the other 56 equal).
+
+### Rollback
+Live: viz `380bdce`, API `4fccadf` (unchanged). Previous: viz `33355e8`. Switch back by setting `VIZ_TAG=33355e8` in `~/viz-serve/.env` and `docker compose up -d viz`.
