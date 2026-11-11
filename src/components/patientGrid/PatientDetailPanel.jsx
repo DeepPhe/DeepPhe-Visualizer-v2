@@ -215,7 +215,7 @@ function DetailPanel({ row, onPatientOpen }) {
             <Slider
               size="small"
               value={confidenceThreshold}
-              min={50}
+              min={0}
               max={100}
               step={5}
               onChange={(_event, value) => setConfidenceThreshold(Array.isArray(value) ? value[0] : value)}

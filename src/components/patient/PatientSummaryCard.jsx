@@ -296,10 +296,10 @@ export default function PatientSummaryCard({
     Number(controlledConfidenceThreshold)
   );
   const confidenceThreshold = hasControlledConfidenceThreshold
-    ? Math.min(100, Math.max(50, Number(controlledConfidenceThreshold)))
+    ? Math.min(100, Math.max(0, Number(controlledConfidenceThreshold)))
     : internalConfidenceThreshold;
   const handleConfidenceThresholdChange = (nextValue) => {
-    const normalizedValue = Math.min(100, Math.max(50, Number(nextValue) || 50));
+    const normalizedValue = Math.min(100, Math.max(0, Number(nextValue) || 0));
     if (!hasControlledConfidenceThreshold) {
       setInternalConfidenceThreshold(normalizedValue);
     }
@@ -416,13 +416,13 @@ export default function PatientSummaryCard({
                   >
                     Confidence:{" "}
                     <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                      {"50%"}
+                      {"0%"}
                     </Box>
                   </Typography>
                   <Slider
                     size="small"
                     value={confidenceThreshold}
-                    min={50}
+                    min={0}
                     max={100}
                     step={5}
                     onChange={(_event, value) =>

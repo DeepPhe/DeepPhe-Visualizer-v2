@@ -195,7 +195,7 @@ describe("PatientGrid detail panel actions", () => {
       expect(slider).not.toBeNull();
     });
 
-    expect(slider.getAttribute("min")).toBe("50");
+    expect(slider.getAttribute("min")).toBe("0");
     expect(slider.getAttribute("max")).toBe("100");
     expect(slider.value).toBe("50");
     expect(container.textContent).toContain("Confidence: >=50%");

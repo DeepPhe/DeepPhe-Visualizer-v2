@@ -90,7 +90,120 @@ function SyncedConfidenceHarness() {
   );
 }
 
+function findButton(container, label) {
+  return (
+    [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.trim() === label
+    ) || null
+  );
+}
+
+function clickButton(container, label) {
+  act(() => {
+    findButton(container, label).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
+// Selected chips render a 2px border and bold label.
+function selectedChipCount(container) {
+  return [...container.querySelectorAll(".MuiChip-root")].filter(
+    (chip) => getComputedStyle(chip).fontWeight === "700"
+  ).length;
+}
+
+function chipCount(container) {
+  return container.querySelectorAll(".MuiChip-root").length;
+}
+
 describe("PatientDocumentViewerCard", () => {
+  test("confidence slider and histogram span 0 to 100", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+      />
+    );
+    const slider = container.querySelector('input[aria-label="Document viewer confidence percent"]');
+    expect(slider.getAttribute("min")).toBe("0");
+    expect(slider.getAttribute("max")).toBe("100");
+    expect(slider.value).toBe("100");
+    expect(container.textContent).toContain("Confidence: 0%");
+    unmount();
+  });
+
+  test("low-confidence mentions appear when the slider reaches 0", () => {
+    const lowDocument = {
+      ...buildDocumentPayload(),
+      mentions: [
+        { id: "m-neoplasm", begin: 0, end: 5, confidence: 0.95, negated: false },
+        { id: "m-side", begin: 9, end: 13, confidence: 0.2, negated: false },
+      ],
+    };
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={lowDocument}
+        concepts={buildConceptPayload()}
+        confidenceThreshold={50}
+      />
+    );
+    expect(container.querySelectorAll('button[aria-label^="Mention "]').length).toBe(1);
+    unmount();
+
+    const again = renderComponent(
+      <PatientDocumentViewerCard
+        document={lowDocument}
+        concepts={buildConceptPayload()}
+        confidenceThreshold={0}
+      />
+    );
+    expect(again.container.querySelectorAll('button[aria-label^="Mention "]').length).toBe(2);
+    again.unmount();
+  });
+
+  test("Clear empties the selection and Select all restores it (uncontrolled)", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+      />
+    );
+    expect(chipCount(container)).toBe(2);
+    expect(selectedChipCount(container)).toBe(2);
+    clickButton(container, "Clear");
+    expect(selectedChipCount(container)).toBe(0);
+    clickButton(container, "Select all");
+    expect(selectedChipCount(container)).toBe(2);
+    unmount();
+  });
+
+  test("defaults to all selected and Select all/Clear report up in controlled mode", () => {
+    const handleChange = jest.fn();
+    function Harness() {
+      const [ids, setIds] = React.useState([]);
+      return (
+        <PatientDocumentViewerCard
+          document={buildDocumentPayload()}
+          concepts={buildConceptPayload()}
+          selectedConceptIds={ids}
+          onSelectedConceptIdsChange={(next) => {
+            handleChange(next);
+            setIds(next);
+          }}
+        />
+      );
+    }
+    const { container, unmount } = renderComponent(<Harness />);
+    expect(handleChange).toHaveBeenCalledWith(["c-neoplasm", "c-side"]);
+    expect(selectedChipCount(container)).toBe(2);
+    clickButton(container, "Clear");
+    expect(handleChange).toHaveBeenLastCalledWith([]);
+    expect(selectedChipCount(container)).toBe(0);
+    clickButton(container, "Select all");
+    expect(handleChange).toHaveBeenLastCalledWith(["c-neoplasm", "c-side"]);
+    expect(selectedChipCount(container)).toBe(2);
+    unmount();
+  });
+
   test("synchronizes its confidence filter with the patient summary slider", () => {
     const { container, unmount } = renderComponent(<SyncedConfidenceHarness />);
 
@@ -119,22 +232,23 @@ describe("PatientDocumentViewerCard", () => {
 
     act(() => {
       histogram.parentElement.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 228 })
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 289 })
       );
     });
 
     const summarySlider = container.querySelector(
       'input[aria-label="Minimum finding confidence percent"]'
     );
+    expect(summarySlider.getAttribute("min")).toBe("0");
     expect(summarySlider.value).toBe("80");
     expect(documentViewerSlider.value).toBe("80");
     expect(container.textContent).toContain("Confidence: 80%");
     const histogramLabels = [...histogram.querySelectorAll("text")].map(
       (label) => label.textContent
     );
-    expect(histogramLabels).toContain("50%");
+    expect(histogramLabels).toContain("0%");
     expect(histogramLabels).toContain("100%");
-    expect(histogramLabels).not.toContain("10%");
+    expect(histogramLabels).toContain("10%");
 
     const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
       window.HTMLInputElement.prototype,
@@ -293,7 +407,7 @@ describe("PatientDocumentViewerCard", () => {
     unmount();
   });
 
-  it("shows no concept selection without a fact selection", () => {
+  it("selects every concept by default and offers Select all next to Clear", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentViewerCard
         document={buildDocumentPayload()}
@@ -302,10 +416,9 @@ describe("PatientDocumentViewerCard", () => {
     );
 
     try {
-      const hasClear = [...container.querySelectorAll("button")].some(
-        (button) => button.textContent.trim() === "Clear"
-      );
-      expect(hasClear).toBe(false);
+      expect(findButton(container, "Clear")).not.toBeNull();
+      expect(findButton(container, "Select all")).not.toBeNull();
+      expect(selectedChipCount(container)).toBe(2);
     } finally {
       unmount();
     }
