@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import PropTypes from "prop-types";
+import { profilePropsComparator } from "../utils/renderProfile";
 import { Box, Tooltip, Typography, useTheme } from "@mui/material";
 import PatientSummaryTooltip from "./PatientSummaryTooltip";
 import BarFilterHeader from "./horizontalBarFilter/BarFilterHeader";
@@ -1330,4 +1331,4 @@ HorizontalBarFilter.propTypes = {
 // memoization, any state change in FiltersView re-rendered every chart. For
 // this to be effective the parent must pass stable prop identities (callbacks
 // and array props), which FiltersView now does.
-export default memo(HorizontalBarFilter);
+export default memo(HorizontalBarFilter, profilePropsComparator("HorizontalBarFilter"));
