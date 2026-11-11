@@ -57,13 +57,23 @@ import FilterSectionCard from "./filters/FilterSectionCard";
 import FilterDetailModal from "./filters/FilterDetailModal";
 import ThemeBuilderDialog from "./filters/ThemeBuilderDialog";
 import FiltersToolbar from "./filters/FiltersToolbar";
+import FilterSectionHeader from "./filters/FilterSectionHeader";
+import {
+  buildCollapsibleSections,
+  getConceptGroupId,
+  getHiddenCardKeys,
+  getSectionDrawState,
+  readCollapseOverrides,
+  resolveCollapsedSectionIds,
+  writeCollapseOverrides,
+} from "./filters/collapsibleSections";
 import {
   FILTER_CARD_MIN_WIDTH_PX,
   FILTER_SECTION_COLUMN_CAP_BY_BREAKPOINT,
-  FILTER_SECTION_LABEL_SX,
   FILTER_SECTION_LANE_MIN_WIDTH_PX,
   FILTER_SECTION_LAYOUT_COLUMNS,
   buildBalancedMasonryLayout,
+  buildFixedColumnMasonryLayout,
   capColumnsByWidth,
   getFilterSetCardColumnsByBreakpoint,
   getFilterSetPriorityIndex,
@@ -718,6 +728,33 @@ function FiltersViewContent() {
     omopFilterSets,
     shouldInjectCohortOverviewAttributes,
   ]);
+
+  // Collapsible sections. Concept cards start collapsed, everything else open; the user's choices
+  // are saved per browser. A collapsed section draws no cards and asks for no row counts.
+  const [collapseOverrides, setCollapseOverrides] = useState(() => readCollapseOverrides());
+  const collapseOverridesRef = useRef(collapseOverrides);
+  const collapsibleSections = useMemo(
+    () => buildCollapsibleSections([...omopFilterSets, ...attributeConceptFilterSets]),
+    [attributeConceptFilterSets, omopFilterSets]
+  );
+  const collapsedSectionIds = useMemo(
+    () => resolveCollapsedSectionIds(collapsibleSections, collapseOverrides),
+    [collapseOverrides, collapsibleSections]
+  );
+  const hiddenCardKeys = useMemo(
+    () => getHiddenCardKeys(collapsibleSections, collapsedSectionIds),
+    [collapsedSectionIds, collapsibleSections]
+  );
+  // Set when the user folds or unfolds a section: the sections already placed keep their columns
+  // instead of being balanced again, so nothing else on the page jumps.
+  const keepOuterColumnsRef = useRef(false);
+  const handleSectionToggle = useCallback((sectionId, isCollapsedNow) => {
+    keepOuterColumnsRef.current = true;
+    const nextOverrides = { ...collapseOverridesRef.current, [sectionId]: !isCollapsedNow };
+    collapseOverridesRef.current = nextOverrides;
+    writeCollapseOverrides(nextOverrides);
+    setCollapseOverrides(nextOverrides);
+  }, []);
   const orderedOmopClasses = useMemo(
     () => omopFilterSets.flatMap((filterSet) => filterSet.filters.map((filter) => filter.key)),
     [omopFilterSets]
@@ -878,6 +915,14 @@ function FiltersViewContent() {
     orderedConceptClasses,
     orderedOmopClasses,
   ]);
+  // The row-count pass only covers cards that are drawn.
+  const visibleChartClassRows = useMemo(
+    () =>
+      hiddenCardKeys.size === 0
+        ? chartClassRows
+        : chartClassRows.filter(({ type, className }) => !hiddenCardKeys.has(`${type}:${className}`)),
+    [chartClassRows, hiddenCardKeys]
+  );
   const isLoading = omopData.isLoading;
   const isAttributeLoading = attributeData.isLoading;
   const isConceptLoading = conceptData.isLoading;
@@ -983,7 +1028,7 @@ function FiltersViewContent() {
     const staticPatientIdsByRowKey = {};
     const countRequests = [];
 
-    chartClassRows.forEach(({ type, className, data }) => {
+    visibleChartClassRows.forEach(({ type, className, data }) => {
       const classData = Array.isArray(data) ? data : [];
       const filtersExcludingClass = activeFilters.filter((filter) => !isSameFilterClass(filter, type, className));
       const shouldQueryIncludedCounts = hasSelections && filtersExcludingClass.length > 0;
@@ -1191,17 +1236,29 @@ function FiltersViewContent() {
       orderCountRequestsForDisplay(uncachedRequests, getOnScreenCardKeys(cardMeasureRefs.current));
 
       // Apply cached results immediately.
+      const cachedCountsByRowKey = {};
+      const cachedPatientIdsByRowKey = {};
       for (const { request, payload } of cachedResults) {
         const { rowKey, fallbackCount, includePatientIds } = request;
         const resolvedCount = payload.count;
         nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
           ? Math.max(0, Math.round(resolvedCount))
           : fallbackCount;
+        cachedCountsByRowKey[rowKey] = nextCountsByRowKey[rowKey];
         if (includePatientIds) {
           const resolvedPatientIds = normalizeInstanceValues(payload.patientIds);
           if (resolvedPatientIds.length > 0) {
             nextPatientIdsByRowKey[rowKey] = resolvedPatientIds;
+            cachedPatientIdsByRowKey[rowKey] = resolvedPatientIds;
           }
+        }
+      }
+      // When the rest has to come over the network (a section was just opened, or a filter changed
+      // and only some rows were asked before), the rows the cache answers show their numbers now.
+      if (uncachedRequests.length > 0 && cachedResults.length > 0 && isActive) {
+        setIncludedCountByRowKey((previousCounts) => ({ ...previousCounts, ...cachedCountsByRowKey }));
+        if (Object.keys(cachedPatientIdsByRowKey).length > 0) {
+          setIncludedPatientIdsByRowKey((previousIds) => ({ ...previousIds, ...cachedPatientIdsByRowKey }));
         }
       }
 
@@ -1267,6 +1324,20 @@ function FiltersViewContent() {
         };
         const handleBatchChunk = (start, chunkResults) => {
           if (!isCurrentPass()) {
+            // A newer pass replaced this one (a section was opened, or the filters changed) while
+            // this chunk was in flight. Do not show it, but keep the answers: the new pass asks for
+            // many of the same rows and finds them in the cache instead of asking again.
+            chunkResults.forEach((result, offset) => {
+              try {
+                const { cacheKey } = uncachedRequests[start + offset];
+                if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
+                  rowCountResultCacheRef.current.clear();
+                }
+                rowCountResultCacheRef.current.set(cacheKey, normalizeCountResponse(result));
+              } catch {
+                // An unreadable answer is simply asked for again.
+              }
+            });
             return;
           }
           chunkResults.forEach((result, offset) => {
@@ -1402,7 +1473,6 @@ function FiltersViewContent() {
     activeFilters,
     ageAtDxSelectionMode,
     ageDecileInstanceMap,
-    chartClassRows,
     clientFilterIndex,
     hasSelections,
     isAttributeLoading,
@@ -1410,6 +1480,7 @@ function FiltersViewContent() {
     isLoading,
     markInitialIncludedCountsReady,
     rollupInstanceMapByClass,
+    visibleChartClassRows,
   ]);
 
   // Declared after the row-count effect so it runs after it, in the same flush: by now that effect has
@@ -1734,6 +1805,9 @@ function FiltersViewContent() {
       return undefined;
     }
 
+    // A new run of this effect means the layout inputs changed (data, density, column count), so
+    // the sections are balanced again from scratch.
+    keepOuterColumnsRef.current = false;
     const spacingPx = isCompactPlusDensity ? stackGapPx : isCompactDensity ? 8 : 16;
     const canScheduleFrame =
       typeof requestAnimationFrame === "function" &&
@@ -1749,12 +1823,17 @@ function FiltersViewContent() {
           id: child.getAttribute("data-filter-set-id"),
           height: child.getBoundingClientRect().height,
         }));
-      const nextLayout = buildBalancedMasonryLayout(
+      const balancedLayout = buildBalancedMasonryLayout(
         items,
         resolvedFilterSectionLayoutColumns,
         spacingPx
       );
       setBalancedOuterLayout((previous) => {
+        // After the user folds or unfolds a section the other sections keep their columns.
+        const fixedLayout = keepOuterColumnsRef.current
+          ? buildFixedColumnMasonryLayout(items, previous.columnById, resolvedFilterSectionLayoutColumns, spacingPx)
+          : null;
+        const nextLayout = fixedLayout || balancedLayout;
         const previousEntries = Object.entries(previous.columnById);
         const nextEntries = Object.entries(nextLayout.columnById);
         const sameColumns =
@@ -3208,10 +3287,13 @@ function FiltersViewContent() {
       pageBreakInside: "avoid",
       WebkitColumnBreakInside: "avoid",
       boxSizing: "border-box",
-      "& .filter-set > h2": {
+      "& .filter-set > .filter-set-header": {
         minHeight: isCompactDensity ? 18 : 22,
-        lineHeight: 1.15,
         mb: isCompactDensity ? 0.25 : 0.5,
+      },
+      "& .filter-set-header > h2": {
+        lineHeight: 1.15,
+        mb: 0,
         color: "text.secondary",
       },
       "& .filter-card-open-button": {
@@ -3237,6 +3319,43 @@ function FiltersViewContent() {
         : custom.iconHoverBg || theme.palette.action.hover,
     },
   });
+  const getSelectedValueCount = (filter) => {
+    const filterType = String(filter.type || "").toLowerCase();
+    const selectedByClass =
+      filterType === "concepts"
+        ? selectedConceptValuesByClass
+        : filterType === "omop"
+          ? selectedOmopValuesByClass
+          : selectedAttributeValuesByClass;
+    return selectedByClass[filter.key]?.length || 0;
+  };
+  const getSectionContentId = (sectionId) => `filter-section-content-${sectionId}`;
+  // The heading of a section: its label folds the whole section, and a section with concept cards
+  // among others gets a second button for just those. The counts come from the selection state.
+  const renderSectionHeader = (filterSet, allFilters, drawState) => {
+    const conceptFilters = allFilters.filter((filter) => String(filter.type || "").toLowerCase() === "concepts");
+    const conceptGroup =
+      conceptFilters.length > 0 && conceptFilters.length < allFilters.length
+        ? {
+            id: getConceptGroupId(filterSet.id),
+            isCollapsed: drawState.isConceptGroupCollapsed,
+            cardCount: conceptFilters.length,
+            selectedCount: conceptFilters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0),
+          }
+        : null;
+    return (
+      <FilterSectionHeader
+        sectionId={filterSet.id}
+        label={filterSet.label}
+        contentId={getSectionContentId(filterSet.id)}
+        isCollapsed={drawState.isSetCollapsed}
+        onToggle={handleSectionToggle}
+        cardCount={allFilters.length}
+        selectedCount={allFilters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0)}
+        conceptGroup={conceptGroup}
+      />
+    );
+  };
   // Helper: render the inner attribute cards (the children of the
   // .filter-section-grid Box) for a given attribute filter-set. Used both by
   // renderAttributeFilterSet (which wraps these in a Stack with its own
@@ -3472,7 +3591,37 @@ function FiltersViewContent() {
     return orderedClassNames.map((className) => renderedCardsByClassName.get(className));
   };
 
-  const renderOmopFilterSet = (filterSet, keyPrefix = "omop", { inlineAttributeFilterSets = [] } = {}) => {
+  const renderOmopFilterSet = (
+    filterSet,
+    keyPrefix = "omop",
+    { inlineAttributeFilterSets: allInlineAttributeFilterSets = [] } = {}
+  ) => {
+    const allSectionFilters = [
+      ...filterSet.filters,
+      ...allInlineAttributeFilterSets.flatMap((set) => set.filters || []),
+    ];
+    const drawState = getSectionDrawState(filterSet.id, allSectionFilters, collapsedSectionIds);
+    const sectionHeader = renderSectionHeader(filterSet, allSectionFilters, drawState);
+    if (drawState.isSetCollapsed) {
+      return (
+        <Stack
+          key={`${keyPrefix}:${filterSet.id}`}
+          className="filter-set"
+          data-collapsed="true"
+          sx={{ minWidth: 0 }}
+        >
+          {sectionHeader}
+        </Stack>
+      );
+    }
+    const inlineAttributeFilterSets = drawState.isConceptGroupCollapsed
+      ? allInlineAttributeFilterSets
+          .map((set) => ({
+            ...set,
+            filters: (set.filters || []).filter((filter) => String(filter.type || "").toLowerCase() !== "concepts"),
+          }))
+          .filter((set) => set.filters.length > 0)
+      : allInlineAttributeFilterSets;
     const renderedFilters = filterSet.filters;
     const classChartDataByClass = {};
     renderedFilters.forEach((filter) => {
@@ -3711,10 +3860,9 @@ function FiltersViewContent() {
         data-section-height-cap={sectionHeightCap}
         sx={getFilterSetSx(sectionHeight, sectionHeightCap)}
       >
-        <Typography component="h2" variant="caption" sx={FILTER_SECTION_LABEL_SX}>
-          {filterSet.label}
-        </Typography>
+        {sectionHeader}
         <Masonry
+          id={getSectionContentId(filterSet.id)}
           className="filter-section-grid"
           data-column-cap={JSON.stringify(omopGridColumns)}
           data-section-height-cap={sectionHeightCap}
@@ -3752,7 +3900,25 @@ function FiltersViewContent() {
     );
   };
 
-  const renderAttributeFilterSet = (filterSet, keyPrefix = "attributes") => {
+  const renderAttributeFilterSet = (fullFilterSet, keyPrefix = "attributes") => {
+    const drawState = getSectionDrawState(fullFilterSet.id, fullFilterSet.filters, collapsedSectionIds);
+    const sectionHeader = renderSectionHeader(fullFilterSet, fullFilterSet.filters, drawState);
+    if (drawState.isSetCollapsed) {
+      return (
+        <Box
+          key={`${keyPrefix}:${fullFilterSet.id}`}
+          className="filter-set"
+          data-collapsed="true"
+          sx={{ minWidth: 0 }}
+        >
+          {sectionHeader}
+        </Box>
+      );
+    }
+    const filterSet =
+      drawState.drawnFilters === fullFilterSet.filters
+        ? fullFilterSet
+        : { ...fullFilterSet, filters: drawState.drawnFilters };
     const renderedFilters = filterSet.filters;
     const classChartDataByClass = {};
     renderedFilters.forEach((filter) => {
@@ -3776,10 +3942,9 @@ function FiltersViewContent() {
           minWidth: 0,
         }}
       >
-        <Typography component="h2" variant="caption" sx={FILTER_SECTION_LABEL_SX}>
-          {filterSet.label}
-        </Typography>
+        {sectionHeader}
         <Masonry
+          id={getSectionContentId(filterSet.id)}
           className="filter-section-grid"
           data-column-cap={JSON.stringify(attributeGridColumns)}
           data-section-height-cap={sectionHeightCap}

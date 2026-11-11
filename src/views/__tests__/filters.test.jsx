@@ -151,7 +151,7 @@ function findSectionContainerByHeading(container, headingText) {
     return String(node.textContent || "").trim().toLowerCase() === targetHeadingText;
   });
 
-  return sectionHeading?.parentElement || null;
+  return sectionHeading?.closest(".filter-set") || null;
 }
 
 function findFilterSetRowBySectionHeading(container, headingText) {
