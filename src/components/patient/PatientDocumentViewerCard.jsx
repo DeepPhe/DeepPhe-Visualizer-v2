@@ -38,7 +38,7 @@ import { getReadableTextColor } from "../../utils/colorContrast";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 
 const DEFAULT_GROUP_COLOR = "#e0e0e0";
-const MIN_CONFIDENCE_PERCENT = 50;
+const MIN_CONFIDENCE_PERCENT = 0;
 const MAX_CONFIDENCE_PERCENT = 100;
 const CONFIDENCE_STEP_PERCENT = 5;
 
@@ -924,6 +924,27 @@ export default function PatientDocumentViewerCard({
     }
   }, [document?.id, enabledGroupByName, sortedGroupNames]);
 
+  // Every concept is selected (highlighted) by default when a document opens.
+  // Skipped when a fact selection is driving the highlight. Applied once per
+  // document, as soon as its concept rows are known.
+  const defaultedDocumentIdRef = useRef(null);
+  useEffect(() => {
+    const documentKey = String(document?.id ?? "");
+    if (defaultedDocumentIdRef.current === documentKey) {
+      return;
+    }
+    const allConceptIds = highlightModel.conceptRows.map((row) => row.conceptId);
+    if (allConceptIds.length === 0) {
+      return;
+    }
+    defaultedDocumentIdRef.current = documentKey;
+    if (toConceptIds(factSelection?.conceptIds).length > 0) {
+      return;
+    }
+    setSelectedConceptIds(allConceptIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [document?.id, highlightModel.conceptRows]);
+
   useEffect(() => {
     // Selecting a fact elsewhere (Cancer and Tumor Detail, Patient Summary)
     // drives the concept highlight here. When the parent owns the selection,
@@ -988,7 +1009,7 @@ export default function PatientDocumentViewerCard({
         container.scrollTop +
         (mentionRect.top - containerRect.top) -
         Math.max(16, container.clientHeight * 0.28);
-      container.scrollTo({
+      container.scrollTo?.({
         top: Math.max(0, targetTop),
         behavior: "smooth",
       });
@@ -1062,6 +1083,10 @@ export default function PatientDocumentViewerCard({
 
   const clearConceptFilter = () => {
     setSelectedConceptIds([]);
+  };
+
+  const selectAllConcepts = () => {
+    setSelectedConceptIds(highlightModel.conceptRows.map((row) => row.conceptId));
   };
 
   const handleGroupToggle = (groupName, nextEnabled) => {
@@ -1230,7 +1255,7 @@ export default function PatientDocumentViewerCard({
                   <Typography component="span" sx={{ fontSize: "inherit", whiteSpace: "nowrap" }}>
                     Confidence:{" "}
                     <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                      50%
+                      {MIN_CONFIDENCE_PERCENT}%
                     </Box>
                   </Typography>
                   <Slider
@@ -1344,6 +1369,14 @@ export default function PatientDocumentViewerCard({
                             By type
                           </ToggleButton>
                         </ToggleButtonGroup>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          onClick={selectAllConcepts}
+                          disabled={highlightModel.conceptRows.length === 0}
+                        >
+                          Select all
+                        </Button>
                         {selectedConceptIds.length > 0 ? (
                           <Button size="small" variant="outlined" onClick={clearConceptFilter}>
                             Clear

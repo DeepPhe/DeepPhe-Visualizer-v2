@@ -156,7 +156,7 @@ function normalizePatientConfidenceThreshold(value) {
   if (!Number.isFinite(numericValue)) {
     return 100;
   }
-  return Math.min(100, Math.max(50, Math.round(numericValue / 5) * 5));
+  return Math.min(100, Math.max(0, Math.round(numericValue / 5) * 5));
 }
 
 function getPatientIdFromSearchParams(searchParams) {
