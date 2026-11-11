@@ -36,6 +36,7 @@ import {
 import { normalizeClassName, summarizeInstances } from "../utils/dataProcessing";
 import { endSpan, logMilestone, startSpan } from "../utils/perfTracker";
 import { ProfileBoundary, ROOT_PROFILE_ID, countRender, useRenderCause } from "../utils/renderProfile";
+import { getOnScreenCardKeys, orderCountRequestsForDisplay } from "./filters/countRequestOrder";
 import { createIncludedRowsBuilder } from "./filters/includedRows";
 import { resolveFilterSetsWithExtras, resolveFilterSetsForAttributesAndConcepts } from "./filterSets";
 import {
@@ -131,7 +132,7 @@ const INLINE_PATIENT_IDS_THRESHOLD = 20;
 // Large enough to hold every row of the page (about 12,000 on the 4906 corpus), so a rerun with the
 // same filters is answered from the cache instead of the network.
 const ROW_COUNT_CACHE_MAX_ENTRIES = 40000;
-// While the first row-count pass streams in, results are applied at most this often.
+// While a row-count pass streams in, results are applied at most this often.
 const STREAMED_COUNTS_FLUSH_MS = 150;
 const clientFilterIndexIds = new WeakMap();
 let nextClientFilterIndexId = 1;
@@ -975,7 +976,7 @@ function FiltersViewContent() {
       const filtersExcludingClass = activeFilters.filter((filter) => !isSameFilterClass(filter, type, className));
       const shouldQueryIncludedCounts = hasSelections && filtersExcludingClass.length > 0;
 
-      classData.forEach((row) => {
+      classData.forEach((row, rowIndex) => {
         const rowLabel = String(row?.label || "").trim();
         const rowTotalCount = Number(row?.value);
         if (!rowLabel || !Number.isFinite(rowTotalCount)) {
@@ -1030,6 +1031,8 @@ function FiltersViewContent() {
 
         countRequests.push({
           rowKey,
+          cardKey: `${type}:${className}`,
+          rowIndex,
           rowRequestFilters,
           fallbackCount,
           includePatientIds: shouldRequestPatientIdsForDots,
@@ -1169,6 +1172,12 @@ function FiltersViewContent() {
         }
       }
 
+      // Ask for what the user can see first: the top rows of the cards on screen, then the rest of
+      // those cards, then every other card. The answers are applied as they arrive, so the numbers the
+      // user is looking at show up after the first round trip instead of after the last one. The
+      // order only changes when each row is asked; every row is still asked once.
+      orderCountRequestsForDisplay(uncachedRequests, getOnScreenCardKeys(cardMeasureRefs.current));
+
       // Apply cached results immediately.
       for (const { request, payload } of cachedResults) {
         const { rowKey, fallbackCount, includePatientIds } = request;
@@ -1215,19 +1224,22 @@ function FiltersViewContent() {
           }
         };
 
-        // The first pass runs while the grid is still hidden behind "Loading filters…", so its
-        // results can be applied as the chunks arrive instead of all at the end. That moves the
-        // render work (the dots) into the time spent waiting for the network, and nothing shows
-        // differently: the grid is revealed only after the whole pass is done. Later passes (the
-        // user changed a filter) still apply everything at once, so counts never show half-updated.
-        const streamsResults = !hasCompletedInitialIncludedCountsLoadRef.current;
+        // Results are applied as the chunks arrive, not all at the end, so the user sees numbers
+        // sooner. The first pass runs while the grid is still hidden behind "Loading filters…"; a
+        // later pass (the user changed a filter) updates rows in place. Either way the end state is
+        // written in full below, so it does not depend on what was streamed. Every handler checks that
+        // this pass is still the current one: a newer pass must never be overwritten by an older one.
+        const passId = countPassRef.current.id;
+        const isCurrentPass = () => isActive && countPassRef.current.id === passId;
         const streamedResultIndexes = new Set();
         let streamedCounts = {};
         let streamedPatientIds = {};
         let streamFlushTimerId = null;
+        let lastStreamFlushAt = 0;
         const flushStreamedResults = () => {
           streamFlushTimerId = null;
-          if (!isActive || hasCompletedInitialIncludedCountsLoadRef.current) {
+          lastStreamFlushAt = Date.now();
+          if (!isCurrentPass()) {
             return;
           }
           const countsToApply = streamedCounts;
@@ -1240,7 +1252,7 @@ function FiltersViewContent() {
           }
         };
         const handleBatchChunk = (start, chunkResults) => {
-          if (!streamsResults || !isActive || hasCompletedInitialIncludedCountsLoadRef.current) {
+          if (!isCurrentPass()) {
             return;
           }
           chunkResults.forEach((result, offset) => {
@@ -1253,10 +1265,11 @@ function FiltersViewContent() {
               streamedPatientIds[rowKey] = nextPatientIdsByRowKey[rowKey];
             }
           });
-          // Coalesce: several chunks often land within moments of each other, and each update
-          // costs a pass over the page.
+          // At most one update per interval: each costs a pass over the page. The first chunk after a
+          // quiet period goes out at once.
           if (streamFlushTimerId === null) {
-            streamFlushTimerId = setTimeout(flushStreamedResults, STREAMED_COUNTS_FLUSH_MS);
+            const wait = Math.max(0, lastStreamFlushAt + STREAMED_COUNTS_FLUSH_MS - Date.now());
+            streamFlushTimerId = setTimeout(flushStreamedResults, wait);
           }
         };
 
