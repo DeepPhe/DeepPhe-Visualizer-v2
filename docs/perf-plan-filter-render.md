@@ -69,3 +69,40 @@ What's already in place: `FilterSectionCard` and `HorizontalBarFilter` are `memo
 - **Same output:** the card-text hashes of old and new match, after load and after the scripted selection.
 - **Faster:** the median `readyAt` and the median blocked time both improve in back-to-back production A/B against `d3c45f9`.
 - **Deployed:** the result is live on deep (`VIZ_TAG`), or it's rolled back with numbers if it doesn't improve.
+
+## Results (2026-11-11)
+
+Commits on `perf/fewer-count-batches`: `deab329` (profiling hooks, stable rows, counts sent before the cards mount) and `a4cc1a2` (theme provider fix, streamed first count pass). `a4cc1a2` is what is live on deep.
+
+### What the profiler showed (production profiling build, same page)
+- `2abae45` before this work: 18–22 `FiltersView` commits, 521 chart renders, React time 4.5–7.7 s of 5–16 s blocked. The two biggest commits were a full re-render of all ~65 cards right after mount (1.1 s) and the same again when the counts landed (1.1–3.1 s).
+- **Root cause found with a render-cause counter:** `ThemeProvider` from `@mui/material/styles` copies the theme on every render, so every `FiltersView` commit gave every themed component (all Boxes, Tooltips, all 65 charts) a new theme and re-rendered them. That defeated the `memo`s on the cards and charts completely. Fixed by using the system `ThemeProvider` (`StableThemeProvider.jsx`, with a test that shows the material one does re-render consumers).
+- After the fixes: 26 commits but only 219 chart renders; React time about 2.7 s. Remaining cost is the first mount of ~65 charts (about 1 s, mostly one MUI `Tooltip` per visible row) and rendering the dots.
+
+### What changed
+- Profiling: `renderProfile.jsx` (Profiler, render counters, prop-diff and render-cause counters), `?profile=1` or `REACT_APP_PROFILE=1`, craco aliases `react-dom` to its profiling build when `REACT_APP_PROFILE=1`. Inert otherwise.
+- `includedRows.js`: rows and class arrays keep identity unless their count or dots changed (tests compare against the old mapping).
+- Selection, expanded-parent and sort-mode syncs return the previous state when nothing changed; empty selections share one array.
+- Compact-density label/sort arrays are cached per class.
+- The row-count pass is started before the sections mount (one extra cheap render), so the requests overlap the mount.
+- The first count pass (grid still hidden) applies chunks as they arrive, at most every 150 ms; later passes still apply everything at once. `fetchDeepPheFilterCountBatch` got an `onChunk` callback.
+
+### Not done, and why
+- Batch size and concurrency: kept 500 x 4. 500 x 8 was no better in the (very noisy) local comparison; the browser limits HTTP/1.1 to 6 connections anyway.
+- Measure-then-setState cascade (Phase 2) and Masonry (Phase 3): after the theme fix the cascade commits cost about 30-80 ms each, so left alone.
+- Not touched: `HorizontalBarFilter` internals (a `Tooltip` per row makes the first mount ~1 s; per-render normalize and sort for classes with hundreds of rows, about 18 ms each). These are the next things to look at.
+
+### A/B on deep, production builds, back to back (fresh visible tab per run; load average 3.4-4.7)
+| run | d3c45f9 readyAt / blocked | a4cc1a2 readyAt / blocked |
+|---|---|---|
+| 1 | 8032 / 4328 ms | 6667 / 2858 ms |
+| 2 | 8557 / 3318 ms | 6427 / 2944 ms |
+| 3 | 11060 / 3360 ms | 6488 / 2673 ms |
+| median | 8557 / 3360 ms | 6488 / 2858 ms |
+
+Note: `d3c45f9`'s readyAt is when the grid is shown *without* the dots for ~12,000 rows (its 6 s safety timer fires first); `a4cc1a2` shows the grid only after the counts and dots are in. Batches: 122 (d3c45f9) vs 25.
+Measuring in the Browser pane's hidden tab gave 3-5x slower and very noisy numbers for every build (timers and animation frames throttled); those runs were discarded.
+
+### Equivalence (per-card hashes of text, row count, selected rows, patient-dot IDs; plus a layout hash), live d3c45f9 vs a4cc1a2, same tab
+- After load, all dots in: content `fc0d8379c8`, layout `cbd82cd4f1` for both.
+- After selecting the first row of the third card and letting the counts settle: content `8aea01fdf7`, layout `29c97a91b0` for both.
