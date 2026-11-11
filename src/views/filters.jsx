@@ -1,4 +1,12 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Alert,
   Box,
@@ -2428,6 +2436,26 @@ function FiltersViewContent() {
     });
   }, []);
 
+  // The included counts reach the cards through a deferred copy once the page is up. A filter click
+  // then commits at once (the row highlights, the count requests start in the effect that follows),
+  // and the heavy work of redrawing ~65 cards with new numbers happens in a render React can yield
+  // from, so arriving answers and clicks are not stuck behind it. Before the first reveal the live
+  // values are used, so the grid still appears with its dots already in.
+  const deferredIncludedCountByRowKey = useDeferredValue(includedCountByRowKey);
+  const deferredIncludedPatientIdsByRowKey = useDeferredValue(includedPatientIdsByRowKey);
+  const deferredHasSelections = useDeferredValue(hasSelections);
+  const [canDeferIncludedCounts, setCanDeferIncludedCounts] = useState(false);
+  useEffect(() => {
+    if (isInitialIncludedCountsReady && !canDeferIncludedCounts) {
+      setCanDeferIncludedCounts(true);
+    }
+  }, [canDeferIncludedCounts, isInitialIncludedCountsReady]);
+  const rowsHasSelections = canDeferIncludedCounts ? deferredHasSelections : hasSelections;
+  const rowsIncludedCountByRowKey = canDeferIncludedCounts ? deferredIncludedCountByRowKey : includedCountByRowKey;
+  const rowsIncludedPatientIdsByRowKey = canDeferIncludedCounts
+    ? deferredIncludedPatientIdsByRowKey
+    : includedPatientIdsByRowKey;
+
   // One builder for all three filter types. It keeps row and class-array identity between updates, so
   // a count update only re-renders the cards whose rows actually changed (see includedRows.js).
   const includedRowsBuilderRef = useRef(null);
@@ -2452,9 +2480,9 @@ function FiltersViewContent() {
         type: "omop",
         className,
         classData,
-        hasSelections,
-        includedCountByRowKey,
-        includedPatientIdsByRowKey,
+        hasSelections: rowsHasSelections,
+        includedCountByRowKey: rowsIncludedCountByRowKey,
+        includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
 
@@ -2463,9 +2491,9 @@ function FiltersViewContent() {
     ageAtDxDecileChartData,
     ageAtDxSelectionMode,
     chartDataByClass,
-    hasSelections,
-    includedCountByRowKey,
-    includedPatientIdsByRowKey,
+    rowsHasSelections,
+    rowsIncludedCountByRowKey,
+    rowsIncludedPatientIdsByRowKey,
     orderedOmopClasses,
   ]);
   const attributeChartDataWithIncludedByClass = useMemo(() => {
@@ -2476,18 +2504,18 @@ function FiltersViewContent() {
         type: "attributes",
         className,
         classData: attributeDisplayChartDataByClass[className] || [],
-        hasSelections,
-        includedCountByRowKey,
-        includedPatientIdsByRowKey,
+        hasSelections: rowsHasSelections,
+        includedCountByRowKey: rowsIncludedCountByRowKey,
+        includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
 
     return next;
   }, [
     attributeDisplayChartDataByClass,
-    hasSelections,
-    includedCountByRowKey,
-    includedPatientIdsByRowKey,
+    rowsHasSelections,
+    rowsIncludedCountByRowKey,
+    rowsIncludedPatientIdsByRowKey,
     orderedAttributeFilterClasses,
   ]);
   const conceptChartDataWithIncludedByClass = useMemo(() => {
@@ -2498,18 +2526,18 @@ function FiltersViewContent() {
         type: "concepts",
         className,
         classData: conceptDisplayChartDataByClass[className] || [],
-        hasSelections,
-        includedCountByRowKey,
-        includedPatientIdsByRowKey,
+        hasSelections: rowsHasSelections,
+        includedCountByRowKey: rowsIncludedCountByRowKey,
+        includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
 
     return next;
   }, [
     conceptDisplayChartDataByClass,
-    hasSelections,
-    includedCountByRowKey,
-    includedPatientIdsByRowKey,
+    rowsHasSelections,
+    rowsIncludedCountByRowKey,
+    rowsIncludedPatientIdsByRowKey,
     orderedConceptClasses,
   ]);
   // Compact density rewrites labels (and sort orders) into new arrays. Keep the last result per class
