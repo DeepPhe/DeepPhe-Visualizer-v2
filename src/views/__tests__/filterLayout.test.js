@@ -8,10 +8,33 @@ import {
 import {
   OVERSIZED_MIN_ROWS_BY_DENSITY,
   buildBalancedMasonryLayout,
+  buildFixedColumnMasonryLayout,
   getOversizedRowThreshold,
 } from "../filters/layoutConfig";
 
 describe("filterLayout helpers", () => {
+  it("keeps sections in their columns when one of them changes height", () => {
+    const heights = [300, 500, 400, 200];
+    const items = heights.map((height, index) => ({ id: `s${index}`, height }));
+    const balanced = buildBalancedMasonryLayout(items, 2, 16);
+
+    const grown = items.map((item) => (item.id === "s1" ? { ...item, height: 1400 } : item));
+    const fixed = buildFixedColumnMasonryLayout(grown, balanced.columnById, 2, 16);
+
+    expect(fixed.columnById).toEqual(balanced.columnById);
+    const columnHeights = [0, 0];
+    grown.forEach((item) => {
+      columnHeights[balanced.columnById[item.id] - 1] += item.height + 16;
+    });
+    expect(fixed.columnHeights).toEqual(columnHeights);
+    expect(fixed.height).toBe(Math.max(...columnHeights) + 16);
+  });
+
+  it("gives no fixed layout when a section has no column yet", () => {
+    expect(buildFixedColumnMasonryLayout([{ id: "a", height: 10 }], {}, 2, 16)).toBeNull();
+    expect(buildFixedColumnMasonryLayout([{ id: "a", height: 10 }], { a: 3 }, 2, 16)).toBeNull();
+  });
+
   it("globally balances outer domains while keeping the priority row anchored", () => {
     const layout = buildBalancedMasonryLayout(
       [390, 606, 914, 1296, 482, 914, 698, 698, 914].map((height, index) => ({

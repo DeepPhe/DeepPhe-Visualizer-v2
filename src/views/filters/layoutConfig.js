@@ -140,6 +140,41 @@ export function buildBalancedMasonryLayout(items = [], columnCount = 1, spacingP
   };
 }
 
+/**
+ * The column heights and total height of items that already have a column each (`columnById`,
+ * 1-based, as buildBalancedMasonryLayout returns). Used after the user folds or unfolds a section,
+ * so the other sections stay where they are instead of being balanced again.
+ * Returns null when an item has no column yet.
+ */
+export function buildFixedColumnMasonryLayout(items = [], columnById = {}, columnCount = 1, spacingPx = 0) {
+  const normalizedItems = (Array.isArray(items) ? items : [])
+    .map((item, index) => ({
+      id: String(item?.id ?? index),
+      height: Math.max(0, Number(item?.height) || 0),
+    }))
+    .filter((item) => item.height > 0);
+  const resolvedSpacing = Math.max(0, Number(spacingPx) || 0);
+  const resolvedColumnCount = Math.max(1, Math.floor(Number(columnCount) || 1));
+  const columnHeights = Array(resolvedColumnCount).fill(0);
+  const nextColumnById = {};
+  for (const item of normalizedItems) {
+    const column = Number(columnById[item.id]);
+    if (!Number.isInteger(column) || column < 1 || column > resolvedColumnCount) {
+      return null;
+    }
+    nextColumnById[item.id] = column;
+    columnHeights[column - 1] += item.height + resolvedSpacing;
+  }
+  if (normalizedItems.length === 0) {
+    return { columnById: nextColumnById, columnHeights: [], height: 0 };
+  }
+  return {
+    columnById: nextColumnById,
+    columnHeights,
+    height: Math.ceil(Math.max(...columnHeights) + resolvedSpacing),
+  };
+}
+
 export const FILTER_SECTION_LABEL_SX = {
   display: "block",
   fontSize: "0.85rem",
