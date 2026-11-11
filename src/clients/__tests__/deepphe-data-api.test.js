@@ -274,6 +274,34 @@ describe("fetchDeepPheFilterCountBatch", () => {
     expect(results.map((r) => r.count)).toEqual(Array.from({ length: 2101 }, (_, i) => i));
   });
 
+  it("reports each chunk as it arrives, before the whole batch is done", async () => {
+    const { bodies } = setupEchoBatch({
+      delayFor: (body) => 40 - Number(body.queries[0].filters[0].instances[0]) / 100,
+    });
+    const seen = [];
+
+    const results = await client.fetchDeepPheFilterCountBatch(makeQueries(1201), {
+      onChunk: (start, chunkResults) => seen.push([start, chunkResults.map((r) => r.count)]),
+    });
+
+    expect(bodies).toHaveLength(3);
+    expect(seen.map(([start]) => start).sort((a, b) => a - b)).toEqual([0, 500, 1000]);
+    seen.forEach(([start, counts]) => {
+      expect(counts).toEqual(results.slice(start, start + counts.length).map((r) => r.count));
+    });
+    expect(seen.reduce((sum, [, counts]) => sum + counts.length, 0)).toBe(1201);
+  });
+
+  it("does not let a failing onChunk listener fail the counts", async () => {
+    setupEchoBatch();
+    const results = await client.fetchDeepPheFilterCountBatch(makeQueries(3), {
+      onChunk: () => {
+        throw new Error("listener bug");
+      },
+    });
+    expect(results.map((r) => r.count)).toEqual([0, 1, 2]);
+  });
+
   it("stops sending chunks once shouldContinue returns false", async () => {
     const { bodies } = setupEchoBatch({ delayFor: () => 5 });
     let keepGoing = true;

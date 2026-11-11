@@ -9,7 +9,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { ThemeProvider, alpha, createTheme } from "@mui/material/styles";
+import { alpha, createTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import { getSummary as getOmopSummary } from "../controllers/omap";
 import { getSummary as getAttributesSummary } from "../controllers/attributes";
@@ -35,7 +35,7 @@ import {
 } from "./filters/themeColorOverrides";
 import { normalizeClassName, summarizeInstances } from "../utils/dataProcessing";
 import { endSpan, logMilestone, startSpan } from "../utils/perfTracker";
-import { ProfileBoundary, ROOT_PROFILE_ID } from "../utils/renderProfile";
+import { ProfileBoundary, ROOT_PROFILE_ID, countRender, useRenderCause } from "../utils/renderProfile";
 import { createIncludedRowsBuilder } from "./filters/includedRows";
 import { resolveFilterSetsWithExtras, resolveFilterSetsForAttributesAndConcepts } from "./filterSets";
 import {
@@ -43,6 +43,7 @@ import {
   estimateCardHeight,
   snapCardHeightToWholeRows,
 } from "./filterLayout";
+import ThemeProvider from "./filters/StableThemeProvider";
 import FilterSectionCard from "./filters/FilterSectionCard";
 import FilterDetailModal from "./filters/FilterDetailModal";
 import ThemeBuilderDialog from "./filters/ThemeBuilderDialog";
@@ -130,6 +131,8 @@ const INLINE_PATIENT_IDS_THRESHOLD = 20;
 // Large enough to hold every row of the page (about 12,000 on the 4906 corpus), so a rerun with the
 // same filters is answered from the cache instead of the network.
 const ROW_COUNT_CACHE_MAX_ENTRIES = 40000;
+// While the first row-count pass streams in, results are applied at most this often.
+const STREAMED_COUNTS_FLUSH_MS = 150;
 const clientFilterIndexIds = new WeakMap();
 let nextClientFilterIndexId = 1;
 function getClientFilterIndexId(index) {
@@ -252,6 +255,7 @@ const TOGGLED_REDUCED_MOTION_STYLES = (
 );
 
 function FiltersViewContent() {
+  countRender("body");
   const {
     themeKey,
     fontScale,
@@ -327,6 +331,16 @@ function FiltersViewContent() {
 
     return theme;
   }, [activeThemeColorPatch, fontFamilyKey, fontScale, highContrast, selectedBaseTheme]);
+  useRenderCause("body", {
+    activeTheme,
+    selectedBaseTheme,
+    activeThemeColorPatch,
+    activeThemeColorEntries,
+    activeThemeColorOverrides,
+    fontFamilyKey,
+    fontScale,
+    highContrast,
+  });
   const isSmUp = useMediaQuery(activeTheme.breakpoints.up("sm"), { noSsr: true });
   const isMdUp = useMediaQuery(activeTheme.breakpoints.up("md"), { noSsr: true });
   const isLgUp = useMediaQuery(activeTheme.breakpoints.up("lg"), { noSsr: true });
@@ -1176,6 +1190,76 @@ function FiltersViewContent() {
         let batchFailed = false;
         let batchResults = null;
 
+        // Records one batch result: caches it and writes the row's count and dots.
+        const applyBatchResult = (index, result) => {
+          const { request, cacheKey } = uncachedRequests[index];
+          const { rowKey, fallbackCount, includePatientIds } = request;
+          try {
+            const normalizedCountPayload = normalizeCountResponse(result);
+            if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
+              rowCountResultCacheRef.current.clear();
+            }
+            rowCountResultCacheRef.current.set(cacheKey, normalizedCountPayload);
+            const resolvedCount = normalizedCountPayload.count;
+            nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
+              ? Math.max(0, Math.round(resolvedCount))
+              : fallbackCount;
+            if (includePatientIds) {
+              const resolvedPatientIds = normalizeInstanceValues(normalizedCountPayload.patientIds);
+              if (resolvedPatientIds.length > 0) {
+                nextPatientIdsByRowKey[rowKey] = resolvedPatientIds;
+              }
+            }
+          } catch {
+            nextCountsByRowKey[rowKey] = fallbackCount;
+          }
+        };
+
+        // The first pass runs while the grid is still hidden behind "Loading filters…", so its
+        // results can be applied as the chunks arrive instead of all at the end. That moves the
+        // render work (the dots) into the time spent waiting for the network, and nothing shows
+        // differently: the grid is revealed only after the whole pass is done. Later passes (the
+        // user changed a filter) still apply everything at once, so counts never show half-updated.
+        const streamsResults = !hasCompletedInitialIncludedCountsLoadRef.current;
+        const streamedResultIndexes = new Set();
+        let streamedCounts = {};
+        let streamedPatientIds = {};
+        let streamFlushTimerId = null;
+        const flushStreamedResults = () => {
+          streamFlushTimerId = null;
+          if (!isActive || hasCompletedInitialIncludedCountsLoadRef.current) {
+            return;
+          }
+          const countsToApply = streamedCounts;
+          const patientIdsToApply = streamedPatientIds;
+          streamedCounts = {};
+          streamedPatientIds = {};
+          setIncludedCountByRowKey((previousCounts) => ({ ...previousCounts, ...countsToApply }));
+          if (Object.keys(patientIdsToApply).length > 0) {
+            setIncludedPatientIdsByRowKey((previousIds) => ({ ...previousIds, ...patientIdsToApply }));
+          }
+        };
+        const handleBatchChunk = (start, chunkResults) => {
+          if (!streamsResults || !isActive || hasCompletedInitialIncludedCountsLoadRef.current) {
+            return;
+          }
+          chunkResults.forEach((result, offset) => {
+            const index = start + offset;
+            applyBatchResult(index, result);
+            streamedResultIndexes.add(index);
+            const { rowKey } = uncachedRequests[index].request;
+            streamedCounts[rowKey] = nextCountsByRowKey[rowKey];
+            if (nextPatientIdsByRowKey[rowKey]) {
+              streamedPatientIds[rowKey] = nextPatientIdsByRowKey[rowKey];
+            }
+          });
+          // Coalesce: several chunks often land within moments of each other, and each update
+          // costs a pass over the page.
+          if (streamFlushTimerId === null) {
+            streamFlushTimerId = setTimeout(flushStreamedResults, STREAMED_COUNTS_FLUSH_MS);
+          }
+        };
+
         try {
           const batchQueries = uncachedRequests.map(({ request }) => ({
             filters: request.rowRequestFilters,
@@ -1183,9 +1267,14 @@ function FiltersViewContent() {
           }));
           batchResults = await fetchDeepPheFilterCountBatch(batchQueries, {
             shouldContinue: () => isActive,
+            onChunk: handleBatchChunk,
           });
         } catch {
           batchFailed = true;
+        }
+        if (streamFlushTimerId !== null) {
+          clearTimeout(streamFlushTimerId);
+          streamFlushTimerId = null;
         }
 
         // A newer pass replaced this one (the filters changed): drop it rather than falling back to
@@ -1195,28 +1284,10 @@ function FiltersViewContent() {
         }
 
         if (!batchFailed && Array.isArray(batchResults)) {
-          // Process batch results positionally.
+          // Process batch results positionally (those already applied as chunks arrived are done).
           batchResults.forEach((result, index) => {
-            const { request, cacheKey } = uncachedRequests[index];
-            const { rowKey, fallbackCount, includePatientIds } = request;
-            try {
-              const normalizedCountPayload = normalizeCountResponse(result);
-              if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
-                rowCountResultCacheRef.current.clear();
-              }
-              rowCountResultCacheRef.current.set(cacheKey, normalizedCountPayload);
-              const resolvedCount = normalizedCountPayload.count;
-              nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
-                ? Math.max(0, Math.round(resolvedCount))
-                : fallbackCount;
-              if (includePatientIds) {
-                const resolvedPatientIds = normalizeInstanceValues(normalizedCountPayload.patientIds);
-                if (resolvedPatientIds.length > 0) {
-                  nextPatientIdsByRowKey[rowKey] = resolvedPatientIds;
-                }
-              }
-            } catch {
-              nextCountsByRowKey[rowKey] = fallbackCount;
+            if (!streamedResultIndexes.has(index)) {
+              applyBatchResult(index, result);
             }
           });
         } else {

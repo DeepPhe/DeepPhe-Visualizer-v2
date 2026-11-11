@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import PropTypes from "prop-types";
-import { profilePropsComparator } from "../utils/renderProfile";
+import { countRender, profilePropsComparator, useRenderCause } from "../utils/renderProfile";
 import { Box, Tooltip, Typography, useTheme } from "@mui/material";
 import PatientSummaryTooltip from "./PatientSummaryTooltip";
 import BarFilterHeader from "./horizontalBarFilter/BarFilterHeader";
@@ -144,6 +144,7 @@ function HorizontalBarFilter({
   className = "",
   sectionLabel = "",
 }) {
+  countRender("hbf");
   const isCompactDensity = density === "compact";
   const theme = useTheme();
   const generatedId = useId();
@@ -174,6 +175,25 @@ function HorizontalBarFilter({
     anchorEl: null,
     summaryData: null,
     pinned: false,
+  });
+  useRenderCause("hbf", {
+    data,
+    selectedValues,
+    onSelectionChange,
+    onRowToggleExpand,
+    fontScale,
+    customSortOrder,
+    density,
+    getPatientSummary,
+    theme,
+    chartWidth,
+    viewportClientHeight,
+    scrollTop,
+    hoveredRowIndex,
+    focusedRowIndex,
+    sortMode,
+    isExpanded,
+    summaryTooltipState,
   });
   const isChartExpanded = allowCollapse ? isExpanded : true;
   const sortDimension = getSortDimension(sortMode);

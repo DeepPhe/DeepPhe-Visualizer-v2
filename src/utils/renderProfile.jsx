@@ -1,4 +1,4 @@
-import React, { Profiler } from "react";
+import React, { Profiler, useRef } from "react";
 
 // Opt-in React Profiler instrumentation for the filter page. It is a no-op
 // unless the build sets REACT_APP_PROFILE=1 or the URL carries ?profile=1.
@@ -32,6 +32,41 @@ function getStore() {
   return window.__renderProfile;
 }
 
+const PROFILING_ENABLED = isRenderProfilingEnabled();
+
+// Called from a component's render body: counts real executions of the function (a Profiler boundary
+// also reports when only a descendant changed). The counts are attached to the next root commit.
+export function countRender(name) {
+  if (!PROFILING_ENABLED) {
+    return;
+  }
+  const store = getStore();
+  if (!store) {
+    return;
+  }
+  const pending = store.pending || (store.pending = {});
+  pending[name] = (pending[name] || 0) + 1;
+}
+
+// Hook for a component's render body: records which of `values` differ from the previous render, or
+// "none" when nothing did (a re-execution caused by a context or a state update that bailed out).
+// It always calls the same hooks, so the profiling and normal builds follow the same rules of hooks.
+export function useRenderCause(name, values) {
+  const previousRef = useRef(null);
+  if (PROFILING_ENABLED) {
+    const store = getStore();
+    const previous = previousRef.current;
+    if (store && previous) {
+      const changed = Object.keys(values).filter((key) => !Object.is(previous[key], values[key]));
+      const causes = store.causes || (store.causes = {});
+      const byName = causes[name] || (causes[name] = {});
+      const label = changed.length > 0 ? changed.join("+") : "none";
+      byName[label] = (byName[label] || 0) + 1;
+    }
+    previousRef.current = values;
+  }
+}
+
 export function recordRender(id, phase, actualDuration, baseDuration, startTime, commitTime) {
   const store = getStore();
   if (!store) {
@@ -45,7 +80,7 @@ export function recordRender(id, phase, actualDuration, baseDuration, startTime,
     entry.updates += 1;
   }
   entry.actualMs += actualDuration;
-  if (id === "HorizontalBarFilter") {
+  if (id.startsWith("HorizontalBarFilter")) {
     // Cards' share of each commit, keyed by commit time (the root's entry has the same key).
     const byCommit = store.chartsByCommit || (store.chartsByCommit = {});
     const slot = byCommit[Math.round(commitTime)] || (byCommit[Math.round(commitTime)] = { n: 0, ms: 0 });
@@ -53,8 +88,11 @@ export function recordRender(id, phase, actualDuration, baseDuration, startTime,
     slot.ms += actualDuration;
   }
   if (id === ROOT_PROFILE_ID) {
+    const renders = store.pending ? JSON.stringify(store.pending) : "";
+    store.pending = {};
     store.commits.push({
       id,
+      renders,
       phase,
       actual: Math.round(actualDuration * 10) / 10,
       base: Math.round(baseDuration * 10) / 10,

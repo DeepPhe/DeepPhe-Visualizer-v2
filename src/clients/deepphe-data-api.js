@@ -844,7 +844,10 @@ export const fetchDeepPheFilterCount = async ({
 const BATCH_CHUNK_SIZE = 500;
 const BATCH_CHUNK_CONCURRENCY = 4;
 
-export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinue } = {}) => {
+// `onChunk(start, chunkResults)` is called as each chunk arrives (in arrival order, not query order), so
+// a caller can use the early results while later chunks are still in flight. The promise still resolves
+// with every result in query order.
+export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinue, onChunk } = {}) => {
   if (!Array.isArray(queries) || queries.length === 0) {
     return [];
   }
@@ -881,6 +884,13 @@ export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinu
       response.results.forEach((result, offset) => {
         results[start + offset] = result;
       });
+      if (typeof onChunk === "function") {
+        try {
+          onChunk(start, response.results);
+        } catch {
+          // A failing listener must not fail the counts themselves.
+        }
+      }
     }
   };
 
