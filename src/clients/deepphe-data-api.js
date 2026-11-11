@@ -844,6 +844,49 @@ export const fetchDeepPheFilterCount = async ({
 const BATCH_CHUNK_SIZE = 500;
 const BATCH_CHUNK_CONCURRENCY = 4;
 
+// A chunk of 500 count queries is about 90 KB of very repetitive JSON, which gzips to under 2 KB. Over
+// a slow link the upload is a large part of each round trip, so the body is sent gzipped when the
+// browser can do that. The server's JSON parser inflates it. If a server or proxy refuses a gzipped
+// body, the chunk is resent as plain JSON and gzip is switched off for the rest of the session.
+let gzipBatchBodiesEnabled = true;
+
+export const canGzipRequestBodies = () =>
+  typeof CompressionStream === "function" &&
+  typeof Blob === "function" &&
+  typeof Blob.prototype.stream === "function" &&
+  typeof Response === "function";
+
+export const gzipJsonText = async (text) => {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).blob();
+};
+
+// Sends one chunk of queries and returns the parsed response.
+const requestBatchChunk = async (chunk) => {
+  const sendPlain = () => requestDeepPheEndpoint("/deepphe/filter/count/batch", "POST", { body: { queries: chunk } });
+  if (!gzipBatchBodiesEnabled || !canGzipRequestBodies()) {
+    return sendPlain();
+  }
+  let gzippedBody;
+  try {
+    gzippedBody = await gzipJsonText(JSON.stringify({ queries: chunk }));
+  } catch {
+    gzipBatchBodiesEnabled = false;
+    return sendPlain();
+  }
+  try {
+    return await requestDeepPheEndpoint("/deepphe/filter/count/batch", "POST", {
+      body: gzippedBody,
+      headers: { "Content-Type": JSON_CONTENT_TYPE, "Content-Encoding": "gzip" },
+    });
+  } catch (error) {
+    // Plain JSON failing too means the problem was not gzip: report that error.
+    const plainResponse = await sendPlain();
+    gzipBatchBodiesEnabled = false;
+    return plainResponse;
+  }
+};
+
 // `onChunk(start, chunkResults)` is called as each chunk arrives (in arrival order, not query order), so
 // a caller can use the early results while later chunks are still in flight. The promise still resolves
 // with every result in query order.
@@ -873,11 +916,7 @@ export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinu
       }
       const start = chunkStarts[nextChunk++];
       const chunk = normalizedQueries.slice(start, start + BATCH_CHUNK_SIZE);
-      const response = await requestDeepPheEndpoint(
-        "/deepphe/filter/count/batch",
-        "POST",
-        { body: { queries: chunk } }
-      );
+      const response = await requestBatchChunk(chunk);
       if (!Array.isArray(response?.results) || response.results.length !== chunk.length) {
         throw new Error("Batch filter count response missing results array");
       }
