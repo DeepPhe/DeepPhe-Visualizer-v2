@@ -132,8 +132,12 @@ const INLINE_PATIENT_IDS_THRESHOLD = 20;
 // Large enough to hold every row of the page (about 12,000 on the 4906 corpus), so a rerun with the
 // same filters is answered from the cache instead of the network.
 const ROW_COUNT_CACHE_MAX_ENTRIES = 40000;
-// While a row-count pass streams in, results are applied at most this often.
-const STREAMED_COUNTS_FLUSH_MS = 150;
+// While a row-count pass streams in, results are applied in a few updates: the first at once, then
+// with growing gaps up to this long.
+const STREAMED_COUNTS_FLUSH_STEP_MS = 300;
+const STREAMED_COUNTS_FLUSH_MAX_MS = 1200;
+const getStreamedCountsFlushGapMs = (flushCount) =>
+  flushCount <= 0 ? 0 : Math.min(STREAMED_COUNTS_FLUSH_MAX_MS, STREAMED_COUNTS_FLUSH_STEP_MS * flushCount);
 const clientFilterIndexIds = new WeakMap();
 let nextClientFilterIndexId = 1;
 function getClientFilterIndexId(index) {
@@ -1236,9 +1240,11 @@ function FiltersViewContent() {
         let streamedPatientIds = {};
         let streamFlushTimerId = null;
         let lastStreamFlushAt = 0;
+        let streamFlushCount = 0;
         const flushStreamedResults = () => {
           streamFlushTimerId = null;
           lastStreamFlushAt = Date.now();
+          streamFlushCount += 1;
           if (!isCurrentPass()) {
             return;
           }
@@ -1265,10 +1271,12 @@ function FiltersViewContent() {
               streamedPatientIds[rowKey] = nextPatientIdsByRowKey[rowKey];
             }
           });
-          // At most one update per interval: each costs a pass over the page. The first chunk after a
-          // quiet period goes out at once.
+          // Each update costs a pass over the page, and a busy page also delays the next request. The
+          // first chunk goes out at once (the cards on screen are asked for first); the gaps after it
+          // grow, so a long pass costs a handful of updates instead of dozens.
           if (streamFlushTimerId === null) {
-            const wait = Math.max(0, lastStreamFlushAt + STREAMED_COUNTS_FLUSH_MS - Date.now());
+            const gap = getStreamedCountsFlushGapMs(streamFlushCount);
+            const wait = Math.max(0, lastStreamFlushAt + gap - Date.now());
             streamFlushTimerId = setTimeout(flushStreamedResults, wait);
           }
         };
