@@ -124,6 +124,20 @@ const EMPTY_SELECTION = Object.freeze([]);
 const PATIENT_GRID_DEFAULT_PAGE_SIZE = 10;
 const PATIENT_GRID_MAXIMIZED_PAGE_SIZE = 40;
 const INLINE_PATIENT_IDS_THRESHOLD = 20;
+// Large enough to hold every row of the page (about 12,000 on the 4906 corpus), so a rerun with the
+// same filters is answered from the cache instead of the network.
+const ROW_COUNT_CACHE_MAX_ENTRIES = 40000;
+const clientFilterIndexIds = new WeakMap();
+let nextClientFilterIndexId = 1;
+function getClientFilterIndexId(index) {
+  if (!index || typeof index !== "object") {
+    return 0;
+  }
+  if (!clientFilterIndexIds.has(index)) {
+    clientFilterIndexIds.set(index, nextClientFilterIndexId++);
+  }
+  return clientFilterIndexIds.get(index);
+}
 // Below this cohort size, load the per-instance patient-id breakdown once and
 // compute row numerators / dot patient ids in the browser via set intersection
 // (see clientFilterMath) instead of asking the server for every row on each
@@ -491,6 +505,18 @@ function FiltersView() {
   const cardMeasureRefs = useRef({});
   const patientSummaryCacheRef = useRef(new Map());
   const rowCountResultCacheRef = useRef(new Map());
+  // The row-count pass now running or last finished: its id, a signature of what it counts, and how
+  // to cancel it. See the row-count effect.
+  const countPassRef = useRef({ id: 0, signature: null, cancel: null });
+  useEffect(
+    () => () => {
+      // Forget the pass as well as cancelling it, so a remount (React StrictMode does one in
+      // development) starts a fresh pass instead of skipping it as a duplicate.
+      countPassRef.current.cancel?.();
+      countPassRef.current = { id: countPassRef.current.id + 1, signature: null, cancel: null };
+    },
+    []
+  );
   const markInitialIncludedCountsReady = useCallback(() => {
     if (hasCompletedInitialIncludedCountsLoadRef.current) {
       return;
@@ -988,6 +1014,28 @@ function FiltersView() {
       });
     });
 
+    // This effect reruns whenever a dependency gets a new identity. Right after the data loads that
+    // happens with identical content (selection and expanded-row state initialize), which used to
+    // refetch all ~12,000 rows a second time. When the rows to count match the pass already running
+    // or finished, keep that pass. Otherwise cancel it and start a new one.
+    const passSignature = JSON.stringify([
+      getClientFilterIndexId(clientFilterIndex),
+      countRequests,
+      staticCountsByRowKey,
+      staticPatientIdsByRowKey,
+    ]);
+    if (passSignature === countPassRef.current.signature) {
+      return undefined;
+    }
+    countPassRef.current.cancel?.();
+    countPassRef.current = {
+      id: countPassRef.current.id + 1,
+      signature: passSignature,
+      cancel: () => {
+        isActive = false;
+      },
+    };
+
     setIncludedCountByRowKey((previousCountsByRowKey) => {
       const nextCountsByRowKey = { ...staticCountsByRowKey };
 
@@ -1023,9 +1071,7 @@ function FiltersView() {
 
     if (countRequests.length === 0) {
       markInitialIncludedCountsReady();
-      return () => {
-        isActive = false;
-      };
+      return undefined;
     }
 
     // Client-side fast path: when the patient-id index is available, resolve
@@ -1126,9 +1172,17 @@ function FiltersView() {
             filters: request.rowRequestFilters,
             includePatientIds: request.includePatientIds,
           }));
-          batchResults = await fetchDeepPheFilterCountBatch(batchQueries);
+          batchResults = await fetchDeepPheFilterCountBatch(batchQueries, {
+            shouldContinue: () => isActive,
+          });
         } catch {
           batchFailed = true;
+        }
+
+        // A newer pass replaced this one (the filters changed): drop it rather than falling back to
+        // thousands of individual requests whose results would be thrown away.
+        if (!isActive) {
+          return;
         }
 
         if (!batchFailed && Array.isArray(batchResults)) {
@@ -1138,7 +1192,7 @@ function FiltersView() {
             const { rowKey, fallbackCount, includePatientIds } = request;
             try {
               const normalizedCountPayload = normalizeCountResponse(result);
-              if (rowCountResultCacheRef.current.size >= 2000) {
+              if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
                 rowCountResultCacheRef.current.clear();
               }
               rowCountResultCacheRef.current.set(cacheKey, normalizedCountPayload);
@@ -1169,7 +1223,7 @@ function FiltersView() {
                 const normalizedCountPayload = normalizeCountResponse(
                   await fetchDeepPheFilterCount({ filters: rowRequestFilters, includePatientIds })
                 );
-                if (rowCountResultCacheRef.current.size >= 2000) {
+                if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
                   rowCountResultCacheRef.current.clear();
                 }
                 rowCountResultCacheRef.current.set(cacheKey, normalizedCountPayload);
@@ -1234,9 +1288,7 @@ function FiltersView() {
 
     loadIncludedCounts();
 
-    return () => {
-      isActive = false;
-    };
+    return undefined;
   }, [
     activeFilters,
     ageAtDxSelectionMode,

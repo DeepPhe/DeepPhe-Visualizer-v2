@@ -231,6 +231,75 @@ describe("fetchDeepPheFilterCountBatch", () => {
       ])
     ).rejects.toThrow(/missing results array/);
   });
+
+  const makeQueries = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      filters: [{ type: "omop", class: "AGE_AT_DX", instances: [String(i)] }],
+    }));
+
+  // Answers each batch POST with one result per query, echoing the query's instance as its count.
+  function setupEchoBatch({ delayFor } = {}) {
+    const bodies = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    setupFetch(async (url, init) => {
+      if (url.includes("/filter/count/batch") && init?.method === "POST") {
+        const body = JSON.parse(init.body);
+        bodies.push(body);
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, delayFor ? delayFor(body) : 0));
+        inFlight -= 1;
+        return makeResponse({
+          results: body.queries.map((q) => ({ count: Number(q.filters[0].instances[0]) })),
+        });
+      }
+      return null;
+    });
+    return { bodies, getMaxInFlight: () => maxInFlight };
+  }
+
+  it("splits large batches into chunks of 500, sends a few at once, and keeps results in order", async () => {
+    // Later chunks answer first, so ordering must not depend on arrival order.
+    const { bodies, getMaxInFlight } = setupEchoBatch({
+      delayFor: (body) => 40 - Number(body.queries[0].filters[0].instances[0]) / 100,
+    });
+
+    const results = await client.fetchDeepPheFilterCountBatch(makeQueries(2101));
+
+    expect(bodies.map((b) => b.queries.length)).toEqual(expect.arrayContaining([500, 500, 500, 500, 101]));
+    expect(bodies).toHaveLength(5);
+    expect(getMaxInFlight()).toBeGreaterThan(1);
+    expect(getMaxInFlight()).toBeLessThanOrEqual(4);
+    expect(results.map((r) => r.count)).toEqual(Array.from({ length: 2101 }, (_, i) => i));
+  });
+
+  it("stops sending chunks once shouldContinue returns false", async () => {
+    const { bodies } = setupEchoBatch({ delayFor: () => 5 });
+    let keepGoing = true;
+
+    const pending = client.fetchDeepPheFilterCountBatch(makeQueries(5000), {
+      shouldContinue: () => keepGoing,
+    });
+    keepGoing = false;
+
+    await expect(pending).rejects.toThrow(/cancelled/);
+    // The first round (at most 4 chunks) may already be in flight; nothing after it is sent.
+    expect(bodies.length).toBeLessThanOrEqual(4);
+  });
+
+  it("throws when a chunk's results array is shorter than the chunk", async () => {
+    setupFetch((url, init) => {
+      if (url.includes("/filter/count/batch") && init?.method === "POST") {
+        return makeResponse({ results: [{ count: 1 }] });
+      }
+      return null;
+    });
+
+    await expect(client.fetchDeepPheFilterCountBatch(makeQueries(3))).rejects.toThrow(
+      /missing results array/
+    );
+  });
 });
 
 describe("fetchDeepPheFilterSummary", () => {

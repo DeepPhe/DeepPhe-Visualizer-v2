@@ -838,9 +838,13 @@ export const fetchDeepPheFilterCount = async ({
  * @returns {Promise<Array>} Positional array of count results (same shape as /count response)
  * @throws {Error} When the batch endpoint is unreachable or returns a non-2xx status
  */
-const BATCH_CHUNK_SIZE = 200;
+// 500 is the API's maximum batch size (MAX_BATCH_SIZE in dphe-data-api's filter controller).
+// Chunks are sent a few at a time: the page can queue over 12,000 rows, and one chunk after another
+// pays a full network round trip per chunk.
+const BATCH_CHUNK_SIZE = 500;
+const BATCH_CHUNK_CONCURRENCY = 4;
 
-export const fetchDeepPheFilterCountBatch = async (queries = []) => {
+export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinue } = {}) => {
   if (!Array.isArray(queries) || queries.length === 0) {
     return [];
   }
@@ -851,19 +855,38 @@ export const fetchDeepPheFilterCountBatch = async (queries = []) => {
   }));
 
   // Split into chunks to avoid 413 Payload Too Large on large filter sets.
-  const results = [];
+  const chunkStarts = [];
   for (let i = 0; i < normalizedQueries.length; i += BATCH_CHUNK_SIZE) {
-    const chunk = normalizedQueries.slice(i, i + BATCH_CHUNK_SIZE);
-    const response = await requestDeepPheEndpoint(
-      "/deepphe/filter/count/batch",
-      "POST",
-      { body: { queries: chunk } }
-    );
-    if (!Array.isArray(response?.results)) {
-      throw new Error("Batch filter count response missing results array");
-    }
-    results.push(...response.results);
+    chunkStarts.push(i);
   }
+
+  const results = new Array(normalizedQueries.length);
+  let nextChunk = 0;
+  const runChunks = async () => {
+    while (nextChunk < chunkStarts.length) {
+      // Stop sending once the caller no longer wants the answer (e.g. the filters changed).
+      if (typeof shouldContinue === "function" && !shouldContinue()) {
+        throw new Error("Batch filter count cancelled");
+      }
+      const start = chunkStarts[nextChunk++];
+      const chunk = normalizedQueries.slice(start, start + BATCH_CHUNK_SIZE);
+      const response = await requestDeepPheEndpoint(
+        "/deepphe/filter/count/batch",
+        "POST",
+        { body: { queries: chunk } }
+      );
+      if (!Array.isArray(response?.results) || response.results.length !== chunk.length) {
+        throw new Error("Batch filter count response missing results array");
+      }
+      response.results.forEach((result, offset) => {
+        results[start + offset] = result;
+      });
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(BATCH_CHUNK_CONCURRENCY, chunkStarts.length) }, runChunks)
+  );
 
   return results;
 };

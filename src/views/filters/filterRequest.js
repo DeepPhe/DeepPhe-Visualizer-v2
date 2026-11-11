@@ -164,7 +164,30 @@ export function syncSelectionByClass(previousSelections, classes) {
     nextSelections[className] = [...new Set(existingValues.map((value) => String(value).trim()).filter(Boolean))];
   });
 
-  return nextSelections;
+  // Keep the previous object when nothing changed. A new but identical object gives activeFilters a
+  // new identity, which reruns the row-count effect and refetches every row's count.
+  return areSelectionsEqual(previousSelections, nextSelections) ? previousSelections : nextSelections;
+}
+
+function areSelectionsEqual(previousSelections, nextSelections) {
+  if (!previousSelections || typeof previousSelections !== "object") {
+    return false;
+  }
+  const previousKeys = Object.keys(previousSelections);
+  const nextKeys = Object.keys(nextSelections);
+  if (previousKeys.length !== nextKeys.length) {
+    return false;
+  }
+  return nextKeys.every((className, index) => {
+    const previousValues = previousSelections[className];
+    const nextValues = nextSelections[className];
+    return (
+      previousKeys[index] === className &&
+      Array.isArray(previousValues) &&
+      previousValues.length === nextValues.length &&
+      previousValues.every((value, valueIndex) => value === nextValues[valueIndex])
+    );
+  });
 }
 
 export function syncExpandedParentsByClass(previousState, classes, rolledUpChartDataByClass) {
