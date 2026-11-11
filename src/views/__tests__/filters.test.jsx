@@ -1908,4 +1908,118 @@ describe("FiltersView", () => {
   });
 
 
+
+  describe("included counts after a selection", () => {
+    const getLatestChartProps = (title) =>
+      [...mockHorizontalBarFilter.mock.calls]
+        .reverse()
+        .map(([props]) => props)
+        .find((props) => props.title === title);
+    const includedValuesOutsideGender = () => {
+      const values = new Set();
+      const titles = new Set(mockHorizontalBarFilter.mock.calls.map(([props]) => props.title));
+      titles.delete("Gender");
+      titles.forEach((title) => {
+        (getLatestChartProps(title)?.data || []).forEach((row) => values.add(row.includedValue));
+      });
+      return values;
+    };
+    const makeResults = (count, value) => Array.from({ length: count }, () => ({ count: value, patient_ids: [] }));
+
+    it("shows counts as chunks arrive instead of after the whole pass", async () => {
+      let gate = null;
+      fetchDeepPheFilterCountBatch.mockImplementation(async (queries, { onChunk } = {}) => {
+        if (!gate) {
+          return makeResults(queries.length, 1);
+        }
+        const firstHalf = Math.ceil(queries.length / 2);
+        onChunk?.(0, makeResults(firstHalf, 2));
+        await gate.promise;
+        return [...makeResults(firstHalf, 2), ...makeResults(queries.length - firstHalf, 3)];
+      });
+
+      const { unmount } = renderComponent(<FiltersView />);
+      await waitFor(() => {
+        expect(getLatestChartProps("Gender")).toBeDefined();
+        expect(getLatestChartProps("Race")).toBeDefined();
+      });
+
+      let release;
+      gate = { promise: new Promise((resolve) => (release = resolve)) };
+      await act(async () => {
+        getLatestChartProps("Gender").onSelectionChange(["Female"]);
+        await Promise.resolve();
+      });
+
+      // The first half has arrived; the pass is still waiting on the rest.
+      await waitFor(() => {
+        expect(includedValuesOutsideGender().has(2)).toBe(true);
+      });
+      expect(includedValuesOutsideGender().has(3)).toBe(false);
+
+      await act(async () => {
+        release();
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(includedValuesOutsideGender().has(3)).toBe(true);
+      });
+
+      unmount();
+    });
+
+    it("ignores chunks that arrive late from a pass a newer selection replaced", async () => {
+      const passes = [];
+      fetchDeepPheFilterCountBatch.mockImplementation(async (queries, { onChunk, shouldContinue } = {}) => {
+        if (passes.length === 0 && !getLatestChartProps("Gender")?.selectedValues?.length) {
+          return makeResults(queries.length, 1);
+        }
+        const pass = { onChunk, shouldContinue, count: queries.length, resolve: null };
+        pass.promise = new Promise((resolve) => (pass.resolve = resolve));
+        passes.push(pass);
+        return pass.promise;
+      });
+
+      const { unmount } = renderComponent(<FiltersView />);
+      await waitFor(() => {
+        expect(getLatestChartProps("Gender")).toBeDefined();
+        expect(getLatestChartProps("Race")).toBeDefined();
+      });
+
+      await act(async () => {
+        getLatestChartProps("Gender").onSelectionChange(["Female"]);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(passes.length).toBe(1));
+
+      await act(async () => {
+        getLatestChartProps("Ethnicity").onSelectionChange(["Hispanic or Latino"]);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(passes.length).toBe(2));
+
+      // The first pass was cancelled when the second began.
+      expect(passes[0].shouldContinue()).toBe(false);
+      expect(passes[1].shouldContinue()).toBe(true);
+
+      // The second pass answers in full.
+      await act(async () => {
+        passes[1].resolve(makeResults(passes[1].count, 5));
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(includedValuesOutsideGender().has(5)).toBe(true);
+      });
+
+      // The first pass's late chunk must not overwrite the newer numbers.
+      await act(async () => {
+        passes[0].onChunk(0, makeResults(passes[0].count, 7));
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      });
+      expect(includedValuesOutsideGender().has(7)).toBe(false);
+      expect(includedValuesOutsideGender().has(5)).toBe(true);
+
+      unmount();
+    });
+  });
 });
