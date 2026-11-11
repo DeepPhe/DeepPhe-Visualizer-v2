@@ -35,6 +35,8 @@ import {
 } from "./filters/themeColorOverrides";
 import { normalizeClassName, summarizeInstances } from "../utils/dataProcessing";
 import { endSpan, logMilestone, startSpan } from "../utils/perfTracker";
+import { ProfileBoundary, ROOT_PROFILE_ID } from "../utils/renderProfile";
+import { createIncludedRowsBuilder } from "./filters/includedRows";
 import { resolveFilterSetsWithExtras, resolveFilterSetsForAttributesAndConcepts } from "./filterSets";
 import {
   buildFilterSectionLayout,
@@ -99,6 +101,7 @@ import {
   resolveRequestFilters,
   syncExpandedParentsByClass,
   syncSelectionByClass,
+  syncSortModeByClass,
   toFilterItem,
 } from "./filters/filterRequest";
 import {
@@ -248,7 +251,7 @@ const TOGGLED_REDUCED_MOTION_STYLES = (
   />
 );
 
-function FiltersView() {
+function FiltersViewContent() {
   const {
     themeKey,
     fontScale,
@@ -456,6 +459,8 @@ function FiltersView() {
   const [includedCountByRowKey, setIncludedCountByRowKey] = useState({});
   const [includedPatientIdsByRowKey, setIncludedPatientIdsByRowKey] = useState({});
   const [isInitialIncludedCountsReady, setIsInitialIncludedCountsReady] = useState(false);
+  // Set once the row-count pass has had its chance to start (see the effect after it).
+  const [hasKickedOffInitialCounts, setHasKickedOffInitialCounts] = useState(false);
   const includedPatientIdsByRowKeyRef = useRef({});
   const hasCompletedInitialIncludedCountsLoadRef = useRef(false);
   // Per-instance patient-id index for client-side numerator/dot computation,
@@ -857,7 +862,11 @@ function FiltersView() {
   // have completed. This does NOT mean they are shown yet — see the reveal gate
   // below.
   const allBaseDataLoaded = !isLoading && !isAttributeLoading && !isConceptLoading;
-  const canRenderFilterSections = !hasDataErrors && allBaseDataLoaded;
+  // The sections also wait for the row-count pass to be kicked off (hasKickedOffInitialCounts), which
+  // takes one extra, cheap render. Mounting ~50 cards costs over a second of main-thread time; with the
+  // count requests already in flight, the network round trips overlap that work instead of starting
+  // behind it.
+  const canRenderFilterSections = !hasDataErrors && allBaseDataLoaded && hasKickedOffInitialCounts;
   // Reveal gate. Sections are mounted-but-hidden the whole time the indicator is
   // up, so unlike the original "show as soon as base data loads" approach this
   // never produces a blank flash. We hold the reveal until BOTH:
@@ -1303,6 +1312,14 @@ function FiltersView() {
     rollupInstanceMapByClass,
   ]);
 
+  // Declared after the row-count effect so it runs after it, in the same flush: by now that effect has
+  // built and sent the first count requests.
+  useEffect(() => {
+    if (!isLoading && !isAttributeLoading && !isConceptLoading) {
+      setHasKickedOffInitialCounts(true);
+    }
+  }, [isAttributeLoading, isConceptLoading, isLoading]);
+
   useEffect(() => {
     setSelectedOmopValuesByClass((previousSelections) => syncSelectionByClass(previousSelections, orderedOmopClasses));
   }, [orderedOmopClasses]);
@@ -1317,26 +1334,24 @@ function FiltersView() {
     );
   }, [orderedAttributeFilterClasses, rolledUpChartDataByClass]);
   useEffect(() => {
-    setOmopSortModeByClass((previousModes) => {
-      const nextModes = {};
-      orderedOmopClasses.forEach((className) => {
-        nextModes[className] = normalizeChartSortMode(
-          previousModes?.[className] || getFilterDefaultSortMode("omop", className)
-        );
-      });
-      return nextModes;
-    });
+    setOmopSortModeByClass((previousModes) =>
+      syncSortModeByClass(
+        previousModes,
+        orderedOmopClasses,
+        (className) => getFilterDefaultSortMode("omop", className),
+        normalizeChartSortMode
+      )
+    );
   }, [orderedOmopClasses]);
   useEffect(() => {
-    setAttributeSortModeByClass((previousModes) => {
-      const nextModes = {};
-      orderedAttributeFilterClasses.forEach((className) => {
-        nextModes[className] = normalizeChartSortMode(
-          previousModes?.[className] || getFilterDefaultSortMode("attributes", className)
-        );
-      });
-      return nextModes;
-    });
+    setAttributeSortModeByClass((previousModes) =>
+      syncSortModeByClass(
+        previousModes,
+        orderedAttributeFilterClasses,
+        (className) => getFilterDefaultSortMode("attributes", className),
+        normalizeChartSortMode
+      )
+    );
   }, [orderedAttributeFilterClasses]);
   useEffect(() => {
     setSelectedConceptValuesByClass((previousSelections) =>
@@ -1344,15 +1359,14 @@ function FiltersView() {
     );
   }, [orderedConceptClasses]);
   useEffect(() => {
-    setConceptSortModeByClass((previousModes) => {
-      const nextModes = {};
-      orderedConceptClasses.forEach((className) => {
-        nextModes[className] = normalizeChartSortMode(
-          previousModes?.[className] || getFilterDefaultSortMode("concepts", className)
-        );
-      });
-      return nextModes;
-    });
+    setConceptSortModeByClass((previousModes) =>
+      syncSortModeByClass(
+        previousModes,
+        orderedConceptClasses,
+        (className) => getFilterDefaultSortMode("concepts", className),
+        normalizeChartSortMode
+      )
+    );
   }, [orderedConceptClasses]);
 
   const getCardMeasureKey = (type, className) => `${type}:${className}`;
@@ -2322,6 +2336,12 @@ function FiltersView() {
     });
   }, []);
 
+  // One builder for all three filter types. It keeps row and class-array identity between updates, so
+  // a count update only re-renders the cards whose rows actually changed (see includedRows.js).
+  const includedRowsBuilderRef = useRef(null);
+  if (includedRowsBuilderRef.current === null) {
+    includedRowsBuilderRef.current = createIncludedRowsBuilder();
+  }
   const omopChartDataWithIncludedByClass = useMemo(() => {
     const next = {};
 
@@ -2332,20 +2352,17 @@ function FiltersView() {
           ? ageAtDxDecileChartData
           : chartDataByClass[className] || [];
 
-      next[className] = classData.map((row) => {
-        const rowKey = getFilterRowKey("omop", className, String(row?.label || "").trim());
-        const includedPatientIds = normalizeInstanceValues(includedPatientIdsByRowKey[rowKey]);
-
-        return {
-          ...row,
-          // The included/total fraction in the count label is only meaningful
-          // once a filter narrows the cohort. Before any selection, leave it
-          // undefined so the row shows its plain count. (Included-count requests
-          // still run at startup to resolve patient dots — we just don't surface
-          // them as a numerator/denominator yet.)
-          includedValue: hasSelections ? includedCountByRowKey[rowKey] : undefined,
-          patientIds: includedPatientIds.length > 0 ? includedPatientIds : normalizeInstanceValues(row?.patientIds),
-        };
+      // The included/total fraction in the count label is only meaningful once a filter narrows the
+      // cohort. Before any selection, includedValue stays undefined so the row shows its plain count.
+      // (Included-count requests still run at startup to resolve patient dots; they are just not
+      // surfaced as a numerator/denominator yet.)
+      next[className] = includedRowsBuilderRef.current.build({
+        type: "omop",
+        className,
+        classData,
+        hasSelections,
+        includedCountByRowKey,
+        includedPatientIdsByRowKey,
       });
     });
 
@@ -2363,16 +2380,13 @@ function FiltersView() {
     const next = {};
 
     orderedAttributeFilterClasses.forEach((className) => {
-      const classData = attributeDisplayChartDataByClass[className] || [];
-      next[className] = classData.map((row) => {
-        const rowKey = getFilterRowKey("attributes", className, String(row?.label || "").trim());
-        const includedPatientIds = normalizeInstanceValues(includedPatientIdsByRowKey[rowKey]);
-
-        return {
-          ...row,
-          includedValue: hasSelections ? includedCountByRowKey[rowKey] : undefined,
-          patientIds: includedPatientIds.length > 0 ? includedPatientIds : normalizeInstanceValues(row?.patientIds),
-        };
+      next[className] = includedRowsBuilderRef.current.build({
+        type: "attributes",
+        className,
+        classData: attributeDisplayChartDataByClass[className] || [],
+        hasSelections,
+        includedCountByRowKey,
+        includedPatientIdsByRowKey,
       });
     });
 
@@ -2388,16 +2402,13 @@ function FiltersView() {
     const next = {};
 
     orderedConceptClasses.forEach((className) => {
-      const classData = conceptDisplayChartDataByClass[className] || [];
-      next[className] = classData.map((row) => {
-        const rowKey = getFilterRowKey("concepts", className, String(row?.label || "").trim());
-        const includedPatientIds = normalizeInstanceValues(includedPatientIdsByRowKey[rowKey]);
-
-        return {
-          ...row,
-          includedValue: hasSelections ? includedCountByRowKey[rowKey] : undefined,
-          patientIds: includedPatientIds.length > 0 ? includedPatientIds : normalizeInstanceValues(row?.patientIds),
-        };
+      next[className] = includedRowsBuilderRef.current.build({
+        type: "concepts",
+        className,
+        classData: conceptDisplayChartDataByClass[className] || [],
+        hasSelections,
+        includedCountByRowKey,
+        includedPatientIdsByRowKey,
       });
     });
 
@@ -2409,19 +2420,41 @@ function FiltersView() {
     includedPatientIdsByRowKey,
     orderedConceptClasses,
   ]);
+  // Compact density rewrites labels (and sort orders) into new arrays. Keep the last result per class
+  // so an unchanged class hands its card the same array and the card can skip rendering.
+  const densityCache = useMemo(() => ({ isCompactDensity, rows: new Map(), sortOrders: new Map() }), [isCompactDensity]);
   const getChartDataForDensity = useCallback(
-    (rows, filterType, className) => withCompactFilterLabels(rows, filterType, className, isCompactDensity),
-    [isCompactDensity]
+    (rows, filterType, className) => {
+      if (!densityCache.isCompactDensity) {
+        return withCompactFilterLabels(rows, filterType, className, false);
+      }
+      const cacheKey = `${filterType}:${className}`;
+      const cached = densityCache.rows.get(cacheKey);
+      if (cached && cached.source === rows) {
+        return cached.result;
+      }
+      const result = withCompactFilterLabels(rows, filterType, className, true);
+      densityCache.rows.set(cacheKey, { source: rows, result });
+      return result;
+    },
+    [densityCache]
   );
   const getCustomSortOrderForDensity = useCallback(
-    (filterType, className) =>
-      withCompactCustomSortOrder(
-        getFilterCustomSortOrder(filterType, className),
-        filterType,
-        className,
-        isCompactDensity
-      ),
-    [isCompactDensity]
+    (filterType, className) => {
+      const configuredOrder = getFilterCustomSortOrder(filterType, className);
+      if (!densityCache.isCompactDensity) {
+        return withCompactCustomSortOrder(configuredOrder, filterType, className, false);
+      }
+      const cacheKey = `${filterType}:${className}`;
+      const cached = densityCache.sortOrders.get(cacheKey);
+      if (cached && cached.source === configuredOrder) {
+        return cached.result;
+      }
+      const result = withCompactCustomSortOrder(configuredOrder, filterType, className, true);
+      densityCache.sortOrders.set(cacheKey, { source: configuredOrder, result });
+      return result;
+    },
+    [densityCache]
   );
   // Selection-change handlers are cached per (setter, className) so each filter
   // card receives a stable callback identity across renders. State setters from
@@ -3896,6 +3929,14 @@ function FiltersView() {
         </Box>
       </Box>
     </ThemeProvider>
+  );
+}
+
+function FiltersView() {
+  return (
+    <ProfileBoundary id={ROOT_PROFILE_ID}>
+      <FiltersViewContent />
+    </ProfileBoundary>
   );
 }
 

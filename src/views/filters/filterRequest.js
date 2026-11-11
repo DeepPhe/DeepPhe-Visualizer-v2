@@ -156,12 +156,17 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
     .filter((filter) => filter.instances.length > 0);
 }
 
+// Shared by every class with nothing selected, so a class whose selection is still empty keeps the same
+// array identity (and its memoized card does not re-render) when the selection state is first filled in.
+const NO_SELECTED_VALUES = Object.freeze([]);
+
 export function syncSelectionByClass(previousSelections, classes) {
   const nextSelections = {};
 
   classes.forEach((className) => {
     const existingValues = Array.isArray(previousSelections?.[className]) ? previousSelections[className] : [];
-    nextSelections[className] = [...new Set(existingValues.map((value) => String(value).trim()).filter(Boolean))];
+    const values = [...new Set(existingValues.map((value) => String(value).trim()).filter(Boolean))];
+    nextSelections[className] = values.length === 0 ? NO_SELECTED_VALUES : values;
   });
 
   // Keep the previous object when nothing changed. A new but identical object gives activeFilters a
@@ -209,5 +214,31 @@ export function syncExpandedParentsByClass(previousState, classes, rolledUpChart
     ].filter((parentKey) => availableParents.has(parentKey));
   });
 
-  return nextState;
+  // Keep the previous object when nothing changed: a new but identical one rebuilds every attribute
+  // card's rows and reruns the layout and row-count work that depends on it.
+  return areSelectionsEqual(previousState, nextState) ? previousState : nextState;
+}
+
+/**
+ * The sort mode of every class in `classes`: the one already chosen, else the class default. Returns
+ * `previousModes` itself when nothing changed, so an effect that re-syncs after the class list is
+ * re-derived does not cause a render.
+ */
+export function syncSortModeByClass(previousModes, classes, getDefaultSortMode, normalizeSortMode) {
+  const nextModes = {};
+  classes.forEach((className) => {
+    nextModes[className] = normalizeSortMode(previousModes?.[className] || getDefaultSortMode(className));
+  });
+
+  if (previousModes && typeof previousModes === "object") {
+    const previousKeys = Object.keys(previousModes);
+    const nextKeys = Object.keys(nextModes);
+    if (
+      previousKeys.length === nextKeys.length &&
+      nextKeys.every((className, index) => previousKeys[index] === className && previousModes[className] === nextModes[className])
+    ) {
+      return previousModes;
+    }
+  }
+  return nextModes;
 }

@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, Button, Paper } from "@mui/material";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
+import { ProfileBoundary, profilePropsComparator } from "../../utils/renderProfile";
 
 function FilterSectionCard({
   classNameKey = "",
@@ -37,6 +38,7 @@ function FilterSectionCard({
   isCompactDensity = false,
 }) {
   return (
+    <ProfileBoundary id="FilterSectionCard">
     <Paper
       elevation={0}
       className="filter-card"
@@ -95,6 +97,7 @@ function FilterSectionCard({
             </Box>
           </Button>
           {classError ? <Alert severity="error">{classError}</Alert> : null}
+          <ProfileBoundary id="HorizontalBarFilter">
           <HorizontalBarFilter
             key={`inline:${filterType}:${classNameKey}:${sortMode}`}
             className="filter-card-chart"
@@ -118,9 +121,11 @@ function FilterSectionCard({
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={onOpenPatientDocumentView}
           />
+          </ProfileBoundary>
         </Box>
       </Box>
     </Paper>
+    </ProfileBoundary>
   );
 }
 
@@ -155,4 +160,4 @@ FilterSectionCard.propTypes = {
   isCompactDensity: PropTypes.bool,
 };
 
-export default memo(FilterSectionCard);
+export default memo(FilterSectionCard, profilePropsComparator("FilterSectionCard"));
