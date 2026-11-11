@@ -2,7 +2,12 @@ import React, { memo } from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, Button, Paper } from "@mui/material";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
-import { ProfileBoundary, profilePropsComparator } from "../../utils/renderProfile";
+import { ProfileBoundary, countRender, profilePropsComparator } from "../../utils/renderProfile";
+
+// Profiling only: groups the chart timings by how many rows the chart has.
+function rowCountBucket(rowCount) {
+  return rowCount <= 30 ? "le30" : rowCount <= 300 ? "le300" : rowCount <= 2000 ? "le2000" : "gt2000";
+}
 
 function FilterSectionCard({
   classNameKey = "",
@@ -37,6 +42,7 @@ function FilterSectionCard({
   contentAreaSx = undefined,
   isCompactDensity = false,
 }) {
+  countRender("card");
   return (
     <ProfileBoundary id="FilterSectionCard">
     <Paper
@@ -97,7 +103,7 @@ function FilterSectionCard({
             </Box>
           </Button>
           {classError ? <Alert severity="error">{classError}</Alert> : null}
-          <ProfileBoundary id="HorizontalBarFilter">
+          <ProfileBoundary id={`HorizontalBarFilter:${rowCountBucket(data.length)}`}>
           <HorizontalBarFilter
             key={`inline:${filterType}:${classNameKey}:${sortMode}`}
             className="filter-card-chart"
