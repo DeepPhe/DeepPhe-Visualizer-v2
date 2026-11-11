@@ -838,11 +838,18 @@ export const fetchDeepPheFilterCount = async ({
  * @returns {Promise<Array>} Positional array of count results (same shape as /count response)
  * @throws {Error} When the batch endpoint is unreachable or returns a non-2xx status
  */
-// 500 is the API's maximum batch size (MAX_BATCH_SIZE in dphe-data-api's filter controller).
-// Chunks are sent a few at a time: the page can queue over 12,000 rows, and one chunk after another
-// pays a full network round trip per chunk.
-const BATCH_CHUNK_SIZE = 500;
+// The page can ask for ~19,000 row counts after a filter click, and each round trip costs a few
+// hundred milliseconds on a slow link, so most of the queries go in large chunks. The first chunk is
+// small so its answers (the rows asked for first) come back quickly. A query is about 180 bytes, so even
+// the large chunk is a fraction of the server's 10 MB body limit. An older API accepts at most 500
+// queries per batch (MAX_BATCH_SIZE in dphe-data-api's filter controller): when one refuses a large
+// chunk, that chunk is resent in pieces of 500 and 500 is used from then on.
+const BATCH_FIRST_CHUNK_SIZE = 500;
+const BATCH_CHUNK_SIZE = 2000;
+const BATCH_SMALL_CHUNK_SIZE = 500;
 const BATCH_CHUNK_CONCURRENCY = 4;
+let batchChunkSize = BATCH_CHUNK_SIZE;
+const isBatchTooLargeError = (error) => /exceeds maximum/i.test(String(error?.message || ""));
 
 // A chunk of 500 count queries is about 90 KB of very repetitive JSON, which gzips to under 2 KB. Over
 // a slow link the upload is a large part of each round trip, so the body is sent gzipped when the
@@ -900,42 +907,57 @@ export const fetchDeepPheFilterCountBatch = async (queries = [], { shouldContinu
     includePatientIds,
   }));
 
-  // Split into chunks to avoid 413 Payload Too Large on large filter sets.
-  const chunkStarts = [];
-  for (let i = 0; i < normalizedQueries.length; i += BATCH_CHUNK_SIZE) {
-    chunkStarts.push(i);
-  }
-
   const results = new Array(normalizedQueries.length);
-  let nextChunk = 0;
-  const runChunks = async () => {
-    while (nextChunk < chunkStarts.length) {
-      // Stop sending once the caller no longer wants the answer (e.g. the filters changed).
-      if (typeof shouldContinue === "function" && !shouldContinue()) {
-        throw new Error("Batch filter count cancelled");
-      }
-      const start = chunkStarts[nextChunk++];
-      const chunk = normalizedQueries.slice(start, start + BATCH_CHUNK_SIZE);
-      const response = await requestBatchChunk(chunk);
-      if (!Array.isArray(response?.results) || response.results.length !== chunk.length) {
-        throw new Error("Batch filter count response missing results array");
-      }
-      response.results.forEach((result, offset) => {
-        results[start + offset] = result;
-      });
-      if (typeof onChunk === "function") {
-        try {
-          onChunk(start, response.results);
-        } catch {
-          // A failing listener must not fail the counts themselves.
+  let cursor = 0;
+
+  // Sends queries [start, end) as one chunk, or in pieces of 500 if the API turns the chunk down.
+  const sendRange = async (start, end) => {
+    const chunk = normalizedQueries.slice(start, end);
+    let response;
+    try {
+      response = await requestBatchChunk(chunk);
+    } catch (error) {
+      if (chunk.length > BATCH_SMALL_CHUNK_SIZE && isBatchTooLargeError(error)) {
+        batchChunkSize = BATCH_SMALL_CHUNK_SIZE;
+        for (let pieceStart = start; pieceStart < end; pieceStart += BATCH_SMALL_CHUNK_SIZE) {
+          await sendRange(pieceStart, Math.min(end, pieceStart + BATCH_SMALL_CHUNK_SIZE));
         }
+        return;
+      }
+      throw error;
+    }
+    if (!Array.isArray(response?.results) || response.results.length !== chunk.length) {
+      throw new Error("Batch filter count response missing results array");
+    }
+    response.results.forEach((result, offset) => {
+      results[start + offset] = result;
+    });
+    if (typeof onChunk === "function") {
+      try {
+        onChunk(start, response.results);
+      } catch {
+        // A failing listener must not fail the counts themselves.
       }
     }
   };
 
-  await Promise.all(
-    Array.from({ length: Math.min(BATCH_CHUNK_CONCURRENCY, chunkStarts.length) }, runChunks)
+  const runChunks = async () => {
+    while (cursor < normalizedQueries.length) {
+      // Stop sending once the caller no longer wants the answer (e.g. the filters changed).
+      if (typeof shouldContinue === "function" && !shouldContinue()) {
+        throw new Error("Batch filter count cancelled");
+      }
+      const start = cursor;
+      cursor += start === 0 ? BATCH_FIRST_CHUNK_SIZE : batchChunkSize;
+      await sendRange(start, Math.min(normalizedQueries.length, cursor));
+    }
+  };
+
+  const workerCount = Math.min(
+    BATCH_CHUNK_CONCURRENCY,
+    Math.max(1, Math.ceil(normalizedQueries.length / BATCH_FIRST_CHUNK_SIZE))
   );
+  await Promise.all(Array.from({ length: workerCount }, runChunks));
 
   return results;
 };

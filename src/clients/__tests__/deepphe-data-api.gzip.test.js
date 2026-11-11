@@ -74,7 +74,7 @@ describe("fetchDeepPheFilterCountBatch request bodies", () => {
     const results = await client.fetchDeepPheFilterCountBatch(makeQueries(1201));
 
     expect(results.map((r) => r.count)).toEqual(Array.from({ length: 1201 }, (_, i) => i));
-    expect(seen).toHaveLength(3);
+    expect(seen).toHaveLength(2);
     seen.forEach(({ gzipped, headers }) => {
       expect(gzipped).toBe(true);
       expect(headers["Content-Encoding"]).toBe("gzip");
