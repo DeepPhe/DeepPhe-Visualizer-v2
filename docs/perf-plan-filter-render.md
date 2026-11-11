@@ -106,3 +106,34 @@ Measuring in the Browser pane's hidden tab gave 3-5x slower and very noisy numbe
 ### Equivalence (per-card hashes of text, row count, selected rows, patient-dot IDs; plus a layout hash), live d3c45f9 vs a4cc1a2, same tab
 - After load, all dots in: content `fc0d8379c8`, layout `cbd82cd4f1` for both.
 - After selecting the first row of the third card and letting the counts settle: content `8aea01fdf7`, layout `29c97a91b0` for both.
+
+## Selection counts (2026-11-11)
+
+Goal: after the user picks a filter, show the "included" numbers (`123 / 456`) sooner, with the same final numbers.
+
+### Where the time went (a4cc1a2, production, through the tunnel, 800x470 viewport)
+First selection (first row of the third card), about 19,000 row counts, 38 batches of 500:
+- 1.2-1.4 s from the click to the first request: the selection render itself (every card redrawn with numerators) runs before the count effect.
+- 2-3 s of network for the 38 batches (4 at a time, about 400 ms each on this link; 90 KB of request JSON per batch, 58 KB gzipped back).
+- Then ONE update that applied all results at once: 1.0-1.1 s main-thread block. Every numerator appeared only then.
+A second selection and a deselect: 36-37 batches, request at about 150-250 ms, all numbers at 3.4-4.1 s.
+Network speed varied a lot during the day (the same pass took 3 s to 23 s); only back-to-back runs are comparable.
+
+### What changed
+- Every count pass (not just the first) applies results as chunks arrive. The first update goes out at once, later ones with growing gaps (300 ms steps, at most 1.2 s). Each handler checks the pass is still current (pass id plus the cancel flag), so a replaced pass cannot overwrite a newer one. The end state is still written in full when the pass finishes.
+- Requests go in display order: the top 40 rows of cards on screen, then the rest of those cards, then everything else (`countRequestOrder.js`). Order only; every row is still asked once.
+- The cards read the included counts through `useDeferredValue` once the page has been revealed. A click commits at once, so the request starts after about 0.3 s instead of 1.3 s, and the redraw can yield to arriving responses.
+- Request bodies are sent gzipped when the browser has `CompressionStream` (500 queries: 90 KB to 1.7 KB). A server that refuses falls back to plain JSON.
+- API `MAX_BATCH_SIZE` 500 to 5000 (dphe-data-api 4fccadf). The viewer sends one chunk of 500, then chunks of 2000: 11 requests instead of 38. Against an API that still caps at 500, the refused chunk is resent in pieces of 500.
+
+### A/B (production builds on deep, back to back, same tab, fixed 800x470 viewport, ms after the click)
+| step | a4cc1a2 first = all (3 runs) | new first (3 runs) | new all (3 runs) |
+|---|---|---|---|
+| select, third card | 4482, 4357, 5535 (median 4482) | 2216, 2084, 2066 (2084) | 4000, 3480, 3399 (3480) |
+| select, seventh card | 3751, 4091, 4106 (4091) | 541, 579, 554 (554) | 2174, 2205, 2111 (2174) |
+| deselect | 3950, 3383, 3888 (3888) | 256, 237, 237 (237) | 2626, 2539, 2476 (2539) |
+Main-thread blocked time (medians over the same runs): 3138 / 1558 / 1981 ms before, 2632 / 1284 / 2006 ms after.
+What is left after the network is done (about 1 s) is client rendering of the changed cards (a Tooltip per visible row), the next thing to look at.
+
+### Equivalence
+Per card (text, patient dots, row count, selected rows, disabled rows) after each of: select third card, select seventh, deselect seventh, deselect third. Old and new: 0 of 65 cards differ in all four steps. Card heights come out as 194 or 212 px depending on the run, for the old build as well (layout timing), so heights are not compared. Hashes also depend on the viewport size.
