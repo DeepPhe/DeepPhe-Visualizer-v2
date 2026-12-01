@@ -629,6 +629,98 @@ describe("planning the Masonry's real columns", () => {
     expect(layout.scrollableCardStretchByClass.Stage).toBeUndefined();
   });
 
+  it("levels a lone scrolling card with the taller column beside it (Cancer Type & Primary Site)", () => {
+    // Cancer (1 row) over Topography, major | Location: both long lists are
+    // capped at 212, so the right column ends a card-and-a-gap short.
+    const names = ["Cancer", "Location", "Topography, major"];
+    const natural = { Cancer: 93, Location: 212, "Topography, major": 212 };
+    const desired = { Cancer: 93, Location: 1000, "Topography, major": 1000 };
+    const row = 30;
+    const layout = buildFilterSectionLayout({
+      classNames: names,
+      measuredCardHeightByClass: natural,
+      desiredCardHeightByClass: desired,
+      rowCountByClass: { Cancer: 1, Location: 30, "Topography, major": 30 },
+      rowQuantumByClass: { Cancer: row, Location: row, "Topography, major": row },
+      naturalGapPx: GAP,
+      maxColumns: 2,
+      stackableCardMaxHeight: 212,
+      masonryColumnCount: 2,
+    });
+
+    expect(layout.columnGroups).toEqual([["Cancer", "Topography, major"], ["Location"]]);
+    const leftHeight = natural.Cancer + GAP + natural["Topography, major"];
+    const grown = layout.scrollableCardStretchByClass.Location;
+    // Location takes the slack and ends exactly level with the taller column
+    // (a partial last row is fine: it reads as "scroll for more").
+    expect(grown).toBeGreaterThan(natural.Location);
+    expect(grown).toBe(leftHeight);
+    expect(grown).toBeLessThanOrEqual(desired.Location);
+    // The tallest column and the short card keep their natural heights.
+    expect(layout.scrollableCardStretchByClass["Topography, major"]).toBeUndefined();
+    expect(layout.scrollableCardStretchByClass.Cancer).toBeUndefined();
+  });
+
+  it("shares a short column's slack between its scrolling cards (Tumor Anatomy)", () => {
+    const names = ["Tissue", "Topography, minor", "Quadrant", "Clockface", "Laterality"];
+    const natural = { Tissue: 212, "Topography, minor": 212, Quadrant: 212, Clockface: 150, Laterality: 150 };
+    const desired = { Tissue: 500, "Topography, minor": 212, Quadrant: 300, Clockface: 150, Laterality: 150 };
+    const layout = buildFilterSectionLayout({
+      classNames: names,
+      measuredCardHeightByClass: natural,
+      desiredCardHeightByClass: desired,
+      rowCountByClass: { Tissue: 12, "Topography, minor": 5, Quadrant: 8, Clockface: 3, Laterality: 3 },
+      rowQuantumByClass: Object.fromEntries(names.map((name) => [name, 30])),
+      naturalGapPx: GAP,
+      maxColumns: 3,
+      stackableCardMaxHeight: 212,
+      masonryColumnCount: 2,
+    });
+
+    expect(layout.columnGroups).toEqual([["Tissue", "Quadrant"], ["Topography, minor", "Clockface", "Laterality"]]);
+    const stretch = layout.scrollableCardStretchByClass;
+    const leftHeight = (stretch.Tissue || 212) + GAP + (stretch.Quadrant || 212);
+    const rightHeight = 212 + GAP + 150 + GAP + 150;
+    expect(stretch.Tissue).toBeGreaterThan(212);
+    expect(stretch.Quadrant).toBeGreaterThan(212);
+    expect(stretch.Tissue).toBeLessThanOrEqual(desired.Tissue);
+    expect(stretch.Quadrant).toBeLessThanOrEqual(desired.Quadrant);
+    expect(leftHeight).toBe(rightHeight);
+  });
+
+  it("levels exactly when the slack is not a whole number of rows, and never past the content", () => {
+    const names = ["Cancer", "Location", "Topography, major"];
+    const build = (locationDesired) =>
+      buildFilterSectionLayout({
+        classNames: names,
+        measuredCardHeightByClass: { Cancer: 93, Location: 194, "Topography, major": 194 },
+        desiredCardHeightByClass: { Cancer: 93, Location: locationDesired, "Topography, major": 890 },
+        rowCountByClass: { Cancer: 1, Location: 20, "Topography, major": 29 },
+        rowQuantumByClass: { Cancer: 30, Location: 30, "Topography, major": 30 },
+        naturalGapPx: GAP,
+        maxColumns: 2,
+        stackableCardMaxHeight: 212,
+        masonryColumnCount: 2,
+      });
+    // 93 + 16 + 194 = 303 beside Location's 194: 109px of slack, 3 rows and 19px.
+    expect(build(650).scrollableCardStretchByClass.Location).toBe(303);
+    // The 109px is more than Location has left to show: it stops at its content.
+    expect(build(250).scrollableCardStretchByClass.Location).toBe(250);
+    // A column that is already level is left alone.
+    const level = buildFilterSectionLayout({
+      classNames: ["A", "B"],
+      measuredCardHeightByClass: { A: 194, B: 194 },
+      desiredCardHeightByClass: { A: 650, B: 650 },
+      rowCountByClass: { A: 20, B: 20 },
+      rowQuantumByClass: { A: 30, B: 30 },
+      naturalGapPx: GAP,
+      maxColumns: 2,
+      stackableCardMaxHeight: 212,
+      masonryColumnCount: 2,
+    });
+    expect(level.scrollableCardStretchByClass).toEqual({});
+  });
+
   it("never grows a card past its own content, even with plenty of room", () => {
     const layout = buildFilterSectionLayout({
       classNames: ["Short list", "Long list", "Filler"],
@@ -791,41 +883,44 @@ describe("handing out free column space in whole rows", () => {
   const ROWS = { a: ROW, b: ROW, c: ROW, tall: ROW };
 
   it("gives one whole row to one card rather than three unusable slivers", () => {
-    // 37px free: enough for exactly one 30px row.
+    // 37px free: one 30px row, and the 7px left over goes to the same card
+    // (as a partial last row) so the column still ends level.
     const stretch = layoutFor(37, HUNGRY, ROWS).scrollableCardStretchByClass;
     const grown = ["a", "b", "c"].filter((name) => stretch[name] !== undefined);
 
     expect(grown).toHaveLength(1);
     // The neediest card (b hides the most) takes it.
     expect(grown[0]).toBe("b");
-    expect(stretch.b).toBe(196 + ROW);
+    expect(stretch.b).toBe(196 + 37);
   });
 
   it("spreads rows evenly across needy cards as room allows", () => {
-    // 100px: three whole rows, one each.
+    // 100px: three whole rows, one each; the 10px left goes to the neediest.
     const stretch = layoutFor(100, HUNGRY, ROWS).scrollableCardStretchByClass;
     expect(stretch.a - 196).toBe(ROW);
-    expect(stretch.b - 196).toBe(ROW);
+    expect(stretch.b - 196).toBe(ROW + 10);
     expect(stretch.c - 196).toBe(ROW);
 
-    // 130px: four rows, so the neediest gets the extra.
+    // 130px: four rows, so the neediest gets the extra, plus the 10px left.
     const more = layoutFor(130, HUNGRY, ROWS).scrollableCardStretchByClass;
-    expect(more.b - 196).toBe(2 * ROW);
-    expect((more.a - 196) + (more.b - 196) + (more.c - 196)).toBe(4 * ROW);
+    expect(more.b - 196).toBe(2 * ROW + 10);
+    expect((more.a - 196) + (more.b - 196) + (more.c - 196)).toBe(130);
   });
 
   it("uses only what fits, and lets a card that needs less than a row finish", () => {
-    // Less than one row free: nothing is given away.
-    expect(layoutFor(20, HUNGRY, ROWS).scrollableCardStretchByClass).toEqual({});
+    // Less than one row free: the card that stretches fills it exactly.
+    expect(layoutFor(20, HUNGRY, ROWS).scrollableCardStretchByClass).toEqual({ b: 196 + 20 });
 
     // "a" has only 12px more to show. With 45px free the neediest card takes a
     // whole row (30), and the 15 left is enough for "a" to finish completely.
     const finishing = layoutFor(45, { ...HUNGRY, a: 208 }, ROWS).scrollableCardStretchByClass;
-    expect(finishing.b).toBe(196 + ROW);
     expect(finishing.a).toBe(208);
-    // With only 40, the row goes to the neediest and 10 is too little to finish "a".
+    // ... and the 3px beyond that goes to the neediest, so the column is level.
+    expect(finishing.b).toBe(196 + ROW + 3);
+    // With only 40, the row goes to the neediest and 10 is too little to finish
+    // "a", so the neediest also takes that 10 and "a" stays put.
     const tight = layoutFor(40, { ...HUNGRY, a: 208 }, ROWS).scrollableCardStretchByClass;
-    expect(tight.b).toBe(196 + ROW);
+    expect(tight.b).toBe(196 + 40);
     expect(tight.a).toBeUndefined();
   });
 

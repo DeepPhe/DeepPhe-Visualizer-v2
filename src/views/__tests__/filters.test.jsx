@@ -1221,6 +1221,81 @@ describe("FiltersView", () => {
     }
   });
 
+  it("measures the cards once they mount, so a long card stretches into free space in its column", async () => {
+    // Regression: the cards mount a render after their data arrives, and the
+    // measurement used to run only on data changes, so (depending on timing) it
+    // never saw them and nothing ever stretched, until a reload.
+    const originalMatchMedia = window.matchMedia;
+    const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
+    window.localStorage.setItem("filterPageCompactMode", "standard");
+    const naturalHeightByTitle = {
+      "Disease Stage Qualifier": 804,
+      "M Stage": 114,
+      "T Stage": 114,
+      "N Stage": 114,
+    };
+    const rowsFor = (count, prefix) =>
+      Array.from({ length: count }, (_, index) => ({ value: `${prefix} ${index + 1}`, count: count - index }));
+
+    getAttributeSummary.mockResolvedValue({
+      classes: ["T Stage", "N Stage", "M Stage", "Disease Stage Qualifier"],
+      instancesByClass: {
+        "T Stage": rowsFor(2, "T"),
+        "N Stage": rowsFor(2, "N"),
+        "M Stage": rowsFor(2, "M"),
+        "Disease Stage Qualifier": rowsFor(25, "Qualifier"),
+      },
+    });
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: createMinWidthMatchMedia(1280),
+    });
+    Element.prototype.getBoundingClientRect = function patchedGetBoundingClientRect() {
+      const classTokens = String(this.getAttribute?.("class") || "").split(/\s+/);
+      if (classTokens.includes("filter-card")) {
+        const natural = naturalHeightByTitle[getFilterTitleFromCardNode(this)] || 100;
+        const explicit = Number.parseFloat(this.style.height || "");
+        const cap = Number.parseFloat(this.style.maxHeight || "");
+        const height = Number.isFinite(explicit) ? explicit : Math.min(natural, Number.isFinite(cap) ? cap : natural);
+        return { width: 300, height, top: 0, right: 300, bottom: height, left: 0, x: 0, y: 0, toJSON: () => ({}) };
+      }
+      return originalGetBoundingClientRect.call(this);
+    };
+
+    // Hold the row-count pass back so no data changes after the cards mount;
+    // the only thing left to trigger a measurement is the mount itself.
+    fetchDeepPheFilterCountBatch.mockReturnValue(new Promise(() => {}));
+    fetchDeepPheFilterCount.mockReturnValue(new Promise(() => {}));
+
+    const { unmount } = renderComponent(<FiltersView />);
+    try {
+      await waitFor(() => {
+        expect(findOpenFilterButton("Disease Stage Qualifier")).not.toBeUndefined();
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      const longCard = findFilterCardByTitle("Disease Stage Qualifier");
+      // The long card grew into the room beside its short siblings, never past
+      // its own content (804), and exactly to the bottom of the other column.
+      const stretched = Number(longCard.getAttribute("data-card-height-override"));
+      expect(stretched).toBeGreaterThan(212);
+      expect(stretched).toBeLessThanOrEqual(804);
+      ["T Stage", "N Stage", "M Stage"].forEach((title) => {
+        expect(findFilterCardByTitle(title).hasAttribute("data-card-height-override")).toBe(false);
+      });
+    } finally {
+      unmount();
+      Element.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
   it("does not measure pre-stretched card overrides during initial card measurement", async () => {
     const originalMatchMedia = window.matchMedia;
     const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
