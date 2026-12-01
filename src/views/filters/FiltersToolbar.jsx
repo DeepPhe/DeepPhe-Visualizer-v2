@@ -69,7 +69,7 @@ export default function FiltersToolbar({
   onChangeTheme = undefined,
   getToggleButtonSx = () => ({}),
   themeEditorMenuValue = "__theme-builder__",
-  homeRoute = "/debug",
+  homeRoute = "/",
 }) {
   const hasTotalPatientCount = Number.isFinite(totalPatientCount);
   const formattedTotalPatientCount = hasTotalPatientCount ? totalPatientCount.toLocaleString() : null;
