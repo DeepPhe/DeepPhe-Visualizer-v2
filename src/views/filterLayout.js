@@ -516,6 +516,22 @@ export function buildTallestAlignedLayout(
             givenRowCount[pick] += 1;
             room -= chunk;
           }
+          // Whole rows are spent; what is left is less than any card's next row.
+          // A stretched card lines up exactly with the tallest column, so the
+          // remainder goes to one card as a partial last row (a scroll cue)
+          // instead of leaving the column short. Still bounded by what the card
+          // has left to show. The card that has the most left takes it.
+          if (room > LAYOUT_EPSILON) {
+            const takers = eligible
+              .filter((c) => wantsByClass[c] - givenRows[c] > LAYOUT_EPSILON)
+              .sort(
+                (left, right) =>
+                  wantsByClass[right] - givenRows[right] - (wantsByClass[left] - givenRows[left])
+              );
+            if (takers.length > 0) {
+              givenRows[takers[0]] += Math.min(room, wantsByClass[takers[0]] - givenRows[takers[0]]);
+            }
+          }
           eligible.forEach((c) => {
             if (givenRows[c] > LAYOUT_EPSILON) {
               scrollableCardStretchByClass[c] = getEffectiveHeight(c) + givenRows[c];

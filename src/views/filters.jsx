@@ -1620,9 +1620,14 @@ function FiltersViewContent() {
         chartViewportClientHeight > 0
           ? Math.max(0, targetViewportHeight - chartViewportClientHeight)
           : 0;
+      // scrollHeight excludes the card's borders; add them for a border-box height.
+      const cardBorderHeight =
+        Number(node?.offsetHeight) > 0 && Number(node?.clientHeight) > 0
+          ? Math.max(0, Number(node.offsetHeight) - Number(node.clientHeight))
+          : 0;
       const adjustedContentHeight =
         Number.isFinite(contentScrollHeight) && contentScrollHeight > 0
-          ? contentScrollHeight + chartHiddenOverflowHeight
+          ? contentScrollHeight + chartHiddenOverflowHeight + cardBorderHeight
           : 0;
       // Desired height for the slack-stretch ceiling: use the chart SVG's true
       // intrinsic height (numRows * rowHeight + padding, as the chart itself
@@ -1632,10 +1637,12 @@ function FiltersViewContent() {
       // outer cap. We deliberately do NOT use chartHeightCapPx here, because
       // when desired > cap, that's exactly the case where we want to stretch.
       // Falls back to adjustedContentHeight when SVG metrics aren't available.
-      const cardClientHeight = Number(node?.clientHeight) || 0;
+      // Border-box: the card's 1px borders count, so use offsetHeight (what the
+      // layout and the applied heights are in), not clientHeight.
+      const cardOffsetHeight = Number(node?.offsetHeight) || 0;
       const cardChromeHeight =
-        cardClientHeight > 0 && chartViewportClientHeight > 0
-          ? Math.max(0, cardClientHeight - chartViewportClientHeight)
+        cardOffsetHeight > 0 && chartViewportClientHeight > 0
+          ? Math.max(0, cardOffsetHeight - chartViewportClientHeight)
           : 0;
       const desiredHeight =
         Number.isFinite(chartSvgHeight) && chartSvgHeight > 0
@@ -1719,22 +1726,16 @@ function FiltersViewContent() {
     });
 
     setCardNaturalHeightByKey((previousHeights) => {
-      const previousEntries = Object.entries(previousHeights);
-      const nextEntries = Object.entries(nextHeights);
-      if (previousEntries.length === nextEntries.length) {
-        let hasDiff = false;
-        for (const [key, value] of nextEntries) {
-          const previousValue = Number(previousHeights[key]);
-          if (!Number.isFinite(previousValue) || Math.abs(previousValue - value) > 1) {
-            hasDiff = true;
-            break;
-          }
-        }
-        if (!hasDiff) {
-          return previousHeights;
-        }
-      }
-      return nextHeights;
+      // Merge rather than replace: a pass that could not measure a card (not
+      // laid out yet, or mid-resize) must not wipe the readings already taken,
+      // or the stretch has nothing to work from until a reload.
+      const changedKeys = Object.keys(nextHeights).filter((key) => {
+        const previousValue = Number(previousHeights[key]);
+        return !Number.isFinite(previousValue) || Math.abs(previousValue - nextHeights[key]) > 1;
+      });
+      return changedKeys.length === 0
+        ? previousHeights
+        : { ...previousHeights, ...Object.fromEntries(changedKeys.map((key) => [key, nextHeights[key]])) };
     });
 
     setCardRowMetricsByKey((previousMetrics) => {
@@ -1756,22 +1757,16 @@ function FiltersViewContent() {
     });
 
     setCardDesiredHeightByKey((previousDesired) => {
-      const previousEntries = Object.entries(previousDesired);
-      const nextEntries = Object.entries(nextDesiredHeights);
-      if (previousEntries.length === nextEntries.length) {
-        let hasDiff = false;
-        for (const [key, value] of nextEntries) {
-          const previousValue = Number(previousDesired[key]);
-          if (!Number.isFinite(previousValue) || Math.abs(previousValue - value) > 1) {
-            hasDiff = true;
-            break;
-          }
-        }
-        if (!hasDiff) {
-          return previousDesired;
-        }
-      }
-      return nextDesiredHeights;
+      // Merge rather than replace: a pass that could not measure a card (not
+      // laid out yet, or mid-resize) must not wipe the readings already taken,
+      // or the stretch has nothing to work from until a reload.
+      const changedKeys = Object.keys(nextDesiredHeights).filter((key) => {
+        const previousValue = Number(previousDesired[key]);
+        return !Number.isFinite(previousValue) || Math.abs(previousValue - nextDesiredHeights[key]) > 1;
+      });
+      return changedKeys.length === 0
+        ? previousDesired
+        : { ...previousDesired, ...Object.fromEntries(changedKeys.map((key) => [key, nextDesiredHeights[key]])) };
     });
 
     return undefined;
@@ -1784,6 +1779,18 @@ function FiltersViewContent() {
     conceptDisplayChartDataByClass,
     isPerCardColumnLayout,
     omopFilterSets,
+    // The cards mount one render AFTER their data arrives (see
+    // canRenderFilterSections), so without these the effect only ran while no
+    // card existed and the measurement state stayed empty: no row metrics, no
+    // natural heights, so nothing could stretch. Re-measure once the cards are
+    // mounted, once the layout has settled, and when the column count changes.
+    canRenderFilterSections,
+    hasSettledFirstLayout,
+    resolvedFilterSectionLayoutColumns,
+    resolvedSectionColumnCap,
+    // Folding or unfolding a section (e.g. a concept group) mounts or unmounts
+    // cards; the new ones need measuring and the rest need re-leveling.
+    collapsedSectionIds,
   ]);
 
   // MUI Masonry's default algorithm is greedy: every new section goes into the
@@ -3473,16 +3480,23 @@ function FiltersViewContent() {
           : baseCardHeightCapPx;
       // A stretched card showing all of its rows is left alone; otherwise it
       // stops at the last whole row that fits in the room it was given.
+      const shouldStretchScrollableCard =
+        stretchIntoSlack &&
+        desiredCardHeight > resolvedCardHeightCapPx + 0.5;
+      // A card stretched into free space fills it exactly, so its bottom lines
+      // up with the tallest column; the planner already bounds it by the card's
+      // own content. Snapping it to whole rows would leave it up to a row short
+      // (a partial last row is a fine scroll cue). Unstretched cards keep the
+      // whole-row snapping.
       const requestedCardHeightOverride =
-        rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
+        rawCardHeightOverride > 0 && shouldStretchScrollableCard
+          ? Math.max(resolvedCardHeightCapPx, rawCardHeightOverride)
+          : rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
           ? Math.max(
               resolvedCardHeightCapPx,
               snapCardHeightToWholeRows(rawCardHeightOverride, rowMetrics)
             )
           : rawCardHeightOverride;
-      const shouldStretchScrollableCard =
-        stretchIntoSlack &&
-        desiredCardHeight > resolvedCardHeightCapPx + 0.5;
       // Stretched cards grow to natural desired height — see renderOmopFilterCard
       // for the equivalent reasoning. Pre-measurement (measuredCardHeight === 0)
       // we still gate via the measured>0 ternary below to avoid oscillation.
@@ -3723,16 +3737,23 @@ function FiltersViewContent() {
           : baseCardHeightCapPx;
       // A stretched card showing all of its rows is left alone; otherwise it
       // stops at the last whole row that fits in the room it was given.
+      const shouldStretchScrollableCard =
+        useColumnWrappers &&
+        desiredCardHeight > resolvedCardHeightCapPx + 0.5;
+      // A card stretched into free space fills it exactly, so its bottom lines
+      // up with the tallest column; the planner already bounds it by the card's
+      // own content. Snapping it to whole rows would leave it up to a row short
+      // (a partial last row is a fine scroll cue). Unstretched cards keep the
+      // whole-row snapping.
       const requestedCardHeightOverride =
-        rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
+        rawCardHeightOverride > 0 && shouldStretchScrollableCard
+          ? Math.max(resolvedCardHeightCapPx, rawCardHeightOverride)
+          : rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
           ? Math.max(
               resolvedCardHeightCapPx,
               snapCardHeightToWholeRows(rawCardHeightOverride, rowMetrics)
             )
           : rawCardHeightOverride;
-      const shouldStretchScrollableCard =
-        useColumnWrappers &&
-        desiredCardHeight > resolvedCardHeightCapPx + 0.5;
       // Stretched cards grow to their natural desired height (requestedCardHeightOverride
       // is already capped at the chart's natural content height by distributeSlack).
       // Deliberately no longer bound by resolvedSectionHeightCapPx — oversized
