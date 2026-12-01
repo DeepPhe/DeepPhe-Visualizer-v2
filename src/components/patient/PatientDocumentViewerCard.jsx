@@ -38,6 +38,18 @@ import { getReadableTextColor } from "../../utils/colorContrast";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 
 const DEFAULT_GROUP_COLOR = "#e0e0e0";
+// One shared box for the "Concepts in Document" header controls (toggle + buttons) so they
+// are the same height, never wrap their label, and ignore per-theme padding overrides.
+const CONCEPT_HEADER_CONTROL_SX = {
+  height: 26,
+  minWidth: 0,
+  px: 1,
+  py: 0,
+  fontSize: "0.7rem",
+  lineHeight: 1,
+  whiteSpace: "nowrap",
+  textTransform: "none",
+};
 const MIN_CONFIDENCE_PERCENT = 0;
 const MAX_CONFIDENCE_PERCENT = 100;
 const CONFIDENCE_STEP_PERCENT = 5;
@@ -1350,11 +1362,21 @@ export default function PatientDocumentViewerCard({
                         })}
                       </Box>
                     ) : null}
-                    <Stack direction="row" justifyContent="space-between" alignItems="center">
-                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                    <Stack
+                      direction="row"
+                      justifyContent="space-between"
+                      alignItems="center"
+                      flexWrap="wrap"
+                      sx={{ columnGap: 1, rowGap: 0.5 }}
+                    >
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
+                      >
                         Concepts in Document
                       </Typography>
-                      <Stack direction="row" spacing={0.75} alignItems="center">
+                      <Stack direction="row" alignItems="center" flexWrap="wrap" sx={{ gap: 0.75 }}>
                         <ToggleButtonGroup
                           value={conceptGrouping}
                           exclusive
@@ -1362,10 +1384,10 @@ export default function PatientDocumentViewerCard({
                           onChange={(_, next) => { if (next) setConceptGrouping(next); }}
                           aria-label="Concept grouping"
                         >
-                          <ToggleButton value="byLabel" aria-label="Group by label" sx={{ py: 0.25, px: 0.75, fontSize: "0.65rem", lineHeight: 1.4, textTransform: "none" }}>
+                          <ToggleButton value="byLabel" aria-label="Group by label" sx={CONCEPT_HEADER_CONTROL_SX}>
                             By label
                           </ToggleButton>
-                          <ToggleButton value="byGroup" aria-label="Group by type" sx={{ py: 0.25, px: 0.75, fontSize: "0.65rem", lineHeight: 1.4, textTransform: "none" }}>
+                          <ToggleButton value="byGroup" aria-label="Group by type" sx={CONCEPT_HEADER_CONTROL_SX}>
                             By type
                           </ToggleButton>
                         </ToggleButtonGroup>
@@ -1374,11 +1396,17 @@ export default function PatientDocumentViewerCard({
                           variant="outlined"
                           onClick={selectAllConcepts}
                           disabled={highlightModel.conceptRows.length === 0}
+                          sx={CONCEPT_HEADER_CONTROL_SX}
                         >
                           Select all
                         </Button>
                         {selectedConceptIds.length > 0 ? (
-                          <Button size="small" variant="outlined" onClick={clearConceptFilter}>
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={clearConceptFilter}
+                            sx={CONCEPT_HEADER_CONTROL_SX}
+                          >
                             Clear
                           </Button>
                         ) : null}
@@ -1715,31 +1743,43 @@ export default function PatientDocumentViewerCard({
                       placement="top"
                     >
                       <Box
-                        component="button"
-                        type="button"
+                        component="span"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleConceptToggle(mention.conceptId)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            handleConceptToggle(mention.conceptId);
+                          }
+                        }}
                         {...(index === firstSelectedSegmentIndex ? { "data-first-selected-mention": "" } : {})}
                         sx={{
-                          mx: 0,
-                          px: 0.25,
+                          // Layout-neutral highlight: padding is cancelled by the negative margin, the
+                          // "border" is a box-shadow, and the weight is inherited, so a mention takes
+                          // exactly the room of plain text. It stays display:inline (a <button> cannot)
+                          // so a multi-word mention wraps across lines like text.
+                          px: "2px",
+                          mx: "-2px",
                           py: 0,
-                          borderRadius: 0.5,
-                          border: isConceptSelected
-                            ? `1.5px solid ${mentionTextColor}`
-                            : `1px solid ${alpha(mentionTextColor, 0.55)}`,
+                          borderRadius: "3px",
+                          boxShadow: isConceptSelected
+                            ? `0 0 0 1.5px ${mentionTextColor}`
+                            : `0 0 0 1px ${alpha(mentionTextColor, 0.55)}`,
                           backgroundColor: color,
                           cursor: "pointer",
                           font: "inherit",
                           color: mentionTextColor,
-                          fontWeight: 600,
                           position: "relative",
-                          display: "inline-block",
+                          display: "inline",
+                          WebkitBoxDecorationBreak: "clone",
+                          boxDecorationBreak: "clone",
                           "&:focus-visible": {
                             outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
                             outlineOffset: 1,
                           },
                           "&:hover": {
-                            borderColor: mentionTextColor,
+                            boxShadow: `0 0 0 ${isConceptSelected ? "1.5px" : "1px"} ${mentionTextColor}`,
                           },
                         }}
                         aria-label={`Mention ${segment.text}. Concept ${mention.conceptLabel}`}
