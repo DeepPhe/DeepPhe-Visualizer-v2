@@ -146,7 +146,7 @@ describe("PatientDocumentViewerCard", () => {
         confidenceThreshold={50}
       />
     );
-    expect(container.querySelectorAll('button[aria-label^="Mention "]').length).toBe(1);
+    expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(1);
     unmount();
 
     const again = renderComponent(
@@ -156,7 +156,7 @@ describe("PatientDocumentViewerCard", () => {
         confidenceThreshold={0}
       />
     );
-    expect(again.container.querySelectorAll('button[aria-label^="Mention "]').length).toBe(2);
+    expect(again.container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(2);
     again.unmount();
   });
 
@@ -173,6 +173,31 @@ describe("PatientDocumentViewerCard", () => {
     expect(selectedChipCount(container)).toBe(0);
     clickButton(container, "Select all");
     expect(selectedChipCount(container)).toBe(2);
+    unmount();
+  });
+
+  test("pressing Enter on a mention span toggles its concept like a click", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+        confidenceThreshold={50}
+      />
+    );
+    expect(selectedChipCount(container)).toBe(2);
+    const mention = container.querySelector('[role="button"][aria-label^="Mention "]');
+    expect(mention.tagName).toBe("SPAN");
+    act(() => {
+      mention.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(selectedChipCount(container)).toBe(1);
+    // A click on the remaining mention toggles it the same way.
+    act(() => {
+      container
+        .querySelector('[role="button"][aria-label^="Mention "]')
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(selectedChipCount(container)).toBe(0);
     unmount();
   });
 
@@ -304,7 +329,7 @@ describe("PatientDocumentViewerCard", () => {
       />
     );
 
-    const mentionButtons = container.querySelectorAll('button[aria-label^="Mention "]');
+    const mentionButtons = container.querySelectorAll('[role="button"][aria-label^="Mention "]');
     expect(mentionButtons.length).toBeGreaterThan(0);
     expect(container.textContent).toContain("Neoplasm (1)");
     expect(container.textContent).toContain("Side (1)");
