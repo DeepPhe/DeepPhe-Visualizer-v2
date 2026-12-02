@@ -49,6 +49,44 @@ export const GROUP_COLOR_BY_NAME = {
   "Intervention or Procedure": "#ca99f4",
 };
 
+export const GROUP_FAMILY_BY_NAME = {
+  "Body Part": "Anatomy",
+  "Lymph Node": "Anatomy",
+  Tissue: "Anatomy",
+  "Body Fluid or Substance": "Anatomy",
+  Side: "Anatomy",
+  "Spatial Qualifier": "Anatomy",
+  "Imaging Device": "Device",
+  Finding: "Finding",
+  "Clinical Test Result": "Finding",
+  "Gene Product": "Finding",
+  Gene: "Finding",
+  Position: "Finding",
+  "Quantitative Concept": "Disorder",
+  "Disease or Disorder": "Disorder",
+  Neoplasm: "Disorder",
+  Mass: "Disorder",
+  "Disease Stage Qualifier": "Severity",
+  "Disease Grade Qualifier": "Severity",
+  "Generic TNM Finding": "Severity",
+  "Pathologic TNM Finding": "Severity",
+  Behavior: "Severity",
+  Severity: "Severity",
+  "Clinical Course of Disease": "Attribute",
+  "Pathologic Process": "Attribute",
+  "Disease Qualifier": "Attribute",
+  "Property or Attribute": "Attribute",
+  "General Qualifier": "Attribute",
+  "Temporal Qualifier": "Attribute",
+  "Pharmacologic Substance": "Intervention",
+  "Chemo/immuno/hormone Therapy Regimen": "Intervention",
+  "Intervention or Procedure": "Intervention",
+};
+
+function getGroupFamily(groupName) {
+  return GROUP_FAMILY_BY_NAME[groupName] || "Unknown";
+}
+
 function normalizeArray(value) {
   return Array.isArray(value) ? value : [];
 }
@@ -192,6 +230,8 @@ export function buildConceptRows(document = {}, concepts = []) {
         label: getConceptLabel(concept),
         classUri: String(concept?.classUri || "").trim(),
         group: getGroupName(concept),
+        family: getGroupFamily(getGroupName(concept)),
+        negated: Boolean(concept?.negated),
         mentionCount: mentionIdsInDocument.length,
         patientMentionCount: uniqueMentionIds.length,
         conceptConfidence,
@@ -199,48 +239,54 @@ export function buildConceptRows(document = {}, concepts = []) {
       };
     })
     .filter((row) => row.conceptId)
-    .sort((leftRow, rightRow) => {
-      if (rightRow.mentionCount !== leftRow.mentionCount) {
-        return rightRow.mentionCount - leftRow.mentionCount;
-      }
-
-      return leftRow.label.localeCompare(rightRow.label, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      });
-    });
+    // The original viewer lists concepts by family, families alphabetically ("Unknown" last).
+    // The sort is stable, so a family keeps the order of the data.
+    .sort((leftRow, rightRow) =>
+      leftRow.family.toLowerCase().localeCompare(rightRow.family.toLowerCase())
+    );
 }
 
-function buildMentionRecords(document = {}, concepts = []) {
-  const conceptsInDocument = getDocumentConcepts(document, concepts);
+function buildMentionRecords(document, conceptsInDocument, conceptRows) {
+  const ownerByConceptId = new Map(
+    conceptRows.map((row, listRank) => [
+      row.conceptId,
+      {
+        conceptId: row.conceptId,
+        label: row.label,
+        group: row.group,
+        confidence: row.conceptConfidence,
+        confidencePercent: row.conceptConfidencePercent,
+        listRank,
+      },
+    ])
+  );
   const conceptByMentionId = new Map();
-  const conceptIdsByMentionId = new Map();
-  const rows = buildConceptRows(document, concepts);
-  const conceptConfidenceById = new Map(rows.map((row) => [row.conceptId, row.conceptConfidence]));
-  const conceptLabelById = new Map(rows.map((row) => [row.conceptId, row.label]));
+  // Every concept a mention belongs to, in the order of the data.
+  const ownersByMentionId = new Map();
 
   conceptsInDocument.forEach((concept) => {
-    const conceptId = String(concept?.id || "").trim();
+    const owner = ownerByConceptId.get(String(concept?.id || "").trim());
     cleanIds(concept?.mentionIds).forEach((mentionId) => {
       if (!conceptByMentionId.has(mentionId)) {
         conceptByMentionId.set(mentionId, concept);
       }
-      const ids = conceptIdsByMentionId.get(mentionId) || [];
-      if (conceptId && !ids.includes(conceptId)) {
-        ids.push(conceptId);
+      const owners = ownersByMentionId.get(mentionId) || [];
+      if (owner && !owners.includes(owner)) {
+        owners.push(owner);
       }
-      conceptIdsByMentionId.set(mentionId, ids);
+      ownersByMentionId.set(mentionId, owners);
     });
   });
 
   return normalizeArray(document?.mentions)
-    .map((mention) => {
+    .map((mention, documentOrder) => {
       const mentionId = String(mention?.id || "").trim();
       if (!mentionId) {
         return null;
       }
 
       const concept = conceptByMentionId.get(mentionId) || {};
+      const owners = ownersByMentionId.get(mentionId) || [];
       const begin = Number(mention?.begin);
       const end = Number(mention?.end);
       const confidence = normalizeConfidence(
@@ -255,6 +301,7 @@ function buildMentionRecords(document = {}, concepts = []) {
         mentionId,
         begin,
         end,
+        documentOrder,
         confidence,
         confidencePercent: Math.round(clamp(confidence, 0, 1) * 100),
         negated: Boolean(mention?.negated ?? concept?.negated),
@@ -263,12 +310,11 @@ function buildMentionRecords(document = {}, concepts = []) {
         classUri: String(mention?.classUri || concept?.classUri || "").trim(),
         conceptId: String(concept?.id || "").trim(),
         // Every concept this mention belongs to (the first is conceptId).
-        conceptIds: conceptIdsByMentionId.get(mentionId) || [],
-        conceptConfidence: conceptConfidenceById.get(String(concept?.id || "").trim()) ?? confidence,
+        conceptIds: owners.map((owner) => owner.conceptId),
+        owners,
+        conceptConfidence: owners[0]?.confidence ?? confidence,
         conceptLabel: getConceptLabel(concept),
-        conceptLabels: (conceptIdsByMentionId.get(mentionId) || []).map(
-          (id) => conceptLabelById.get(id) || id
-        ),
+        conceptLabels: owners.map((owner) => owner.label),
         group: getGroupName(concept),
       };
     })
@@ -328,15 +374,7 @@ export function buildConfidenceHistogram({
     };
   });
 
-  const conceptGroupById = new Map(
-    normalizeArray(conceptRows)
-      .map((row) => [String(row?.conceptId || "").trim(), String(row?.group || "").trim()])
-      .filter(([conceptId]) => Boolean(conceptId))
-  );
-
-  // By Concept uses the concept's own confidence (the same value the text greying
-  // uses in that mode), one count per concept.
-  const confidenceByConceptId = new Map();
+  const highestMentionConfidenceByConceptId = new Map();
 
   normalizeArray(mentionRecords).forEach((record) => {
     const groupName = String(record?.group || "").trim() || "Unknown";
@@ -346,27 +384,26 @@ export function buildConfidenceHistogram({
     }
     buckets[bucketIndex].byMention[groupName] += 1;
 
-    const conceptId = String(record?.conceptId || "").trim();
-    if (!conceptId) {
-      return;
-    }
-
+    // A mention can belong to several concepts; it counts for each of them.
     const recordConfidence = normalizeConfidence(record?.confidence);
-    const hasConceptConfidence = Number.isFinite(Number(record?.conceptConfidence));
-    const candidate = hasConceptConfidence
-      ? normalizeConfidence(record.conceptConfidence)
-      : recordConfidence;
-    const current = confidenceByConceptId.get(conceptId);
-    if (current === undefined || (!hasConceptConfidence && candidate > current)) {
-      confidenceByConceptId.set(conceptId, candidate);
-    }
-    if (!conceptGroupById.has(conceptId)) {
-      conceptGroupById.set(conceptId, groupName);
-    }
+    const conceptIds = cleanIds(record?.conceptIds?.length ? record.conceptIds : [record?.conceptId]);
+    conceptIds.forEach((conceptId) => {
+      const highest = highestMentionConfidenceByConceptId.get(conceptId) ?? 0;
+      highestMentionConfidenceByConceptId.set(conceptId, Math.max(highest, recordConfidence));
+    });
   });
 
-  confidenceByConceptId.forEach((confidence, conceptId) => {
-    const groupName = conceptGroupById.get(conceptId) || "Unknown";
+  // By Concept counts every listed concept once, at its own confidence (the same value the
+  // text greying uses in that mode), or at its highest mention when it has none.
+  normalizeArray(conceptRows).forEach((row) => {
+    const conceptId = String(row?.conceptId || "").trim();
+    const confidence = Number.isFinite(row?.conceptConfidence)
+      ? row.conceptConfidence
+      : highestMentionConfidenceByConceptId.get(conceptId);
+    if (!conceptId || confidence === undefined) {
+      return;
+    }
+    const groupName = String(row?.group || "").trim() || "Unknown";
     const bucketIndex = toBucketIndex(confidence, safeBucketCount);
     if (!buckets[bucketIndex].byConcept[groupName]) {
       buckets[bucketIndex].byConcept[groupName] = 0;
@@ -379,29 +416,48 @@ export function buildConfidenceHistogram({
 
 const EPSILON = 1e-9;
 
-function isRecordBelowThreshold(record, minConfidence, confidenceMode) {
-  const value = confidenceMode === "byConcept" ? record.conceptConfidence : record.confidence;
-  return value < minConfidence - EPSILON;
+// The concept that speaks for a mention of several concepts (colour, click, greying): one whose
+// group is on, in By Concept mode the one with the highest confidence, then the first in the data.
+function resolveDisplayOwner(owners, disabledGroupSet, confidenceMode) {
+  let best = null;
+  owners.forEach((owner) => {
+    const groupOff = disabledGroupSet.has(owner.group);
+    const isBetter =
+      !best ||
+      (best.groupOff && !groupOff) ||
+      (best.groupOff === groupOff &&
+        confidenceMode === "byConcept" &&
+        owner.confidence > best.confidence);
+    if (isBetter) {
+      best = { ...owner, groupOff };
+    }
+  });
+  return best;
 }
 
-// Display order for mentions covering the same text: above-threshold before greyed,
-// then higher confidence, then the shorter span, then document order.
+// 0 = coloured, 1 = below the confidence threshold, 2 = its group is switched off.
+function getGreyLevel(record) {
+  if (record.groupOff) {
+    return 2;
+  }
+  return record.belowThreshold ? 1 : 0;
+}
+
+// Display order for mentions covering the same text: coloured before greyed, then higher
+// confidence in the active mode. Ties go to the concept later in the concept list, then to the
+// later mention, as in the original viewer.
 function compareCoveringMentions(left, right) {
-  if (left.belowThreshold !== right.belowThreshold) {
-    return left.belowThreshold ? 1 : -1;
+  const greyDifference = getGreyLevel(left) - getGreyLevel(right);
+  if (greyDifference !== 0) {
+    return greyDifference;
   }
-  if (right.confidence !== left.confidence) {
-    return right.confidence - left.confidence;
+  if (left.activeConfidence !== right.activeConfidence) {
+    return right.activeConfidence - left.activeConfidence;
   }
-  const leftLength = left.end - left.begin;
-  const rightLength = right.end - right.begin;
-  if (leftLength !== rightLength) {
-    return leftLength - rightLength;
+  if (left.listRank !== right.listRank) {
+    return right.listRank - left.listRank;
   }
-  if (left.begin !== right.begin) {
-    return left.begin - right.begin;
-  }
-  return String(left.mentionId).localeCompare(String(right.mentionId));
+  return right.documentOrder - left.documentOrder;
 }
 
 /**
@@ -489,29 +545,55 @@ export function flattenMentionRanges(documentText = "", records = []) {
   return segments;
 }
 
+// Everything that depends only on the document and its concepts. Costly on large patients, so
+// callers memoize it and pass it to buildMentionHighlightModel.
+export function buildDocumentMentionData(document = {}, concepts = []) {
+  const conceptsInDocument = getDocumentConcepts(document, concepts);
+  const conceptRows = buildConceptRows(document, conceptsInDocument);
+  return {
+    conceptsInDocument,
+    conceptRows,
+    groupColorByName: buildGroupColorByName(conceptsInDocument),
+    mentionRecords: buildMentionRecords(document, conceptsInDocument, conceptRows),
+  };
+}
+
 export function buildMentionHighlightModel({
   document,
   concepts,
+  mentionData = buildDocumentMentionData(document, concepts),
   minConfidence = 0,
   confidenceMode = "byMention",
-  enabledGroups = [],
+  disabledGroups = [],
   selectedConceptIds = [],
 } = {}) {
-  const allMentionRecords = buildMentionRecords(document, concepts);
-  const enabledGroupSet = new Set(normalizeArray(enabledGroups));
+  const disabledGroupSet = new Set(normalizeArray(disabledGroups));
   const selectedConceptIdSet = new Set(normalizeArray(selectedConceptIds));
-  const hasGroupFilter = enabledGroupSet.size > 0;
+  const hasConcepts = mentionData.conceptsInDocument.length > 0;
 
-  // Mentions of a switched-off group lose their highlight. Mentions below the
-  // confidence threshold stay, greyed. Selection never filters.
-  const visibleMentions = allMentionRecords
-    .filter((record) => !hasGroupFilter || enabledGroupSet.has(record.group))
-    .map((record) => ({
-      ...record,
-      belowThreshold: isRecordBelowThreshold(record, minConfidence, confidenceMode),
-    }));
+  // Nothing is ever removed from the text: mentions of a switched-off group and mentions below
+  // the confidence threshold stay, greyed. Mentions of no concept are not highlighted (unless the
+  // document has no concepts at all). Selection never filters.
+  const displayRecords = mentionData.mentionRecords
+    .filter((record) => record.owners.length > 0 || !hasConcepts)
+    .map((record) => {
+      const owner = resolveDisplayOwner(record.owners, disabledGroupSet, confidenceMode);
+      const conceptConfidence = owner ? owner.confidence : record.conceptConfidence;
+      const activeConfidence =
+        confidenceMode === "byConcept" ? conceptConfidence : record.confidence;
+      return {
+        ...record,
+        conceptId: owner ? owner.conceptId : record.conceptId,
+        group: owner ? owner.group : record.group,
+        conceptConfidence,
+        activeConfidence,
+        listRank: owner ? owner.listRank : -1,
+        groupOff: owner ? owner.groupOff : false,
+        belowThreshold: activeConfidence < minConfidence - EPSILON,
+      };
+    });
 
-  const flatSegments = flattenMentionRanges(document?.text || "", visibleMentions);
+  const flatSegments = flattenMentionRanges(document?.text || "", displayRecords);
 
   let firstSelectedSegmentIndex = -1;
   const segments = flatSegments.map((segment, index) => {
@@ -524,17 +606,11 @@ export function buildMentionHighlightModel({
     if (isSelected && firstSelectedSegmentIndex < 0) {
       firstSelectedSegmentIndex = index;
     }
-    return { ...segment, isSelected, isGreyed: segment.mention.belowThreshold };
+    return { ...segment, isSelected, isGreyed: getGreyLevel(segment.mention) > 0 };
   });
 
-  const conceptsInDocument = getDocumentConcepts(document, concepts);
-
   return {
-    conceptsInDocument,
-    conceptRows: buildConceptRows(document, concepts),
-    groupColorByName: buildGroupColorByName(conceptsInDocument),
-    mentionRecords: allMentionRecords,
-    visibleMentions,
+    ...mentionData,
     segments,
     firstSelectedSegmentIndex,
   };

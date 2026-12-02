@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import PropTypes from "prop-types";
 import {
   Alert,
@@ -30,7 +37,9 @@ import { useTheme } from "@mui/material/styles";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import {
+  GROUP_FAMILY_BY_NAME,
   buildConfidenceHistogram,
+  buildDocumentMentionData,
   buildMentionHighlightModel,
 } from "../../utils/patientView/documentMentions";
 import { getReadableTextColor } from "../../utils/colorContrast";
@@ -59,7 +68,23 @@ const COLUMN_KEY_STEP_PERCENT = 2;
 const COLUMN_STORAGE_KEY = "dphe.documentViewer.conceptColumnPercent";
 const MIN_CONFIDENCE_PERCENT = 0;
 const MAX_CONFIDENCE_PERCENT = 100;
-const CONFIDENCE_STEP_PERCENT = 5;
+const CONFIDENCE_STEP_PERCENT = 1;
+// Red on white (5.6:1). Fixed, like the chip fills: theme reds are hard to see on some of them.
+const NEGATED_MARK_COLOR = "#c62828";
+const CONCEPT_TOOLTIP_MAX_WIDTH = 480;
+const CONCEPT_TOOLTIP_MIN_WIDTH = 240;
+// Room the tooltip needs beside its content: gap to the column, its padding, a little slack.
+const CONCEPT_TOOLTIP_CHROME = 40;
+const EMPTY_RECT = { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 };
+
+// Viewer settings that outlive one document and one opening of the drawer. A group is on unless
+// it is listed in disabledGroups, so a group missing from a document keeps its state.
+export const DEFAULT_VIEWER_SETTINGS = Object.freeze({
+  activeTab: 0,
+  conceptGrouping: "byLabel",
+  confidenceMode: "byConcept",
+  disabledGroups: Object.freeze([]),
+});
 
 const GROUP_FAMILY_ORDER = [
   "Anatomy",
@@ -70,40 +95,6 @@ const GROUP_FAMILY_ORDER = [
   "Attribute",
   "Intervention",
 ];
-
-const GROUP_FAMILY_BY_NAME = {
-  "Body Part": "Anatomy",
-  "Lymph Node": "Anatomy",
-  Tissue: "Anatomy",
-  "Body Fluid or Substance": "Anatomy",
-  Side: "Anatomy",
-  "Spatial Qualifier": "Anatomy",
-  "Imaging Device": "Device",
-  Finding: "Finding",
-  "Clinical Test Result": "Finding",
-  "Gene Product": "Finding",
-  Gene: "Finding",
-  Position: "Finding",
-  "Quantitative Concept": "Disorder",
-  "Disease or Disorder": "Disorder",
-  Neoplasm: "Disorder",
-  Mass: "Disorder",
-  "Disease Stage Qualifier": "Severity",
-  "Disease Grade Qualifier": "Severity",
-  "Generic TNM Finding": "Severity",
-  "Pathologic TNM Finding": "Severity",
-  Behavior: "Severity",
-  Severity: "Severity",
-  "Clinical Course of Disease": "Attribute",
-  "Pathologic Process": "Attribute",
-  "Disease Qualifier": "Attribute",
-  "Property or Attribute": "Attribute",
-  "General Qualifier": "Attribute",
-  "Temporal Qualifier": "Attribute",
-  "Pharmacologic Substance": "Intervention",
-  "Chemo/immuno/hormone Therapy Regimen": "Intervention",
-  "Intervention or Procedure": "Intervention",
-};
 
 const GROUP_FAMILY_RANK = GROUP_FAMILY_ORDER.reduce((accumulator, familyName, index) => {
   accumulator[familyName] = index;
@@ -213,7 +204,13 @@ ConceptMetadataRow.propTypes = {
   value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 };
 
-function ConceptDetailsTooltip({ conceptRow, concept = {}, mentionRecords = [], documentText = "" }) {
+function ConceptDetailsTooltip({
+  conceptRow,
+  concept = {},
+  mentionRecords = [],
+  documentText = "",
+  width = undefined,
+}) {
   const conceptName = String(concept?.name || "").trim();
   const preferredText = String(concept?.preferredText || "").trim();
   const confidenceSummary = buildConfidenceSummary(mentionRecords);
@@ -243,7 +240,10 @@ function ConceptDetailsTooltip({ conceptRow, concept = {}, mentionRecords = [], 
     }));
 
   return (
-    <Box sx={{ width: "min(480px, 80vw)", py: 0.25 }} data-testid="concept-details-tooltip">
+    <Box
+      sx={{ width: width ? `${width}px` : "min(480px, 80vw)", py: 0.25 }}
+      data-testid="concept-details-tooltip"
+    >
       <Typography variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, mb: 0.75 }}>
         {conceptRow.label}
       </Typography>
@@ -253,6 +253,7 @@ function ConceptDetailsTooltip({ conceptRow, concept = {}, mentionRecords = [], 
           <ConceptMetadataRow label="Preferred text" value={preferredText} />
         ) : null}
         <ConceptMetadataRow label="Semantic group" value={conceptRow.group || "Unknown"} />
+        <ConceptMetadataRow label="Negated" value={conceptRow.negated ? "Yes" : ""} />
         <ConceptMetadataRow label="Concept Confidence" value={`${conceptRow.conceptConfidencePercent ?? 0}%`} />
         <ConceptMetadataRow label="Mention confidence" value={confidenceSummary} />
         <ConceptMetadataRow label="Document Mention Count" value={conceptRow.mentionCount} />
@@ -315,6 +316,7 @@ ConceptDetailsTooltip.propTypes = {
     label: PropTypes.string.isRequired,
     classUri: PropTypes.string,
     group: PropTypes.string,
+    negated: PropTypes.bool,
     mentionCount: PropTypes.number,
     patientMentionCount: PropTypes.number,
     conceptConfidencePercent: PropTypes.number,
@@ -322,6 +324,7 @@ ConceptDetailsTooltip.propTypes = {
   concept: PropTypes.object,
   mentionRecords: PropTypes.arrayOf(PropTypes.object),
   documentText: PropTypes.string,
+  width: PropTypes.number,
 };
 
 function TabPanel({ value, index, children = null }) {
@@ -638,6 +641,34 @@ function toConceptIds(value) {
   return [...new Set((Array.isArray(value) ? value : []).map((item) => String(item || "").trim()).filter(Boolean))];
 }
 
+function getSelectionKey(conceptIds) {
+  return toConceptIds(conceptIds).join("|");
+}
+
+// Popper anchor for a chip's tooltip: level with the chip and as wide as the concept column, so a
+// "right-start" tooltip opens beside the column, never over the neighbouring chips.
+function createChipAnchor(columnRef) {
+  const anchor = {
+    // The chip; set when it is hovered, focused or touched.
+    contextElement: undefined,
+    getBoundingClientRect: () => {
+      const column = columnRef.current?.getBoundingClientRect() || EMPTY_RECT;
+      const chip = anchor.contextElement?.getBoundingClientRect() || column;
+      return {
+        x: column.left,
+        y: chip.top,
+        left: column.left,
+        right: column.right,
+        width: column.width,
+        top: chip.top,
+        bottom: chip.bottom,
+        height: chip.height,
+      };
+    },
+  };
+  return anchor;
+}
+
 function SelectionSummary({ context }) {
   if (!context) {
     return null;
@@ -866,7 +897,7 @@ function SelectedConceptDetails({ rows = [] }) {
               {row.label}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-              {`${row.group} · Document mentions ${row.mentionCount} · Patient mentions ${row.patientMentionCount} · Concept confidence ${row.conceptConfidencePercent}%`}
+              {`${row.group}${row.negated ? " · Negated" : ""} · Document mentions ${row.mentionCount} · Patient mentions ${row.patientMentionCount} · Concept confidence ${row.conceptConfidencePercent}%`}
             </Typography>
           </Box>
         ))}
@@ -885,18 +916,228 @@ function getMentionConceptNames(mention) {
   return [...new Set(names)].join(" / ");
 }
 
-function buildMentionTooltipLine(mention) {
-  return `${getMentionConceptNames(mention)} • ${mention.group} • mention confidence ${mention.confidencePercent}%${
-    mention.negated ? " • negated" : ""
-  }${mention.uncertain ? " • uncertain" : ""}${mention.historic ? " • historic" : ""}${
+// The confidence the active mode filters by. A mention of several concepts names each one's
+// confidence when they differ.
+function getMentionConfidenceText(mention, confidenceMode) {
+  if (confidenceMode !== "byConcept") {
+    return `mention confidence ${mention.confidencePercent}%`;
+  }
+  const owners = mention.owners || [];
+  const percents = [...new Set(owners.map((owner) => owner.confidencePercent))];
+  if (percents.length > 1) {
+    return `concept confidence ${owners
+      .map((owner) => `${owner.label} ${owner.confidencePercent}%`)
+      .join(", ")}`;
+  }
+  return `concept confidence ${percents[0] ?? mention.confidencePercent}%`;
+}
+
+function buildMentionTooltipLine(mention, confidenceMode) {
+  return `${getMentionConceptNames(mention)} • ${mention.group} • ${getMentionConfidenceText(
+    mention,
+    confidenceMode
+  )}${mention.negated ? " • negated" : ""}${mention.uncertain ? " • uncertain" : ""}${
+    mention.historic ? " • historic" : ""
+  }${mention.groupOff ? " • group switched off" : ""}${
     mention.belowThreshold ? " • below confidence threshold" : ""
   }`;
 }
 
+// The document text with its highlights. Memoized: every segment has a Tooltip, so on a long
+// document only a change of the highlights may redraw it.
+const MentionText = React.memo(function MentionText({
+  segments,
+  groupColorByName,
+  firstSelectedSegmentIndex,
+  selectedConceptIdSet,
+  confidenceMode,
+  onConceptToggle,
+  onConceptsToggle,
+}) {
+  const theme = useTheme();
+  return (
+    <Typography
+      component="div"
+      variant="body2"
+      sx={{
+        whiteSpace: "pre-wrap",
+        lineHeight: 1.8,
+        wordBreak: "break-word",
+        fontSize: "0.875rem",
+      }}
+    >
+      {segments.map((segment, index) => {
+        if (segment.type === "text") {
+          return <React.Fragment key={`text-${index}`}>{segment.text}</React.Fragment>;
+        }
+
+        const mention = segment.mention;
+        const previous = segments[index - 1];
+        const next = segments[index + 1];
+        // Adjacent pieces of one mention (same top mention, touching) read as one block.
+        const joinsPrevious =
+          previous?.type === "mention" &&
+          previous.end === segment.begin &&
+          previous.mention.mentionId === mention.mentionId;
+        const joinsNext =
+          next?.type === "mention" &&
+          next.begin === segment.end &&
+          next.mention.mentionId === mention.mentionId;
+        const color = segment.isGreyed
+          ? GREYED_MENTION_COLOR
+          : groupColorByName[mention.group] || "#E5E7EB";
+        const mentionTextColor = getReadableTextColor(color);
+        const outlineColor = theme.palette.text.primary;
+        // Layout-neutral outline: offset shadows draw only the exposed edges, so pieces
+        // of one outlined mention show no seam between them.
+        const sharesSelectedMention = (other) =>
+          other?.type === "mention" &&
+          segment.mentions.some(
+            (item) =>
+              item.conceptIds.some((conceptId) => selectedConceptIdSet.has(conceptId)) &&
+              other.mentions.some((otherItem) => otherItem.mentionId === item.mentionId)
+          );
+        const showLeftEdge = !sharesSelectedMention(previous);
+        const showRightEdge = !sharesSelectedMention(next);
+        const outlineShadows = segment.isSelected
+          ? [
+              `0 -2px 0 0 ${outlineColor}`,
+              `0 2px 0 0 ${outlineColor}`,
+              showLeftEdge ? `-2px 0 0 0 ${outlineColor}` : null,
+              showRightEdge ? `2px 0 0 0 ${outlineColor}` : null,
+            ]
+              .filter(Boolean)
+              .join(", ")
+          : "none";
+        const greyedLabel = mention.groupOff
+          ? ". Group switched off"
+          : segment.isGreyed
+          ? ". Below confidence threshold"
+          : "";
+        const negatedEndings = segment.endingMentions.filter((item) => item.negated).length;
+        const coveringConceptIds = toConceptIds(
+          segment.mentions.flatMap((item) => [item.conceptId, ...item.conceptIds])
+        );
+        const handleSegmentToggle = (event) => {
+          if (event.shiftKey) {
+            onConceptsToggle(coveringConceptIds);
+          } else {
+            onConceptToggle(mention.conceptId);
+          }
+        };
+
+        return (
+          <Tooltip
+            key={`mention-${mention.mentionId}-${index}`}
+            title={
+              <Box>
+                {segment.mentions.map((item) => (
+                  <Box key={item.mentionId} component="div">
+                    {buildMentionTooltipLine(item, confidenceMode)}
+                  </Box>
+                ))}
+                {segment.mentions.length > 1 ? (
+                  <Box component="div" sx={{ opacity: 0.8, mt: 0.5 }}>
+                    Click selects the first concept; Shift-click selects all.
+                  </Box>
+                ) : null}
+              </Box>
+            }
+            placement="top"
+            // It covers the line above, so it lets clicks through.
+            disableInteractive
+          >
+            <Box
+              component="span"
+              role="button"
+              tabIndex={0}
+              onClick={handleSegmentToggle}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleSegmentToggle(event);
+                }
+              }}
+              data-selected={segment.isSelected ? "true" : undefined}
+              data-greyed={segment.isGreyed ? "true" : undefined}
+              {...(index === firstSelectedSegmentIndex
+                ? { "data-first-selected-mention": "" }
+                : {})}
+              sx={{
+                // Layout-neutral highlight: padding is cancelled by the negative margin, there
+                // is no border, and the weight is inherited, so a mention takes exactly the
+                // room of plain text. It stays display:inline (a <button> cannot) so a
+                // multi-word mention wraps across lines like text. The padding is small enough
+                // to leave a gap between two mentions separated by a space.
+                pl: joinsPrevious ? 0 : "1px",
+                ml: joinsPrevious ? 0 : "-1px",
+                pr: joinsNext ? 0 : "1px",
+                mr: joinsNext ? 0 : "-1px",
+                py: 0,
+                borderRadius: `${joinsPrevious ? 0 : 3}px ${joinsNext ? 0 : 3}px ${
+                  joinsNext ? 0 : 3
+                }px ${joinsPrevious ? 0 : 3}px`,
+                backgroundColor: color,
+                boxShadow: outlineShadows,
+                cursor: "pointer",
+                font: "inherit",
+                color: mentionTextColor,
+                position: "relative",
+                display: "inline",
+                WebkitBoxDecorationBreak: "clone",
+                boxDecorationBreak: "clone",
+                "&:focus-visible": {
+                  outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
+                  outlineOffset: 1,
+                },
+                "&:hover": {
+                  filter: "brightness(0.93)",
+                },
+              }}
+              aria-label={`Mention ${segment.text}. ${segment.mentions
+                .map((item) => `Concept ${getMentionConceptNames(item)}`)
+                .join(". ")}${greyedLabel}`}
+            >
+              {segment.text}
+              {negatedEndings > 0 ? (
+                <Box
+                  component="span"
+                  aria-hidden
+                  data-negation-mark=""
+                  sx={{
+                    position: "absolute",
+                    top: -6,
+                    right: -5,
+                    color: "error.main",
+                    fontSize: 10,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                  }}
+                >
+                  {"°".repeat(negatedEndings)}
+                </Box>
+              ) : null}
+            </Box>
+          </Tooltip>
+        );
+      })}
+    </Typography>
+  );
+});
+
+MentionText.propTypes = {
+  segments: PropTypes.arrayOf(PropTypes.object).isRequired,
+  groupColorByName: PropTypes.object.isRequired,
+  firstSelectedSegmentIndex: PropTypes.number.isRequired,
+  selectedConceptIdSet: PropTypes.instanceOf(Set).isRequired,
+  confidenceMode: PropTypes.string.isRequired,
+  onConceptToggle: PropTypes.func.isRequired,
+  onConceptsToggle: PropTypes.func.isRequired,
+};
+
 export default function PatientDocumentViewerCard({
   document = null,
   concepts = [],
-  factSelection = null,
   embedded = false,
   selectionContext = null,
   onClose = undefined,
@@ -908,6 +1149,8 @@ export default function PatientDocumentViewerCard({
   sectionLabel = "Document Viewer",
   selectedConceptIds: controlledSelectedConceptIds = undefined,
   onSelectedConceptIdsChange = undefined,
+  viewerSettings: controlledViewerSettings = undefined,
+  onViewerSettingsChange = undefined,
 }) {
   const theme = useTheme();
   // The concept/filter column is a secondary control surface. On narrow screens
@@ -916,8 +1159,16 @@ export default function PatientDocumentViewerCard({
   const isConceptColumnCollapsible = useMediaQuery(theme.breakpoints.down("md"));
   const [isConceptColumnCollapsed, setIsConceptColumnCollapsed] = useState(false);
   const isConceptColumnExpanded = !isConceptColumnCollapsible || !isConceptColumnCollapsed;
-  const NO_ENABLED_GROUP_SENTINEL = "__NO_ENABLED_GROUPS__";
-  const [activeTab, setActiveTab] = useState(0);
+  // The drawer unmounts this card on close, so it owns these settings; alone, the card does.
+  const [internalViewerSettings, setInternalViewerSettings] = useState(DEFAULT_VIEWER_SETTINGS);
+  const viewerSettings = controlledViewerSettings || internalViewerSettings;
+  const setViewerSettings = controlledViewerSettings
+    ? onViewerSettingsChange
+    : setInternalViewerSettings;
+  const { activeTab, conceptGrouping, confidenceMode, disabledGroups } = viewerSettings;
+  const updateViewerSettings = (changes) =>
+    setViewerSettings?.((previous) => ({ ...previous, ...changes }));
+  const disabledGroupSet = useMemo(() => new Set(disabledGroups), [disabledGroups]);
   const [internalMinConfidencePercent, setInternalMinConfidencePercent] = useState(0);
   const hasControlledConfidenceThreshold = Number.isFinite(
     Number(controlledConfidenceThreshold)
@@ -943,8 +1194,6 @@ export default function PatientDocumentViewerCard({
     },
     [hasControlledConfidenceThreshold, onConfidenceThresholdChange]
   );
-  const [confidenceMode, setConfidenceMode] = useState("byMention");
-  const [enabledGroupByName, setEnabledGroupByName] = useState({});
   // Concept selection is shared with the event relation timeline when the
   // parent lifts it; otherwise this card owns it.
   const [internalSelectedConceptIds, setInternalSelectedConceptIds] = useState([]);
@@ -953,25 +1202,21 @@ export default function PatientDocumentViewerCard({
     ? controlledSelectedConceptIds
     : internalSelectedConceptIds;
 
+  // The selection last made in this viewer; null once it was changed from outside.
+  const viewerSelectionKeyRef = useRef(null);
+  const openedDocumentIdRef = useRef(null);
+
   const setSelectedConceptIds = useCallback(
     (updater) => {
+      const next = typeof updater === "function" ? updater(selectedConceptIds) : updater;
+      viewerSelectionKeyRef.current = getSelectionKey(next);
       if (!isConceptSelectionControlled) {
-        setInternalSelectedConceptIds((previousConceptIds) => {
-          const next =
-            typeof updater === "function" ? updater(previousConceptIds) : updater;
-          onSelectedConceptIdsChange?.(next);
-          return next;
-        });
-        return;
+        setInternalSelectedConceptIds(next);
       }
-
-      const next =
-        typeof updater === "function" ? updater(controlledSelectedConceptIds) : updater;
       onSelectedConceptIdsChange?.(next);
     },
-    [controlledSelectedConceptIds, isConceptSelectionControlled, onSelectedConceptIdsChange]
+    [isConceptSelectionControlled, onSelectedConceptIdsChange, selectedConceptIds]
   );
-  const [conceptGrouping, setConceptGrouping] = useState("byLabel");
   const [helpAnchorEl, setHelpAnchorEl] = useState(null);
   const headingRef = useRef(null);
   const documentScrollRef = useRef(null);
@@ -982,33 +1227,32 @@ export default function PatientDocumentViewerCard({
     }
   }, [document?.id, embedded]);
 
-  const enabledGroups = useMemo(
-    () =>
-      Object.entries(enabledGroupByName)
-        .filter(([, isEnabled]) => Boolean(isEnabled))
-        .map(([groupName]) => groupName),
-    [enabledGroupByName]
+  const mentionData = useMemo(
+    () => buildDocumentMentionData(document, concepts),
+    [document, concepts]
   );
-
-  const enabledGroupsForModel = useMemo(() => {
-    const hasGroupControls = Object.keys(enabledGroupByName).length > 0;
-    if (hasGroupControls && enabledGroups.length === 0) {
-      return [NO_ENABLED_GROUP_SENTINEL];
-    }
-    return enabledGroups;
-  }, [NO_ENABLED_GROUP_SENTINEL, enabledGroupByName, enabledGroups]);
-
+  // While the slider moves, the text may lag behind it on a long document; the slider does not.
+  const deferredMinConfidencePercent = useDeferredValue(minConfidencePercent);
   const highlightModel = useMemo(
     () =>
       buildMentionHighlightModel({
         document,
         concepts,
-        minConfidence: minConfidencePercent / 100,
+        mentionData,
+        minConfidence: deferredMinConfidencePercent / 100,
         confidenceMode,
-        enabledGroups: enabledGroupsForModel,
+        disabledGroups,
         selectedConceptIds,
       }),
-    [document, concepts, minConfidencePercent, confidenceMode, enabledGroupsForModel, selectedConceptIds]
+    [
+      document,
+      concepts,
+      mentionData,
+      deferredMinConfidencePercent,
+      confidenceMode,
+      disabledGroups,
+      selectedConceptIds,
+    ]
   );
 
   const sortedGroupNames = useMemo(
@@ -1016,45 +1260,17 @@ export default function PatientDocumentViewerCard({
     [highlightModel.groupColorByName]
   );
 
-  useEffect(() => {
-    const nextGroups = {};
-    sortedGroupNames.forEach((groupName) => {
-      nextGroups[groupName] =
-        enabledGroupByName[groupName] === undefined ? true : Boolean(enabledGroupByName[groupName]);
-    });
-
-    const hasChanges =
-      Object.keys(nextGroups).length !== Object.keys(enabledGroupByName).length ||
-      Object.keys(nextGroups).some((groupName) => nextGroups[groupName] !== enabledGroupByName[groupName]);
-
-    if (hasChanges) {
-      setEnabledGroupByName(nextGroups);
-    }
-  }, [document?.id, enabledGroupByName, sortedGroupNames]);
-
-  useEffect(() => {
-    // Selecting a fact elsewhere (Cancer and Tumor Detail, Patient Summary)
-    // drives the concept highlight here. When the parent owns the selection,
-    // push it up so the fact and the event timeline share one selection --
-    // returning early here would silently drop fact highlighting.
-    const factConceptIds = toConceptIds(factSelection?.conceptIds);
-    if (factConceptIds.length > 0) {
-      setSelectedConceptIds(factConceptIds);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [factSelection?.factId, factSelection?.conceptIds]);
-
   const selectedConceptIdSet = useMemo(() => new Set(toConceptIds(selectedConceptIds)), [selectedConceptIds]);
 
   // Concepts of a switched-off group leave the Concept List (the Group Filter tab and
   // the histogram keep every group). The confidence threshold never shortens it.
   const visibleConceptRows = useMemo(
-    () => highlightModel.conceptRows.filter((row) => enabledGroupByName[row.group] !== false),
-    [enabledGroupByName, highlightModel.conceptRows]
+    () => mentionData.conceptRows.filter((row) => !disabledGroupSet.has(row.group)),
+    [disabledGroupSet, mentionData.conceptRows]
   );
   const legendGroupNames = useMemo(
-    () => sortedGroupNames.filter((groupName) => enabledGroupByName[groupName] !== false),
-    [enabledGroupByName, sortedGroupNames]
+    () => sortedGroupNames.filter((groupName) => !disabledGroupSet.has(groupName)),
+    [disabledGroupSet, sortedGroupNames]
   );
   const allGroupsOff = sortedGroupNames.length > 0 && legendGroupNames.length === 0;
   const selectedConceptRows = useMemo(
@@ -1063,6 +1279,7 @@ export default function PatientDocumentViewerCard({
   );
 
   const conceptRowsByFamily = useMemo(() => {
+    // The rows are already in family order, so the families come out in that order too.
     const byFamily = new Map();
     visibleConceptRows.forEach((row) => {
       const family = GROUP_FAMILY_BY_NAME[row.group] || row.group;
@@ -1071,24 +1288,21 @@ export default function PatientDocumentViewerCard({
       }
       byFamily.get(family).push(row);
     });
-    const ordered = [];
-    const seen = new Set();
-    GROUP_FAMILY_ORDER.forEach((family) => {
-      if (byFamily.has(family)) {
-        ordered.push({ family, rows: byFamily.get(family) });
-        seen.add(family);
-      }
-    });
-    byFamily.forEach((rows, family) => {
-      if (!seen.has(family)) {
-        ordered.push({ family, rows });
-      }
-    });
-    return ordered;
+    return [...byFamily].map(([family, rows]) => ({ family, rows }));
   }, [visibleConceptRows]);
 
+  // Scroll to the first selected mention only when a document opens, or when the selection was
+  // changed outside this viewer (a fact, a summary item, an event). A click in here never scrolls.
+  const selectionKey = getSelectionKey(selectedConceptIds);
   useEffect(() => {
-    if (selectedConceptIds.length === 0) return;
+    const documentOpened = openedDocumentIdRef.current !== document?.id;
+    openedDocumentIdRef.current = document?.id;
+    const changedInViewer = viewerSelectionKeyRef.current === selectionKey;
+    if (!changedInViewer) {
+      viewerSelectionKeyRef.current = null;
+    }
+    if ((changedInViewer && !documentOpened) || !selectionKey) return;
+
     const container = documentScrollRef.current;
     if (!container) return;
     const firstMention = container.querySelector("[data-first-selected-mention]");
@@ -1117,86 +1331,71 @@ export default function PatientDocumentViewerCard({
         behavior: "smooth",
       });
     }
-  }, [document?.id, embedded, selectedConceptIds]);
+  }, [document?.id, embedded, selectionKey]);
 
   const confidenceHistogram = useMemo(
     () =>
       buildConfidenceHistogram({
-        mentionRecords: highlightModel.mentionRecords,
-        conceptRows: highlightModel.conceptRows,
+        mentionRecords: mentionData.mentionRecords,
+        conceptRows: mentionData.conceptRows,
         bucketCount: 10,
       }),
-    [highlightModel.conceptRows, highlightModel.mentionRecords]
+    [mentionData]
   );
-
-  const conceptNegationSummaryById = useMemo(() => {
-    const summaryByConceptId = new Map();
-    highlightModel.mentionRecords.forEach((mentionRecord) => {
-      const conceptId = String(mentionRecord?.conceptId || "").trim();
-      if (!conceptId) {
-        return;
-      }
-
-      const currentSummary = summaryByConceptId.get(conceptId) || { mentionCount: 0, negatedCount: 0 };
-      currentSummary.mentionCount += 1;
-      if (mentionRecord.negated) {
-        currentSummary.negatedCount += 1;
-      }
-      summaryByConceptId.set(conceptId, currentSummary);
-    });
-    return summaryByConceptId;
-  }, [highlightModel.mentionRecords]);
 
   const conceptDetailsById = useMemo(() => {
     const detailsById = new Map();
-    highlightModel.conceptsInDocument.forEach((concept) => {
+    mentionData.conceptsInDocument.forEach((concept) => {
       const conceptId = String(concept?.id || "").trim();
       if (conceptId) {
         detailsById.set(conceptId, { concept, mentionRecords: [] });
       }
     });
-    highlightModel.mentionRecords.forEach((mentionRecord) => {
-      const conceptId = String(mentionRecord?.conceptId || "").trim();
-      if (!conceptId) {
-        return;
-      }
-      const details = detailsById.get(conceptId) || { concept: {}, mentionRecords: [] };
-      details.mentionRecords.push(mentionRecord);
-      detailsById.set(conceptId, details);
+    // A mention can belong to several concepts; list it under each of them.
+    mentionData.mentionRecords.forEach((mentionRecord) => {
+      mentionRecord.conceptIds.forEach((conceptId) => {
+        detailsById.get(conceptId)?.mentionRecords.push(mentionRecord);
+      });
     });
     return detailsById;
-  }, [highlightModel.conceptsInDocument, highlightModel.mentionRecords]);
+  }, [mentionData]);
 
-  const handleConceptToggle = (conceptId) => {
-    const normalizedConceptId = String(conceptId || "").trim();
-    if (!normalizedConceptId) {
-      return;
-    }
-
-    setSelectedConceptIds((previousConceptIds) => {
-      const previousSet = new Set(toConceptIds(previousConceptIds));
-      if (previousSet.has(normalizedConceptId)) {
-        previousSet.delete(normalizedConceptId);
-      } else {
-        previousSet.add(normalizedConceptId);
+  const handleConceptToggle = useCallback(
+    (conceptId) => {
+      const normalizedConceptId = String(conceptId || "").trim();
+      if (!normalizedConceptId) {
+        return;
       }
-      return [...previousSet];
-    });
-  };
+
+      setSelectedConceptIds((previousConceptIds) => {
+        const previousSet = new Set(toConceptIds(previousConceptIds));
+        if (previousSet.has(normalizedConceptId)) {
+          previousSet.delete(normalizedConceptId);
+        } else {
+          previousSet.add(normalizedConceptId);
+        }
+        return [...previousSet];
+      });
+    },
+    [setSelectedConceptIds]
+  );
 
   // Shift-click on a segment toggles every concept covering it.
-  const handleConceptsToggle = (conceptIds) => {
-    const ids = toConceptIds(conceptIds);
-    if (ids.length === 0) {
-      return;
-    }
-    setSelectedConceptIds((previousConceptIds) => {
-      const previousSet = new Set(toConceptIds(previousConceptIds));
-      const allSelected = ids.every((id) => previousSet.has(id));
-      ids.forEach((id) => (allSelected ? previousSet.delete(id) : previousSet.add(id)));
-      return [...previousSet];
-    });
-  };
+  const handleConceptsToggle = useCallback(
+    (conceptIds) => {
+      const ids = toConceptIds(conceptIds);
+      if (ids.length === 0) {
+        return;
+      }
+      setSelectedConceptIds((previousConceptIds) => {
+        const previousSet = new Set(toConceptIds(previousConceptIds));
+        const allSelected = ids.every((id) => previousSet.has(id));
+        ids.forEach((id) => (allSelected ? previousSet.delete(id) : previousSet.add(id)));
+        return [...previousSet];
+      });
+    },
+    [setSelectedConceptIds]
+  );
 
   const clearConceptFilter = () => {
     setSelectedConceptIds([]);
@@ -1206,19 +1405,15 @@ export default function PatientDocumentViewerCard({
     setSelectedConceptIds(visibleConceptRows.map((row) => row.conceptId));
   };
 
-  const handleGroupToggle = (groupName, nextEnabled) => {
-    setEnabledGroupByName((previousValue) => ({
-      ...previousValue,
-      [groupName]: Boolean(nextEnabled),
-    }));
-  };
-
-  const setAllGroupsEnabled = (isEnabled) => {
-    const nextGroupByName = {};
-    sortedGroupNames.forEach((groupName) => {
-      nextGroupByName[groupName] = Boolean(isEnabled);
+  // Only the named groups change. Groups of other documents keep their state.
+  const setGroupsEnabled = (groupNames, isEnabled) => {
+    setViewerSettings?.((previous) => {
+      const nextDisabledGroups = new Set(previous.disabledGroups);
+      groupNames.forEach((groupName) =>
+        isEnabled ? nextDisabledGroups.delete(groupName) : nextDisabledGroups.add(groupName)
+      );
+      return { ...previous, disabledGroups: [...nextDisabledGroups] };
     });
-    setEnabledGroupByName(nextGroupByName);
   };
 
   // Draggable divider between the concept column and the text (md+ only).
@@ -1264,6 +1459,24 @@ export default function PatientDocumentViewerCard({
     columnLimits.min,
     columnLimits.max
   );
+
+  const conceptColumnRef = useRef(null);
+  const chipAnchorsRef = useRef(new Map());
+  const getChipAnchor = (conceptId) => {
+    if (!chipAnchorsRef.current.has(conceptId)) {
+      chipAnchorsRef.current.set(conceptId, createChipAnchor(conceptColumnRef));
+    }
+    return chipAnchorsRef.current.get(conceptId);
+  };
+  // The concept tooltip opens over the text pane; keep it no wider than that pane.
+  const conceptTooltipWidth =
+    isWideLayout && layoutWidth > 0
+      ? clamp(
+          Math.floor(layoutWidth * (1 - effectiveColumnPercent / 100)) - CONCEPT_TOOLTIP_CHROME,
+          CONCEPT_TOOLTIP_MIN_WIDTH,
+          CONCEPT_TOOLTIP_MAX_WIDTH
+        )
+      : undefined;
 
   const commitColumnPercent = useCallback(
     (next) => {
@@ -1422,6 +1635,7 @@ export default function PatientDocumentViewerCard({
           }}
         >
           <Box
+            ref={conceptColumnRef}
             data-testid="patient-document-concept-column"
             sx={{
               width: { xs: "100%", md: `${effectiveColumnPercent}%` },
@@ -1520,7 +1734,7 @@ export default function PatientDocumentViewerCard({
               </Box>
               <Tabs
                 value={activeTab}
-                onChange={(_, nextTab) => setActiveTab(nextTab)}
+                onChange={(_, nextTab) => updateViewerSettings({ activeTab: nextTab })}
                 variant="fullWidth"
                 aria-label="Document viewer controls"
               >
@@ -1600,7 +1814,7 @@ export default function PatientDocumentViewerCard({
                           value={conceptGrouping}
                           exclusive
                           size="small"
-                          onChange={(_, next) => { if (next) setConceptGrouping(next); }}
+                          onChange={(_, next) => { if (next) updateViewerSettings({ conceptGrouping: next }); }}
                           aria-label="Concept grouping"
                         >
                           <ToggleButton value="byLabel" aria-label="Group by label" sx={CONCEPT_HEADER_CONTROL_SX}>
@@ -1635,12 +1849,10 @@ export default function PatientDocumentViewerCard({
                     {(() => {
                       const renderChip = (conceptRow, familyColor) => {
                         const isSelected = selectedConceptIdSet.has(conceptRow.conceptId);
-                        const negationSummary = conceptNegationSummaryById.get(conceptRow.conceptId);
-                        const allMentionsNegated = Boolean(
-                          negationSummary &&
-                            negationSummary.mentionCount > 0 &&
-                            negationSummary.negatedCount === negationSummary.mentionCount
-                        );
+                        const chipAnchor = getChipAnchor(conceptRow.conceptId);
+                        const rememberChip = (event) => {
+                          chipAnchor.contextElement = event.currentTarget;
+                        };
                         const conceptColor =
                           familyColor ?? highlightModel.groupColorByName[conceptRow.group] ?? DEFAULT_GROUP_COLOR;
                         const chipBackgroundColor = conceptColor;
@@ -1660,16 +1872,21 @@ export default function PatientDocumentViewerCard({
                             arrow
                             describeChild
                             enterDelay={250}
-                            placement="right-start"
+                            enterNextDelay={250}
+                            // The tooltip covers text (wide) or chips (narrow), so it lets clicks through.
+                            disableInteractive
+                            placement={isWideLayout ? "right-start" : "bottom-start"}
                             title={
                               <ConceptDetailsTooltip
                                 conceptRow={conceptRow}
                                 concept={conceptDetails.concept}
                                 mentionRecords={conceptDetails.mentionRecords}
                                 documentText={document?.text || ""}
+                                width={conceptTooltipWidth}
                               />
                             }
                             slotProps={{
+                              popper: isWideLayout ? { anchorEl: chipAnchor } : {},
                               tooltip: {
                                 sx: {
                                   maxWidth: "none",
@@ -1683,34 +1900,37 @@ export default function PatientDocumentViewerCard({
                             <Chip
                               size="small"
                               clickable
-                              aria-label={`${conceptRow.label}. ${conceptRow.group}. Confidence ${confidenceSummary}. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.`}
+                              onMouseEnter={rememberChip}
+                              onFocus={rememberChip}
+                              onTouchStart={rememberChip}
+                              aria-label={`${conceptRow.label}.${conceptRow.negated ? " Negated." : ""} ${conceptRow.group}. Confidence ${confidenceSummary}. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.`}
                               label={
-                                <Box
-                                  component="span"
-                                  sx={{
-                                    position: "relative",
-                                    display: "inline-block",
-                                    pr: allMentionsNegated ? 1.1 : 0,
-                                  }}
-                                >
-                                  {`${conceptRow.label} (${conceptRow.mentionCount})`}
-                                  {allMentionsNegated ? (
+                                <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
+                                  {conceptRow.negated ? (
                                     <Box
                                       component="span"
                                       aria-hidden
+                                      data-negated-concept=""
                                       sx={{
-                                        position: "absolute",
-                                        top: -5,
-                                        right: 0,
-                                        color: "error.main",
-                                        fontSize: 10,
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        flexShrink: 0,
+                                        width: 16,
+                                        height: 16,
+                                        mr: 0.5,
+                                        borderRadius: "50%",
+                                        bgcolor: "#fff",
+                                        color: NEGATED_MARK_COLOR,
+                                        fontSize: 15,
                                         fontWeight: 700,
                                         lineHeight: 1,
                                       }}
                                     >
-                                      °
+                                      ⊘
                                     </Box>
                                   ) : null}
+                                  {`${conceptRow.label} (${conceptRow.mentionCount})`}
                                 </Box>
                               }
                               onClick={() => handleConceptToggle(conceptRow.conceptId)}
@@ -1789,10 +2009,10 @@ export default function PatientDocumentViewerCard({
                 <TabPanel value={activeTab} index={1}>
                   <Stack spacing={1}>
                     <Stack direction="row" spacing={1}>
-                      <Button size="small" variant="outlined" onClick={() => setAllGroupsEnabled(true)}>
+                      <Button size="small" variant="outlined" onClick={() => setGroupsEnabled(sortedGroupNames, true)}>
                         CHECK ALL
                       </Button>
-                      <Button size="small" variant="outlined" onClick={() => setAllGroupsEnabled(false)}>
+                      <Button size="small" variant="outlined" onClick={() => setGroupsEnabled(sortedGroupNames, false)}>
                         UNCHECK ALL
                       </Button>
                     </Stack>
@@ -1804,8 +2024,8 @@ export default function PatientDocumentViewerCard({
                           control={
                             <Checkbox
                               size="small"
-                              checked={Boolean(enabledGroupByName[groupName])}
-                              onChange={(event) => handleGroupToggle(groupName, event.target.checked)}
+                              checked={!disabledGroupSet.has(groupName)}
+                              onChange={(event) => setGroupsEnabled([groupName], event.target.checked)}
                             />
                           }
                           label={
@@ -1838,7 +2058,7 @@ export default function PatientDocumentViewerCard({
                         <RadioGroup
                           row
                           value={confidenceMode}
-                          onChange={(event) => setConfidenceMode(event.target.value)}
+                          onChange={(event) => updateViewerSettings({ confidenceMode: event.target.value })}
                         >
                           <FormControlLabel
                             value="byMention"
@@ -1964,165 +2184,15 @@ export default function PatientDocumentViewerCard({
                 bgcolor: "background.paper",
               }}
             >
-              <Typography
-                component="div"
-                variant="body2"
-                sx={{
-                  whiteSpace: "pre-wrap",
-                  lineHeight: 1.8,
-                  wordBreak: "break-word",
-                  fontSize: "0.875rem",
-                }}
-              >
-                {highlightModel.segments.map((segment, index) => {
-                  if (segment.type === "text") {
-                    return <React.Fragment key={`text-${index}`}>{segment.text}</React.Fragment>;
-                  }
-
-                  const mention = segment.mention;
-                  const previous = highlightModel.segments[index - 1];
-                  const next = highlightModel.segments[index + 1];
-                  // Adjacent pieces of one mention (same top mention, touching) read as one block.
-                  const joinsPrevious =
-                    previous?.type === "mention" &&
-                    previous.end === segment.begin &&
-                    previous.mention.mentionId === mention.mentionId;
-                  const joinsNext =
-                    next?.type === "mention" &&
-                    next.begin === segment.end &&
-                    next.mention.mentionId === mention.mentionId;
-                  const color = segment.isGreyed
-                    ? GREYED_MENTION_COLOR
-                    : highlightModel.groupColorByName[mention.group] || "#E5E7EB";
-                  const mentionTextColor = getReadableTextColor(color);
-                  const outlineColor = theme.palette.text.primary;
-                  // Layout-neutral outline: offset shadows draw only the exposed edges, so pieces
-                  // of one outlined mention show no seam between them.
-                  const sharesSelectedMention = (other) =>
-                    other?.type === "mention" &&
-                    segment.mentions.some(
-                      (item) =>
-                        item.conceptIds.some((conceptId) => selectedConceptIdSet.has(conceptId)) &&
-                        other.mentions.some((otherItem) => otherItem.mentionId === item.mentionId)
-                    );
-                  const showLeftEdge = !sharesSelectedMention(previous);
-                  const showRightEdge = !sharesSelectedMention(next);
-                  const outlineShadows = segment.isSelected
-                    ? [
-                        `0 -2px 0 0 ${outlineColor}`,
-                        `0 2px 0 0 ${outlineColor}`,
-                        showLeftEdge ? `-2px 0 0 0 ${outlineColor}` : null,
-                        showRightEdge ? `2px 0 0 0 ${outlineColor}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")
-                    : "none";
-                  const negatedEndings = segment.endingMentions.filter((item) => item.negated).length;
-                  const coveringConceptIds = toConceptIds(
-                    segment.mentions.flatMap((item) => [item.conceptId, ...item.conceptIds])
-                  );
-                  const handleSegmentToggle = (event) => {
-                    if (event.shiftKey) {
-                      handleConceptsToggle(coveringConceptIds);
-                    } else {
-                      handleConceptToggle(mention.conceptId);
-                    }
-                  };
-
-                  return (
-                    <Tooltip
-                      key={`mention-${mention.mentionId}-${index}`}
-                      title={
-                        <Box>
-                          {segment.mentions.map((item) => (
-                            <Box key={item.mentionId} component="div">
-                              {buildMentionTooltipLine(item)}
-                            </Box>
-                          ))}
-                          {segment.mentions.length > 1 ? (
-                            <Box component="div" sx={{ opacity: 0.8, mt: 0.5 }}>
-                              Click selects the first concept; Shift-click selects all.
-                            </Box>
-                          ) : null}
-                        </Box>
-                      }
-                      placement="top"
-                    >
-                      <Box
-                        component="span"
-                        role="button"
-                        tabIndex={0}
-                        onClick={handleSegmentToggle}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            handleSegmentToggle(event);
-                          }
-                        }}
-                        data-selected={segment.isSelected ? "true" : undefined}
-                        data-greyed={segment.isGreyed ? "true" : undefined}
-                        {...(index === highlightModel.firstSelectedSegmentIndex
-                          ? { "data-first-selected-mention": "" }
-                          : {})}
-                        sx={{
-                          // Layout-neutral highlight: padding is cancelled by the negative margin, there
-                          // is no border, and the weight is inherited, so a mention takes exactly the
-                          // room of plain text. It stays display:inline (a <button> cannot) so a
-                          // multi-word mention wraps across lines like text. The padding is small enough
-                          // to leave a gap between two mentions separated by a space.
-                          pl: joinsPrevious ? 0 : "1px",
-                          ml: joinsPrevious ? 0 : "-1px",
-                          pr: joinsNext ? 0 : "1px",
-                          mr: joinsNext ? 0 : "-1px",
-                          py: 0,
-                          borderRadius: `${joinsPrevious ? 0 : 3}px ${joinsNext ? 0 : 3}px ${
-                            joinsNext ? 0 : 3
-                          }px ${joinsPrevious ? 0 : 3}px`,
-                          backgroundColor: color,
-                          boxShadow: outlineShadows,
-                          cursor: "pointer",
-                          font: "inherit",
-                          color: mentionTextColor,
-                          position: "relative",
-                          display: "inline",
-                          WebkitBoxDecorationBreak: "clone",
-                          boxDecorationBreak: "clone",
-                          "&:focus-visible": {
-                            outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
-                            outlineOffset: 1,
-                          },
-                          "&:hover": {
-                            filter: "brightness(0.93)",
-                          },
-                        }}
-                        aria-label={`Mention ${segment.text}. ${segment.mentions
-                          .map((item) => `Concept ${getMentionConceptNames(item)}`)
-                          .join(". ")}${segment.isGreyed ? ". Below confidence threshold" : ""}`}
-                      >
-                        {segment.text}
-                        {negatedEndings > 0 ? (
-                          <Box
-                            component="span"
-                            aria-hidden
-                            data-negation-mark=""
-                            sx={{
-                              position: "absolute",
-                              top: -6,
-                              right: -5,
-                              color: "error.main",
-                              fontSize: 10,
-                              fontWeight: 700,
-                              lineHeight: 1,
-                            }}
-                          >
-                            {"°".repeat(negatedEndings)}
-                          </Box>
-                        ) : null}
-                      </Box>
-                    </Tooltip>
-                  );
-                })}
-              </Typography>
+              <MentionText
+                segments={highlightModel.segments}
+                groupColorByName={highlightModel.groupColorByName}
+                firstSelectedSegmentIndex={highlightModel.firstSelectedSegmentIndex}
+                selectedConceptIdSet={selectedConceptIdSet}
+                confidenceMode={confidenceMode}
+                onConceptToggle={handleConceptToggle}
+                onConceptsToggle={handleConceptsToggle}
+              />
             </Box>
           </Box>
         </Box>
@@ -2161,10 +2231,6 @@ PatientDocumentViewerCard.propTypes = {
     mentions: PropTypes.arrayOf(PropTypes.object),
   }),
   concepts: PropTypes.arrayOf(PropTypes.object),
-  factSelection: PropTypes.shape({
-    factId: PropTypes.string,
-    conceptIds: PropTypes.arrayOf(PropTypes.string),
-  }),
   embedded: PropTypes.bool,
   onClose: PropTypes.func,
   confidenceThreshold: PropTypes.number,
@@ -2188,4 +2254,12 @@ PatientDocumentViewerCard.propTypes = {
   sectionLabel: PropTypes.string,
   selectedConceptIds: PropTypes.arrayOf(PropTypes.string),
   onSelectedConceptIdsChange: PropTypes.func,
+  viewerSettings: PropTypes.shape({
+    activeTab: PropTypes.number.isRequired,
+    conceptGrouping: PropTypes.oneOf(["byLabel", "byGroup"]).isRequired,
+    confidenceMode: PropTypes.oneOf(["byMention", "byConcept"]).isRequired,
+    disabledGroups: PropTypes.arrayOf(PropTypes.string).isRequired,
+  }),
+  /** Receives an updater function, like a useState setter. */
+  onViewerSettingsChange: PropTypes.func,
 };

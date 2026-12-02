@@ -2,7 +2,7 @@
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import PatientDocumentViewerCard from "../PatientDocumentViewerCard";
+import PatientDocumentViewerCard, { DEFAULT_VIEWER_SETTINGS } from "../PatientDocumentViewerCard";
 import PatientSummaryCard from "../PatientSummaryCard";
 
 function renderComponent(element) {
@@ -128,6 +128,7 @@ describe("PatientDocumentViewerCard", () => {
     const slider = container.querySelector('input[aria-label="Document viewer confidence percent"]');
     expect(slider.getAttribute("min")).toBe("0");
     expect(slider.getAttribute("max")).toBe("100");
+    expect(slider.getAttribute("step")).toBe("1");
     expect(slider.value).toBe("0");
     expect(container.textContent).toContain("Confidence: 0%");
     unmount();
@@ -185,17 +186,17 @@ describe("PatientDocumentViewerCard", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={50} />
     );
-    // By Mention (default): only the 30% mention is below 50.
-    expect(container.querySelectorAll("[data-greyed]").length).toBe(1);
+    // By Concept (default): concept confidence 20 < 50, both mentions grey.
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
     act(() => {
       container.querySelector("#document-viewer-tab-2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    const byConcept = container.querySelector('input[value="byConcept"]');
+    expect(container.querySelector('input[value="byConcept"]').checked).toBe(true);
     act(() => {
-      byConcept.click();
+      container.querySelector('input[value="byMention"]').click();
     });
-    // Concept confidence 20 < 50: both mentions grey.
-    expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
+    // By Mention: only the 30% mention is below 50.
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(1);
     unmount();
   });
 
@@ -219,11 +220,13 @@ describe("PatientDocumentViewerCard", () => {
     expect(getComputedStyle(mentions()[0]).boxShadow).not.toBe("none");
     expect(getComputedStyle(mentions()[0]).borderStyle).not.toBe("solid");
     expect(getComputedStyle(mentions()[1]).boxShadow).toBe("none");
+    // Family order: Side (Anatomy) before Neoplasm (Disorder).
     const chips = [...container.querySelectorAll(".MuiChip-root")];
-    expect(getComputedStyle(chips[0]).boxShadow).not.toBe("none");
-    expect(getComputedStyle(chips[1]).boxShadow).toBe("none");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Side (1)", "Neoplasm (1)"]);
+    expect(getComputedStyle(chips[1]).boxShadow).not.toBe("none");
+    expect(getComputedStyle(chips[0]).boxShadow).toBe("none");
     // No dimming: unselected chip keeps its colour.
-    expect(getComputedStyle(chips[1]).backgroundColor).not.toBe("");
+    expect(getComputedStyle(chips[0]).backgroundColor).not.toBe("");
     unmount();
   });
 
@@ -289,7 +292,15 @@ describe("PatientDocumentViewerCard", () => {
     });
     expect(chipCount(container)).toBe(0);
     expect(container.textContent).toContain("All concept groups are switched off");
-    expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(0);
+    // The text keeps every mention, greyed.
+    expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(2);
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
+    expect(container.querySelector("[data-greyed]").getAttribute("aria-label")).toContain("Group switched off");
+    act(() => {
+      container.querySelector("#document-viewer-tab-1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    clickButton(container, "CHECK ALL");
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(0);
     unmount();
   });
 
@@ -304,10 +315,10 @@ describe("PatientDocumentViewerCard", () => {
     clickButton(container, "Select all");
     const details = container.querySelectorAll('[data-testid="selected-concept-detail"]');
     expect(details.length).toBe(2);
-    expect(details[0].textContent).toContain("Neoplasm");
-    expect(details[0].textContent).toContain("Document mentions 1");
-    expect(details[0].textContent).toContain("Patient mentions 2");
-    expect(details[0].textContent).toContain("Concept confidence 88%");
+    expect(details[1].textContent).toContain("Neoplasm");
+    expect(details[1].textContent).toContain("Document mentions 1");
+    expect(details[1].textContent).toContain("Patient mentions 2");
+    expect(details[1].textContent).toContain("Concept confidence 88%");
     const region = container.querySelector('[data-testid="selected-concept-details"]');
     expect(getComputedStyle(region).overflowY).toBe("auto");
     unmount();
@@ -424,7 +435,7 @@ describe("PatientDocumentViewerCard", () => {
     expect(handleChange).not.toHaveBeenCalled();
     expect(selectedChipCount(container)).toBe(0);
     clickButton(container, "Select all");
-    expect(handleChange).toHaveBeenLastCalledWith(["c-neoplasm", "c-side"]);
+    expect(handleChange).toHaveBeenLastCalledWith(["c-side", "c-neoplasm"]);
     expect(selectedChipCount(container)).toBe(2);
     clickButton(container, "Clear");
     expect(handleChange).toHaveBeenLastCalledWith([]);
@@ -655,44 +666,215 @@ describe("PatientDocumentViewerCard", () => {
     }
   });
 
-  it("reports a fact-driven concept selection up when the parent owns it", () => {
-    const handleChange = jest.fn();
-    const { unmount } = renderComponent(
-      <PatientDocumentViewerCard
-        document={buildDocumentPayload()}
-        concepts={buildConceptPayload()}
-        selectedConceptIds={[]}
-        onSelectedConceptIdsChange={handleChange}
-        factSelection={{ factId: "fact-1", conceptIds: ["c-neoplasm"] }}
-      />
+  describe("scrolling to the first selected mention", () => {
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    let scrollIntoView;
+
+    beforeEach(() => {
+      scrollIntoView = jest.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+    });
+
+    afterEach(() => {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    });
+
+    // Stands in for the patient page, which owns the selection.
+    function ScrollHarness() {
+      const [selectedConceptIds, setSelectedConceptIds] = React.useState(["c-neoplasm"]);
+      const [documentId, setDocumentId] = React.useState("doc-1");
+      return (
+        <>
+          <button type="button" onClick={() => setSelectedConceptIds(["c-side"])}>
+            Pick side fact
+          </button>
+          <button type="button" onClick={() => setDocumentId("doc-2")}>
+            Open doc-2
+          </button>
+          <PatientDocumentViewerCard
+            embedded
+            document={{ ...buildDocumentPayload(), id: documentId }}
+            concepts={buildConceptPayload()}
+            selectedConceptIds={selectedConceptIds}
+            onSelectedConceptIdsChange={setSelectedConceptIds}
+          />
+        </>
+      );
+    }
+
+    it("happens when a document opens or a selection arrives from outside, never on a click", () => {
+      const { container, unmount } = renderComponent(<ScrollHarness />);
+      const click = (element) =>
+        act(() => {
+          element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        });
+      const chip = (label) =>
+        [...container.querySelectorAll(".MuiChip-root")].find((node) => node.textContent.startsWith(label));
+
+      try {
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+        click(container.querySelector('[role="button"][aria-label^="Mention left"]'));
+        click(chip("Neoplasm"));
+        click(chip("Neoplasm"));
+        expect(selectedChipCount(container)).toBe(2);
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+
+        clickButton(container, "Pick side fact");
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
+
+        // The same selection made by hand does not scroll; the fact picked again later does.
+        click(chip("Side"));
+        click(chip("Side"));
+        click(chip("Neoplasm"));
+        expect(scrollIntoView).toHaveBeenCalledTimes(2);
+        clickButton(container, "Pick side fact");
+        expect(scrollIntoView).toHaveBeenCalledTimes(3);
+
+        clickButton(container, "Open doc-2");
+        expect(scrollIntoView).toHaveBeenCalledTimes(4);
+      } finally {
+        unmount();
+      }
+    });
+  });
+
+  it("names the confidence of the active mode in the mention tooltip", () => {
+    jest.useFakeTimers();
+    const concepts = buildConceptPayload().map((concept) => ({ ...concept, confidence: 60 }));
+    const tooltipText = (confidenceMode) => {
+      const { container, unmount } = renderComponent(
+        <PatientDocumentViewerCard
+          document={buildDocumentPayload()}
+          concepts={concepts}
+          viewerSettings={{ ...DEFAULT_VIEWER_SETTINGS, confidenceMode }}
+        />
+      );
+      act(() => {
+        container
+          .querySelector('[role="button"][aria-label^="Mention Tumor"]')
+          .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      const tooltip = document.body.querySelector('[role="tooltip"]');
+      // It covers the line above, so clicks go through it.
+      expect(getComputedStyle(tooltip).pointerEvents).toBe("none");
+      const text = tooltip.textContent;
+      unmount();
+      return text;
+    };
+
+    try {
+      expect(tooltipText("byConcept")).toContain("concept confidence 60%");
+      expect(tooltipText("byMention")).toContain("mention confidence 95%");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("marks a negated concept before its name and for screen readers", () => {
+    const concepts = buildConceptPayload();
+    concepts[0].negated = true;
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={concepts} />
     );
 
     try {
-      // Selecting a fact elsewhere must still drive the highlight here. Bailing
-      // out when the selection is controlled silently broke fact highlighting.
-      expect(handleChange).toHaveBeenCalledWith(["c-neoplasm"]);
+      // The mention of Side is negated, but the concept Side is not.
+      const marked = [...container.querySelectorAll(".MuiChip-root")].filter((chip) =>
+        chip.querySelector("[data-negated-concept]")
+      );
+      expect(marked.map((chip) => chip.textContent)).toEqual(["⊘Neoplasm (1)"]);
+      expect(marked[0].getAttribute("aria-label")).toContain("Neoplasm. Negated. Neoplasm.");
     } finally {
       unmount();
     }
   });
 
-  it("still applies a fact selection when it owns the selection itself", () => {
+  it("gives a concept the mentions it shares with another concept", () => {
+    const concepts = buildConceptPayload();
+    concepts.push({ ...concepts[0], id: "c-mass", name: "Mass", preferredText: "Mass", dpheGroup: "Mass" });
     const { container, unmount } = renderComponent(
-      <PatientDocumentViewerCard
-        document={buildDocumentPayload()}
-        concepts={buildConceptPayload()}
-        factSelection={{ factId: "fact-1", conceptIds: ["c-neoplasm"] }}
-      />
+      <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={concepts} />
     );
 
     try {
-      // The clear-selection control only renders while concepts are selected.
-      const hasClear = [...container.querySelectorAll("button")].some(
-        (button) => button.textContent.trim() === "Clear"
+      const mass = [...container.querySelectorAll(".MuiChip-root")].find((chip) =>
+        chip.textContent.startsWith("Mass")
       );
-      expect(hasClear).toBe(true);
+      expect(mass.getAttribute("aria-label")).toContain("95%");
+      expect(mass.getAttribute("aria-label")).not.toContain("Unknown");
     } finally {
       unmount();
     }
+  });
+
+  describe("concept tooltip", () => {
+    const originalMatchMedia = window.matchMedia;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    function openChipTooltip(container) {
+      const chip = container.querySelector(".MuiChip-root");
+      chip.getBoundingClientRect = () => ({ left: 20, right: 90, top: 40, bottom: 64, width: 70, height: 24 });
+      act(() => {
+        chip.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      });
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      return document.body.querySelector('[role="tooltip"]');
+    }
+
+    it("lets clicks through on a narrow screen", () => {
+      const { container, unmount } = renderComponent(
+        <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={buildConceptPayload()} />
+      );
+      try {
+        expect(getComputedStyle(openChipTooltip(container)).pointerEvents).toBe("none");
+      } finally {
+        unmount();
+      }
+    });
+
+    it("opens beside the concept column on a wide screen", async () => {
+      window.matchMedia = (query) => ({
+        matches: /min-width:\s*900px/.test(query),
+        media: query,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      });
+      Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1200 });
+      Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 800 });
+      const { container, unmount } = renderComponent(
+        <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={buildConceptPayload()} />
+      );
+      try {
+        container.querySelector('[data-testid="patient-document-concept-column"]').getBoundingClientRect = () => ({
+          left: 10, right: 310, top: 0, bottom: 600, width: 300, height: 600,
+        });
+        const tooltip = openChipTooltip(container);
+        await act(async () => {});
+        // The column's right edge (310) and the chip's top (40).
+        expect(tooltip.style.transform).toContain("310px");
+        // It covers the text there, so clicks go through it.
+        expect(getComputedStyle(tooltip).pointerEvents).toBe("none");
+      } finally {
+        delete document.documentElement.clientWidth;
+        delete document.documentElement.clientHeight;
+        unmount();
+      }
+    });
   });
 });

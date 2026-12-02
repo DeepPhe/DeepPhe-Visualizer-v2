@@ -1,14 +1,13 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, Drawer } from "@mui/material";
 import { getOverlaySurface } from "../../utils/colorContrast";
-import PatientDocumentViewerCard from "./PatientDocumentViewerCard";
+import PatientDocumentViewerCard, { DEFAULT_VIEWER_SETTINGS } from "./PatientDocumentViewerCard";
 
 export default function PatientDocumentDrawer({
   open = false,
   document = null,
   concepts = [],
-  factSelection = null,
   selectionContext = null,
   onClose = undefined,
   confidenceThreshold = undefined,
@@ -17,6 +16,9 @@ export default function PatientDocumentDrawer({
   onSelectedConceptIdsChange = undefined,
   container = null,
 }) {
+  // Closing unmounts the card, so its settings live here. Parents give this drawer a key per
+  // patient, which resets them.
+  const [viewerSettings, setViewerSettings] = useState(DEFAULT_VIEWER_SETTINGS);
   const isOpen = Boolean(open && document);
   const drawerLabel = document?.name
     ? `Document viewer for ${document.name}`
@@ -107,7 +109,8 @@ export default function PatientDocumentDrawer({
           embedded
           document={document}
           concepts={concepts}
-          factSelection={factSelection}
+          viewerSettings={viewerSettings}
+          onViewerSettingsChange={setViewerSettings}
           selectionContext={selectionContext}
           onClose={onClose}
           confidenceThreshold={confidenceThreshold}
@@ -122,7 +125,6 @@ PatientDocumentDrawer.propTypes = {
   open: PropTypes.bool,
   document: PropTypes.object,
   concepts: PropTypes.arrayOf(PropTypes.object),
-  factSelection: PropTypes.object,
   selectionContext: PropTypes.object,
   onClose: PropTypes.func,
   confidenceThreshold: PropTypes.number,
