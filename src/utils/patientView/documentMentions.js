@@ -53,7 +53,7 @@ function normalizeArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-function normalizeConfidence(value) {
+export function normalizeConfidence(value) {
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue)) {
     return 0;
@@ -150,24 +150,52 @@ export function buildGroupColorByName(concepts = []) {
   }, {});
 }
 
+function cleanIds(value) {
+  return normalizeArray(value)
+    .map((id) => String(id || "").trim())
+    .filter(Boolean);
+}
+
+// A concept's own confidence (0-1). Falls back to the highest confidence of its
+// mentions in the document when the concept carries none.
+function resolveConceptConfidence(concept, highestMentionConfidence) {
+  const raw = concept?.confidence;
+  if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(Number(raw))) {
+    return normalizeConfidence(raw);
+  }
+  return Number.isFinite(highestMentionConfidence) ? highestMentionConfidence : 0;
+}
+
 export function buildConceptRows(document = {}, concepts = []) {
   const conceptsInDocument = getDocumentConcepts(document, concepts);
+  const documentMentionById = new Map();
+  normalizeArray(document?.mentions).forEach((mention) => {
+    const id = String(mention?.id || "").trim();
+    if (id) {
+      documentMentionById.set(id, mention);
+    }
+  });
 
   return conceptsInDocument
     .map((concept) => {
-      const mentionIdsInConcept = normalizeArray(concept?.mentionIds)
-        .map((mentionId) => String(mentionId || "").trim())
-        .filter(Boolean);
-      const mentionCount = mentionIdsInConcept.filter((mentionId) =>
-        normalizeArray(document?.mentions).some((mention) => String(mention?.id || "").trim() === mentionId)
-      ).length;
+      const uniqueMentionIds = [...new Set(cleanIds(concept?.mentionIds))];
+      const mentionIdsInDocument = uniqueMentionIds.filter((id) => documentMentionById.has(id));
+      const highestMentionConfidence = mentionIdsInDocument.reduce((highest, id) => {
+        const mention = documentMentionById.get(id);
+        const confidence = normalizeConfidence(mention?.confidence ?? concept?.confidence ?? 0);
+        return Math.max(highest, confidence);
+      }, 0);
+      const conceptConfidence = resolveConceptConfidence(concept, highestMentionConfidence);
 
       return {
         conceptId: String(concept?.id || "").trim(),
         label: getConceptLabel(concept),
         classUri: String(concept?.classUri || "").trim(),
         group: getGroupName(concept),
-        mentionCount,
+        mentionCount: mentionIdsInDocument.length,
+        patientMentionCount: uniqueMentionIds.length,
+        conceptConfidence,
+        conceptConfidencePercent: Math.round(clamp(conceptConfidence, 0, 1) * 100),
       };
     })
     .filter((row) => row.conceptId)
@@ -186,16 +214,23 @@ export function buildConceptRows(document = {}, concepts = []) {
 function buildMentionRecords(document = {}, concepts = []) {
   const conceptsInDocument = getDocumentConcepts(document, concepts);
   const conceptByMentionId = new Map();
+  const conceptIdsByMentionId = new Map();
+  const rows = buildConceptRows(document, concepts);
+  const conceptConfidenceById = new Map(rows.map((row) => [row.conceptId, row.conceptConfidence]));
+  const conceptLabelById = new Map(rows.map((row) => [row.conceptId, row.label]));
 
   conceptsInDocument.forEach((concept) => {
-    normalizeArray(concept?.mentionIds)
-      .map((mentionId) => String(mentionId || "").trim())
-      .filter(Boolean)
-      .forEach((mentionId) => {
-        if (!conceptByMentionId.has(mentionId)) {
-          conceptByMentionId.set(mentionId, concept);
-        }
-      });
+    const conceptId = String(concept?.id || "").trim();
+    cleanIds(concept?.mentionIds).forEach((mentionId) => {
+      if (!conceptByMentionId.has(mentionId)) {
+        conceptByMentionId.set(mentionId, concept);
+      }
+      const ids = conceptIdsByMentionId.get(mentionId) || [];
+      if (conceptId && !ids.includes(conceptId)) {
+        ids.push(conceptId);
+      }
+      conceptIdsByMentionId.set(mentionId, ids);
+    });
   });
 
   return normalizeArray(document?.mentions)
@@ -227,7 +262,13 @@ function buildMentionRecords(document = {}, concepts = []) {
         historic: Boolean(mention?.historic ?? concept?.historic),
         classUri: String(mention?.classUri || concept?.classUri || "").trim(),
         conceptId: String(concept?.id || "").trim(),
+        // Every concept this mention belongs to (the first is conceptId).
+        conceptIds: conceptIdsByMentionId.get(mentionId) || [],
+        conceptConfidence: conceptConfidenceById.get(String(concept?.id || "").trim()) ?? confidence,
         conceptLabel: getConceptLabel(concept),
+        conceptLabels: (conceptIdsByMentionId.get(mentionId) || []).map(
+          (id) => conceptLabelById.get(id) || id
+        ),
         group: getGroupName(concept),
       };
     })
@@ -293,7 +334,9 @@ export function buildConfidenceHistogram({
       .filter(([conceptId]) => Boolean(conceptId))
   );
 
-  const highestConfidenceByConceptId = new Map();
+  // By Concept uses the concept's own confidence (the same value the text greying
+  // uses in that mode), one count per concept.
+  const confidenceByConceptId = new Map();
 
   normalizeArray(mentionRecords).forEach((record) => {
     const groupName = String(record?.group || "").trim() || "Unknown";
@@ -308,21 +351,23 @@ export function buildConfidenceHistogram({
       return;
     }
 
-    const currentHighestConfidence = highestConfidenceByConceptId.get(conceptId);
-    if (
-      currentHighestConfidence === undefined ||
-      normalizeConfidence(record?.confidence) > normalizeConfidence(currentHighestConfidence)
-    ) {
-      highestConfidenceByConceptId.set(conceptId, normalizeConfidence(record?.confidence));
-      if (!conceptGroupById.has(conceptId)) {
-        conceptGroupById.set(conceptId, groupName);
-      }
+    const recordConfidence = normalizeConfidence(record?.confidence);
+    const hasConceptConfidence = Number.isFinite(Number(record?.conceptConfidence));
+    const candidate = hasConceptConfidence
+      ? normalizeConfidence(record.conceptConfidence)
+      : recordConfidence;
+    const current = confidenceByConceptId.get(conceptId);
+    if (current === undefined || (!hasConceptConfidence && candidate > current)) {
+      confidenceByConceptId.set(conceptId, candidate);
+    }
+    if (!conceptGroupById.has(conceptId)) {
+      conceptGroupById.set(conceptId, groupName);
     }
   });
 
-  highestConfidenceByConceptId.forEach((highestConfidence, conceptId) => {
+  confidenceByConceptId.forEach((confidence, conceptId) => {
     const groupName = conceptGroupById.get(conceptId) || "Unknown";
-    const bucketIndex = toBucketIndex(highestConfidence, safeBucketCount);
+    const bucketIndex = toBucketIndex(confidence, safeBucketCount);
     if (!buckets[bucketIndex].byConcept[groupName]) {
       buckets[bucketIndex].byConcept[groupName] = 0;
     }
@@ -332,100 +377,113 @@ export function buildConfidenceHistogram({
   return buckets;
 }
 
-function filterMentionRecords(records = [], {
-  minConfidence = 0,
-  enabledGroups = new Set(),
-  selectedConceptIds = new Set(),
-} = {}) {
-  const hasGroupFilter = enabledGroups instanceof Set && enabledGroups.size > 0;
-  const hasConceptFilter = selectedConceptIds instanceof Set && selectedConceptIds.size > 0;
+const EPSILON = 1e-9;
 
-  return records.filter((record) => {
-    if (record.confidence < minConfidence) {
-      return false;
-    }
-
-    if (hasGroupFilter && !enabledGroups.has(record.group)) {
-      return false;
-    }
-
-    if (hasConceptFilter && !selectedConceptIds.has(record.conceptId)) {
-      return false;
-    }
-
-    return true;
-  });
+function isRecordBelowThreshold(record, minConfidence, confidenceMode) {
+  const value = confidenceMode === "byConcept" ? record.conceptConfidence : record.confidence;
+  return value < minConfidence - EPSILON;
 }
 
-function toNonOverlappingMentions(records = []) {
-  const nonOverlappingRecords = [];
-
-  records.forEach((record) => {
-    if (!Number.isFinite(record.begin) || !Number.isFinite(record.end) || record.end <= record.begin) {
-      return;
-    }
-
-    const previousRecord = nonOverlappingRecords[nonOverlappingRecords.length - 1];
-    if (!previousRecord || record.begin >= previousRecord.end) {
-      nonOverlappingRecords.push(record);
-      return;
-    }
-
-    const previousLength = previousRecord.end - previousRecord.begin;
-    const nextLength = record.end - record.begin;
-
-    const shouldReplacePreviousRecord =
-      record.begin <= previousRecord.begin &&
-      record.end >= previousRecord.end &&
-      (record.confidence > previousRecord.confidence ||
-        (Math.abs(record.confidence - previousRecord.confidence) < 0.001 && nextLength > previousLength));
-
-    if (shouldReplacePreviousRecord) {
-      nonOverlappingRecords[nonOverlappingRecords.length - 1] = record;
-    }
-  });
-
-  return nonOverlappingRecords;
-}
-
-function buildTextSegments(documentText = "", mentions = []) {
-  const safeText = typeof documentText === "string" ? documentText : "";
-  const segments = [];
-  let cursor = 0;
-
-  mentions.forEach((mention) => {
-    const begin = clamp(mention.begin, 0, safeText.length);
-    const end = clamp(mention.end, 0, safeText.length);
-
-    if (begin > cursor) {
-      segments.push({
-        type: "text",
-        text: safeText.slice(cursor, begin),
-      });
-    }
-
-    if (end > begin) {
-      segments.push({
-        type: "mention",
-        text: safeText.slice(begin, end),
-        mention,
-      });
-      cursor = end;
-    }
-  });
-
-  if (cursor < safeText.length) {
-    segments.push({
-      type: "text",
-      text: safeText.slice(cursor),
-    });
+// Display order for mentions covering the same text: above-threshold before greyed,
+// then higher confidence, then the shorter span, then document order.
+function compareCoveringMentions(left, right) {
+  if (left.belowThreshold !== right.belowThreshold) {
+    return left.belowThreshold ? 1 : -1;
   }
+  if (right.confidence !== left.confidence) {
+    return right.confidence - left.confidence;
+  }
+  const leftLength = left.end - left.begin;
+  const rightLength = right.end - right.begin;
+  if (leftLength !== rightLength) {
+    return leftLength - rightLength;
+  }
+  if (left.begin !== right.begin) {
+    return left.begin - right.begin;
+  }
+  return String(left.mentionId).localeCompare(String(right.mentionId));
+}
+
+/**
+ * Splits the text at every mention boundary. Each mention segment carries every
+ * mention covering it (`mentions`, best first; `mention` is the top one). The
+ * segments' texts concatenate to the document text exactly.
+ * Cost: O(segments * mentions covering one point) after sorting.
+ */
+export function flattenMentionRanges(documentText = "", records = []) {
+  const safeText = typeof documentText === "string" ? documentText : "";
+  const length = safeText.length;
+
+  const ranges = [];
+  records.forEach((record) => {
+    if (!Number.isFinite(record.begin) || !Number.isFinite(record.end)) {
+      return;
+    }
+    const begin = clamp(record.begin, 0, length);
+    const end = clamp(record.end, 0, length);
+    if (end > begin) {
+      ranges.push({ record, begin, end });
+    }
+  });
+  ranges.sort((left, right) => left.begin - right.begin);
+
+  const points = new Set();
+  ranges.forEach((range) => {
+    points.add(range.begin);
+    points.add(range.end);
+  });
+  const sortedPoints = [...points].sort((left, right) => left - right);
+
+  const segments = [];
+  const pushText = (from, to) => {
+    if (to > from) {
+      segments.push({ type: "text", text: safeText.slice(from, to), begin: from, end: to });
+    }
+  };
+
+  let cursor = 0;
+  let nextRange = 0;
+  let active = [];
+
+  sortedPoints.forEach((point, pointIndex) => {
+    // `point` closes the previous piece; the piece [point, nextPoint) is built below.
+    if (point > cursor && active.length === 0) {
+      pushText(cursor, point);
+      cursor = point;
+    }
+
+    active = active.filter((range) => range.end > point);
+    while (nextRange < ranges.length && ranges[nextRange].begin <= point) {
+      if (ranges[nextRange].end > point) {
+        active.push(ranges[nextRange]);
+      }
+      nextRange += 1;
+    }
+
+    const nextPoint = sortedPoints[pointIndex + 1];
+    if (nextPoint === undefined || active.length === 0) {
+      cursor = point;
+      return;
+    }
+
+    const covering = active.map((range) => range.record).sort(compareCoveringMentions);
+    segments.push({
+      type: "mention",
+      text: safeText.slice(point, nextPoint),
+      begin: point,
+      end: nextPoint,
+      mention: covering[0],
+      mentions: covering,
+      // Mentions whose (clamped) last character is in this segment.
+      endingMentions: active.filter((range) => range.end === nextPoint).map((range) => range.record),
+    });
+    cursor = nextPoint;
+  });
+
+  pushText(cursor, length);
 
   if (segments.length === 0) {
-    segments.push({
-      type: "text",
-      text: safeText,
-    });
+    segments.push({ type: "text", text: safeText, begin: 0, end: length });
   }
 
   return segments;
@@ -435,20 +493,39 @@ export function buildMentionHighlightModel({
   document,
   concepts,
   minConfidence = 0,
+  confidenceMode = "byMention",
   enabledGroups = [],
   selectedConceptIds = [],
 } = {}) {
-  const mentionRecords = buildMentionRecords(document, concepts);
+  const allMentionRecords = buildMentionRecords(document, concepts);
   const enabledGroupSet = new Set(normalizeArray(enabledGroups));
   const selectedConceptIdSet = new Set(normalizeArray(selectedConceptIds));
+  const hasGroupFilter = enabledGroupSet.size > 0;
 
-  const visibleMentions = toNonOverlappingMentions(
-    filterMentionRecords(mentionRecords, {
-      minConfidence,
-      enabledGroups: enabledGroupSet,
-      selectedConceptIds: selectedConceptIdSet,
-    })
-  );
+  // Mentions of a switched-off group lose their highlight. Mentions below the
+  // confidence threshold stay, greyed. Selection never filters.
+  const visibleMentions = allMentionRecords
+    .filter((record) => !hasGroupFilter || enabledGroupSet.has(record.group))
+    .map((record) => ({
+      ...record,
+      belowThreshold: isRecordBelowThreshold(record, minConfidence, confidenceMode),
+    }));
+
+  const flatSegments = flattenMentionRanges(document?.text || "", visibleMentions);
+
+  let firstSelectedSegmentIndex = -1;
+  const segments = flatSegments.map((segment, index) => {
+    if (segment.type !== "mention") {
+      return segment;
+    }
+    const isSelected = segment.mentions.some((mention) =>
+      mention.conceptIds.some((conceptId) => selectedConceptIdSet.has(conceptId))
+    );
+    if (isSelected && firstSelectedSegmentIndex < 0) {
+      firstSelectedSegmentIndex = index;
+    }
+    return { ...segment, isSelected, isGreyed: segment.mention.belowThreshold };
+  });
 
   const conceptsInDocument = getDocumentConcepts(document, concepts);
 
@@ -456,8 +533,9 @@ export function buildMentionHighlightModel({
     conceptsInDocument,
     conceptRows: buildConceptRows(document, concepts),
     groupColorByName: buildGroupColorByName(conceptsInDocument),
-    mentionRecords,
+    mentionRecords: allMentionRecords,
     visibleMentions,
-    segments: buildTextSegments(document?.text || "", visibleMentions),
+    segments,
+    firstSelectedSegmentIndex,
   };
 }

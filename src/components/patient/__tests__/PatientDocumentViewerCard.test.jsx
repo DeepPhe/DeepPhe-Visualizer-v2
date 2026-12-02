@@ -59,7 +59,9 @@ function buildConceptPayload() {
 }
 
 function SyncedConfidenceHarness() {
+  // The Patient Summary slider and the viewer slider are independent (viewer starts at 0).
   const [confidenceThreshold, setConfidenceThreshold] = React.useState(100);
+  const [viewerThreshold, setViewerThreshold] = React.useState(0);
   const sections = [
     {
       key: "diagnoses",
@@ -83,8 +85,8 @@ function SyncedConfidenceHarness() {
       <PatientDocumentViewerCard
         document={buildDocumentPayload()}
         concepts={buildConceptPayload()}
-        confidenceThreshold={confidenceThreshold}
-        onConfidenceThresholdChange={setConfidenceThreshold}
+        confidenceThreshold={viewerThreshold}
+        onConfidenceThresholdChange={setViewerThreshold}
       />
     </>
   );
@@ -104,7 +106,7 @@ function clickButton(container, label) {
   });
 }
 
-// Selected chips render a 2px border and bold label.
+// Selected chips render a bold label.
 function selectedChipCount(container) {
   return [...container.querySelectorAll(".MuiChip-root")].filter(
     (chip) => getComputedStyle(chip).fontWeight === "700"
@@ -126,12 +128,12 @@ describe("PatientDocumentViewerCard", () => {
     const slider = container.querySelector('input[aria-label="Document viewer confidence percent"]');
     expect(slider.getAttribute("min")).toBe("0");
     expect(slider.getAttribute("max")).toBe("100");
-    expect(slider.value).toBe("100");
+    expect(slider.value).toBe("0");
     expect(container.textContent).toContain("Confidence: 0%");
     unmount();
   });
 
-  test("low-confidence mentions appear when the slider reaches 0", () => {
+  test("mentions below the threshold stay in the text, greyed and clickable", () => {
     const lowDocument = {
       ...buildDocumentPayload(),
       mentions: [
@@ -146,18 +148,219 @@ describe("PatientDocumentViewerCard", () => {
         confidenceThreshold={50}
       />
     );
-    expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(1);
+    const mentions = container.querySelectorAll('[role="button"][aria-label^="Mention "]');
+    expect(mentions.length).toBe(2);
+    expect(mentions[0].hasAttribute("data-greyed")).toBe(false);
+    expect(mentions[1].getAttribute("data-greyed")).toBe("true");
+    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(224, 224, 224)");
+    act(() => {
+      mentions[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(selectedChipCount(container)).toBe(1);
     unmount();
 
-    const again = renderComponent(
+    const view = renderComponent(
       <PatientDocumentViewerCard
         document={lowDocument}
         concepts={buildConceptPayload()}
         confidenceThreshold={0}
       />
     );
-    expect(again.container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(2);
-    again.unmount();
+    expect(view.container.querySelectorAll("[data-greyed]").length).toBe(0);
+    view.unmount();
+  });
+
+  test("By Concept greys by the concept's own confidence, By Mention by each mention", () => {
+    const doc = {
+      id: "d",
+      text: "Tumor and tumor.",
+      mentions: [
+        { id: "m1", begin: 0, end: 5, confidence: 90 },
+        { id: "m2", begin: 10, end: 15, confidence: 30 },
+      ],
+    };
+    const concepts = [
+      { id: "c1", name: "Neoplasm", dpheGroup: "Neoplasm", mentionIds: ["m1", "m2"], confidence: 20 },
+    ];
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={50} />
+    );
+    // By Mention (default): only the 30% mention is below 50.
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(1);
+    act(() => {
+      container.querySelector("#document-viewer-tab-2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const byConcept = container.querySelector('input[value="byConcept"]');
+    act(() => {
+      byConcept.click();
+    });
+    // Concept confidence 20 < 50: both mentions grey.
+    expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
+    unmount();
+  });
+
+  test("a selected concept's mentions and chip are outlined, others keep their colours", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+      />
+    );
+    const mentions = () => [...container.querySelectorAll('[role="button"][aria-label^="Mention "]')];
+    expect(mentions().length).toBe(2);
+    expect(mentions().some((node) => node.hasAttribute("data-selected"))).toBe(false);
+    act(() => {
+      mentions()[0].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    // Selection never filters: both mentions remain, only the selected one is outlined.
+    expect(mentions().length).toBe(2);
+    expect(mentions()[0].getAttribute("data-selected")).toBe("true");
+    expect(mentions()[1].hasAttribute("data-selected")).toBe(false);
+    expect(getComputedStyle(mentions()[0]).boxShadow).not.toBe("none");
+    expect(getComputedStyle(mentions()[0]).borderStyle).not.toBe("solid");
+    expect(getComputedStyle(mentions()[1]).boxShadow).toBe("none");
+    const chips = [...container.querySelectorAll(".MuiChip-root")];
+    expect(getComputedStyle(chips[0]).boxShadow).not.toBe("none");
+    expect(getComputedStyle(chips[1]).boxShadow).toBe("none");
+    // No dimming: unselected chip keeps its colour.
+    expect(getComputedStyle(chips[1]).backgroundColor).not.toBe("");
+    unmount();
+  });
+
+  test("overlapping mentions are all highlighted and listed in the tooltip label", () => {
+    const doc = {
+      id: "d",
+      text: "left breast mass",
+      mentions: [
+        { id: "a", begin: 0, end: 11, confidence: 80, negated: true },
+        { id: "b", begin: 5, end: 16, confidence: 60 },
+      ],
+    };
+    const concepts = [
+      { id: "ca", name: "Left Breast", dpheGroup: "Body Part", mentionIds: ["a"] },
+      { id: "cb", name: "Breast Mass", dpheGroup: "Mass", mentionIds: ["b"] },
+    ];
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={doc} concepts={concepts} />
+    );
+    const nodes = [...container.querySelectorAll('[role="button"][aria-label^="Mention "]')];
+    expect(nodes.map((node) => node.textContent.replace(/°/g, ""))).toEqual(["left ", "breast", " mass"]);
+    expect(nodes[1].getAttribute("aria-label")).toContain("Left Breast");
+    expect(nodes[1].getAttribute("aria-label")).toContain("Breast Mass");
+    // Negation mark once, on the last piece of mention "a" only.
+    expect(container.querySelectorAll("[data-negation-mark]").length).toBe(1);
+    expect(nodes[1].querySelector("[data-negation-mark]")).not.toBeNull();
+    // Shift-click selects every covering concept.
+    act(() => {
+      nodes[1].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    });
+    expect(selectedChipCount(container)).toBe(2);
+    unmount();
+  });
+
+  test("unchecking a group removes its concepts from the Concept List, with an empty state", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+      />
+    );
+    expect(chipCount(container)).toBe(2);
+    act(() => {
+      container.querySelector("#document-viewer-tab-1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const boxes = () => [...container.querySelectorAll('input[type="checkbox"]')];
+    expect(boxes().length).toBe(2);
+    act(() => {
+      boxes()[0].click();
+    });
+    // The Group Filter tab still lists every group.
+    expect(boxes().length).toBe(2);
+    act(() => {
+      container.querySelector("#document-viewer-tab-0").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(chipCount(container)).toBe(1);
+    act(() => {
+      container.querySelector("#document-viewer-tab-1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    clickButton(container, "UNCHECK ALL");
+    act(() => {
+      container.querySelector("#document-viewer-tab-0").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(chipCount(container)).toBe(0);
+    expect(container.textContent).toContain("All concept groups are switched off");
+    expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(0);
+    unmount();
+  });
+
+  test("a selected concept shows counts, confidence and group under the Concept List", () => {
+    const concepts = buildConceptPayload();
+    concepts[0].confidence = 88;
+    concepts[0].mentionIds = ["m-neoplasm", "m-other-doc", "m-other-doc"];
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={concepts} />
+    );
+    expect(container.querySelector('[data-testid="selected-concept-details"]')).toBeNull();
+    clickButton(container, "Select all");
+    const details = container.querySelectorAll('[data-testid="selected-concept-detail"]');
+    expect(details.length).toBe(2);
+    expect(details[0].textContent).toContain("Neoplasm");
+    expect(details[0].textContent).toContain("Document mentions 1");
+    expect(details[0].textContent).toContain("Patient mentions 2");
+    expect(details[0].textContent).toContain("Concept confidence 88%");
+    const region = container.querySelector('[data-testid="selected-concept-details"]');
+    expect(getComputedStyle(region).overflowY).toBe("auto");
+    unmount();
+  });
+
+  test("the column divider is a keyboard and pointer operable separator", () => {
+    window.localStorage.removeItem("dphe.documentViewer.conceptColumnPercent");
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={buildConceptPayload()} />
+    );
+    const separator = container.querySelector('[role="separator"]');
+    expect(separator.getAttribute("aria-orientation")).toBe("vertical");
+    const initial = Number(separator.getAttribute("aria-valuenow"));
+    const min = Number(separator.getAttribute("aria-valuemin"));
+    const max = Number(separator.getAttribute("aria-valuemax"));
+    expect(min).toBeLessThan(initial);
+    expect(max).toBeGreaterThan(initial);
+    const key = (name) =>
+      act(() => {
+        separator.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      });
+    key("ArrowRight");
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(initial + 2);
+    key("Home");
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(min);
+    key("End");
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(max);
+    expect(window.localStorage.getItem("dphe.documentViewer.conceptColumnPercent")).not.toBeNull();
+    act(() => {
+      separator.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(initial);
+    expect(window.localStorage.getItem("dphe.documentViewer.conceptColumnPercent")).toBeNull();
+
+    // Pointer drag.
+    const layout = container.querySelector('[data-testid="patient-document-viewer-layout"]');
+    layout.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 400, right: 1000, bottom: 400 });
+    act(() => {
+      separator.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 330 }));
+    });
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove", { clientX: 507 }));
+    });
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(50);
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointerup"));
+    });
+    act(() => {
+      window.dispatchEvent(new MouseEvent("pointermove", { clientX: 800 }));
+    });
+    expect(Number(separator.getAttribute("aria-valuenow"))).toBe(50);
+    window.localStorage.removeItem("dphe.documentViewer.conceptColumnPercent");
+    unmount();
   });
 
   test("Clear empties the selection and Select all restores it (uncontrolled)", () => {
@@ -168,11 +371,11 @@ describe("PatientDocumentViewerCard", () => {
       />
     );
     expect(chipCount(container)).toBe(2);
-    expect(selectedChipCount(container)).toBe(2);
-    clickButton(container, "Clear");
     expect(selectedChipCount(container)).toBe(0);
     clickButton(container, "Select all");
     expect(selectedChipCount(container)).toBe(2);
+    clickButton(container, "Clear");
+    expect(selectedChipCount(container)).toBe(0);
     unmount();
   });
 
@@ -184,14 +387,14 @@ describe("PatientDocumentViewerCard", () => {
         confidenceThreshold={50}
       />
     );
-    expect(selectedChipCount(container)).toBe(2);
+    expect(selectedChipCount(container)).toBe(0);
     const mention = container.querySelector('[role="button"][aria-label^="Mention "]');
     expect(mention.tagName).toBe("SPAN");
     act(() => {
       mention.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
     expect(selectedChipCount(container)).toBe(1);
-    // A click on the remaining mention toggles it the same way.
+    // A click on the same mention toggles it off the same way.
     act(() => {
       container
         .querySelector('[role="button"][aria-label^="Mention "]')
@@ -201,7 +404,7 @@ describe("PatientDocumentViewerCard", () => {
     unmount();
   });
 
-  test("defaults to all selected and Select all/Clear report up in controlled mode", () => {
+  test("starts with nothing selected and Select all/Clear report up in controlled mode", () => {
     const handleChange = jest.fn();
     function Harness() {
       const [ids, setIds] = React.useState([]);
@@ -218,24 +421,24 @@ describe("PatientDocumentViewerCard", () => {
       );
     }
     const { container, unmount } = renderComponent(<Harness />);
-    expect(handleChange).toHaveBeenCalledWith(["c-neoplasm", "c-side"]);
-    expect(selectedChipCount(container)).toBe(2);
-    clickButton(container, "Clear");
-    expect(handleChange).toHaveBeenLastCalledWith([]);
+    expect(handleChange).not.toHaveBeenCalled();
     expect(selectedChipCount(container)).toBe(0);
     clickButton(container, "Select all");
     expect(handleChange).toHaveBeenLastCalledWith(["c-neoplasm", "c-side"]);
     expect(selectedChipCount(container)).toBe(2);
+    clickButton(container, "Clear");
+    expect(handleChange).toHaveBeenLastCalledWith([]);
+    expect(selectedChipCount(container)).toBe(0);
     unmount();
   });
 
-  test("synchronizes its confidence filter with the patient summary slider", () => {
+  test("keeps its own confidence threshold, independent of the patient summary slider", () => {
     const { container, unmount } = renderComponent(<SyncedConfidenceHarness />);
 
     const documentViewerSlider = container.querySelector(
       'input[aria-label="Document viewer confidence percent"]'
     );
-    expect(documentViewerSlider.value).toBe("100");
+    expect(documentViewerSlider.value).toBe("0");
 
     const confidenceTab = container.querySelector("#document-viewer-tab-2");
     act(() => {
@@ -265,7 +468,7 @@ describe("PatientDocumentViewerCard", () => {
       'input[aria-label="Minimum finding confidence percent"]'
     );
     expect(summarySlider.getAttribute("min")).toBe("0");
-    expect(summarySlider.value).toBe("80");
+    expect(summarySlider.value).toBe("100");
     expect(documentViewerSlider.value).toBe("80");
     expect(container.textContent).toContain("Confidence: 80%");
     const histogramLabels = [...histogram.querySelectorAll("text")].map(
@@ -286,8 +489,8 @@ describe("PatientDocumentViewerCard", () => {
     });
 
     expect(summarySlider.value).toBe("65");
-    expect(documentViewerSlider.value).toBe("65");
-    expect(container.textContent).toContain("Confidence: 65%");
+    expect(documentViewerSlider.value).toBe("80");
+    expect(container.textContent).toContain("Confidence: 80%");
 
     act(() => {
       nativeInputValueSetter.call(documentViewerSlider, "90");
@@ -295,7 +498,7 @@ describe("PatientDocumentViewerCard", () => {
       documentViewerSlider.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-    expect(summarySlider.value).toBe("90");
+    expect(summarySlider.value).toBe("65");
     expect(documentViewerSlider.value).toBe("90");
     expect(container.textContent).toContain("Confidence: 90%");
 
@@ -384,8 +587,11 @@ describe("PatientDocumentViewerCard", () => {
     const tooltip = document.body.querySelector('[data-testid="concept-details-tooltip"]');
     expect(tooltip).not.toBeNull();
     expect(tooltip.textContent).toContain("Preferred textTumor");
-    expect(tooltip.textContent).toContain("Concept typeNeoplasm");
-    expect(tooltip.textContent).toContain("Confidence95%");
+    expect(tooltip.textContent).toContain("Semantic groupNeoplasm");
+    expect(tooltip.textContent).toContain("Mention confidence95%");
+    expect(tooltip.textContent).toContain("Concept Confidence95%");
+    expect(tooltip.textContent).toContain("Document Mention Count1");
+    expect(tooltip.textContent).toContain("Patient Mention Count1");
     expect(tooltip.textContent).toContain("Coding SchemeSNOMED CT");
     expect(tooltip.textContent).toContain("Tumor — 95%");
     expect(tooltip.textContent).toContain("Affirmed · Certain · Current");
@@ -432,7 +638,7 @@ describe("PatientDocumentViewerCard", () => {
     unmount();
   });
 
-  it("selects every concept by default and offers Select all next to Clear", () => {
+  it("opens with no concept selected and offers Select all", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentViewerCard
         document={buildDocumentPayload()}
@@ -441,9 +647,9 @@ describe("PatientDocumentViewerCard", () => {
     );
 
     try {
-      expect(findButton(container, "Clear")).not.toBeNull();
+      expect(findButton(container, "Clear")).toBeNull();
       expect(findButton(container, "Select all")).not.toBeNull();
-      expect(selectedChipCount(container)).toBe(2);
+      expect(selectedChipCount(container)).toBe(0);
     } finally {
       unmount();
     }

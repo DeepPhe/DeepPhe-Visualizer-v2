@@ -192,6 +192,12 @@ export default function PatientView() {
   const [validationMessage, setValidationMessage] = useState("");
   const [patientSummaryData, setPatientSummaryData] = useState(null);
   const [confidenceThreshold, setConfidenceThreshold] = useState(100);
+  // The document viewer has its own threshold (default 0: show everything), separate from
+  // the Patient Summary's slider.
+  const [viewerConfidenceThreshold, setViewerConfidenceThreshold] = useState(0);
+  const handleViewerConfidenceThresholdChange = useCallback((nextValue) => {
+    setViewerConfidenceThreshold(normalizePatientConfidenceThreshold(nextValue));
+  }, []);
   const eventRelationTimelinePanelId = useId();
   const summaryPanelId = useId();
 
@@ -361,6 +367,7 @@ export default function PatientView() {
       setSelectionContext(null);
       setPatientSummaryData(null);
       setConfidenceThreshold(100);
+      setViewerConfidenceThreshold(0);
 
       const result = await loadPatient(normalizedPatientId, loadPatientProfile);
 
@@ -786,8 +793,8 @@ export default function PatientView() {
                 factSelection={activeSelection}
                 selectionContext={selectionContext}
                 onClose={handleCloseDocument}
-                confidenceThreshold={confidenceThreshold}
-                onConfidenceThresholdChange={handleConfidenceThresholdChange}
+                confidenceThreshold={viewerConfidenceThreshold}
+                onConfidenceThresholdChange={handleViewerConfidenceThresholdChange}
                 selectedConceptIds={timelineConceptIds}
                 onSelectedConceptIdsChange={setTimelineConceptIds}
               />

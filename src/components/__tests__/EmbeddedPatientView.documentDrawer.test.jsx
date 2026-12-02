@@ -285,6 +285,11 @@ describe("EmbeddedPatientView document drawer layout", () => {
       expect(
         container.querySelector('[data-testid="mock-event-timeline-card"]').textContent
       ).toContain("selected:doc-1");
+      // The viewer has its own threshold, starting at 0, and a resizable column divider.
+      expect(
+        document.body.querySelector('input[aria-label="Document viewer confidence percent"]').value
+      ).toBe("0");
+      expect(document.body.querySelector('[role="separator"][aria-orientation="vertical"]')).not.toBeNull();
 
       act(() => {
         container

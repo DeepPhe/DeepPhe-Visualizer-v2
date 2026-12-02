@@ -275,6 +275,12 @@ export default function EmbeddedPatientView({ patientId = "" }) {
   const [omopDetails, setOmopDetails] = useState(EMPTY_OMOP_DETAILS);
   const [patientSummaryData, setPatientSummaryData] = useState(null);
   const [confidenceThreshold, setConfidenceThreshold] = useState(100);
+  // The document viewer has its own threshold (default 0: show everything), separate from
+  // the Patient Summary's slider.
+  const [viewerConfidenceThreshold, setViewerConfidenceThreshold] = useState(0);
+  const handleViewerConfidenceThresholdChange = useCallback((nextValue) => {
+    setViewerConfidenceThreshold(normalizePatientConfidenceThreshold(nextValue));
+  }, []);
   const handleConfidenceThresholdChange = useCallback((nextValue) => {
     setConfidenceThreshold(normalizePatientConfidenceThreshold(nextValue));
   }, []);
@@ -291,10 +297,12 @@ export default function EmbeddedPatientView({ patientId = "" }) {
       setOmopDetails(EMPTY_OMOP_DETAILS);
       setPatientSummaryData(null);
       setConfidenceThreshold(100);
+      setViewerConfidenceThreshold(0);
       return undefined;
     }
 
     setConfidenceThreshold(100);
+    setViewerConfidenceThreshold(0);
 
     loadPatient(normalizedId).then((result) => {
       if (!result) return;
@@ -1046,8 +1054,8 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         factSelection={activeSelection}
         selectionContext={selectionContext}
         onClose={handleCloseDocument}
-        confidenceThreshold={confidenceThreshold}
-        onConfidenceThresholdChange={handleConfidenceThresholdChange}
+        confidenceThreshold={viewerConfidenceThreshold}
+        onConfidenceThresholdChange={handleViewerConfidenceThresholdChange}
         selectedConceptIds={timelineConceptIds}
         onSelectedConceptIdsChange={setTimelineConceptIds}
         container={documentDrawerContainer}
