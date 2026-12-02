@@ -9,6 +9,7 @@ import {
   OVERSIZED_MIN_ROWS_BY_DENSITY,
   buildBalancedMasonryLayout,
   buildFixedColumnMasonryLayout,
+  buildSectionColumnsLayout,
   getOversizedRowThreshold,
 } from "../filters/layoutConfig";
 
@@ -33,6 +34,31 @@ describe("filterLayout helpers", () => {
   it("gives no fixed layout when a section has no column yet", () => {
     expect(buildFixedColumnMasonryLayout([{ id: "a", height: 10 }], {}, 2, 16)).toBeNull();
     expect(buildFixedColumnMasonryLayout([{ id: "a", height: 10 }], { a: 3 }, 2, 16)).toBeNull();
+  });
+
+  it("gives folded sections the columns they have when open", () => {
+    const heights = [463, 385, 598, 814, 260, 369, 260, 260];
+    const open = heights.map((height, index) => ({ id: `s${index}`, height }));
+    const folded = open.map((item, index) =>
+      index < 2 ? item : { id: item.id, height: 34, unfoldedHeight: item.height }
+    );
+    const openLayout = buildSectionColumnsLayout(open, {}, 3, 16);
+    const foldedLayout = buildSectionColumnsLayout(folded, {}, 3, 16);
+
+    expect(foldedLayout.columnById).toEqual(openLayout.columnById);
+    // The page height is that of the folded sections as drawn.
+    expect(foldedLayout.height).toBeLessThan(openLayout.height);
+    expect(foldedLayout.height).toBe(Math.max(...foldedLayout.columnHeights) + 16);
+  });
+
+  it("keeps pinned section columns, and balances when they do not match the sections", () => {
+    const items = [300, 34, 34, 34].map((height, index) => ({ id: `s${index}`, height }));
+    const pinned = { s0: 1, s1: 2, s2: 1, s3: 2 };
+    expect(buildSectionColumnsLayout(items, pinned, 2, 16).columnById).toEqual(pinned);
+
+    const balanced = buildBalancedMasonryLayout(items, 2, 16).columnById;
+    expect(buildSectionColumnsLayout(items, { ...pinned, gone: 1 }, 2, 16).columnById).toEqual(balanced);
+    expect(buildSectionColumnsLayout(items, { ...pinned, s3: 5 }, 2, 16).columnById).toEqual(balanced);
   });
 
   it("globally balances outer domains while keeping the priority row anchored", () => {

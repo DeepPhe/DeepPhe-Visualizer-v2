@@ -175,6 +175,29 @@ export function buildFixedColumnMasonryLayout(items = [], columnById = {}, colum
   };
 }
 
+/**
+ * The columns of the filter page's sections. Sections keep their `pinnedColumnById` columns when
+ * those cover exactly these sections; otherwise they are balanced, counting a section the user
+ * folded at its `unfoldedHeight` so that folded sections stay spread over the columns and are still
+ * balanced once opened. The returned heights are always those of the sections as drawn.
+ * @param {Array<{ id: string, height: number, unfoldedHeight?: number }>} items
+ */
+export function buildSectionColumnsLayout(items = [], pinnedColumnById = {}, columnCount = 1, spacingPx = 0) {
+  const pinnedLayout =
+    Object.keys(pinnedColumnById).length === items.length
+      ? buildFixedColumnMasonryLayout(items, pinnedColumnById, columnCount, spacingPx)
+      : null;
+  if (pinnedLayout) {
+    return pinnedLayout;
+  }
+  const balancedLayout = buildBalancedMasonryLayout(
+    items.map((item) => ({ id: item.id, height: item.height > 0 ? Math.max(item.height, item.unfoldedHeight || 0) : 0 })),
+    columnCount,
+    spacingPx
+  );
+  return buildFixedColumnMasonryLayout(items, balancedLayout.columnById, columnCount, spacingPx) || balancedLayout;
+}
+
 export const FILTER_SECTION_LABEL_SX = {
   display: "block",
   fontSize: "0.85rem",

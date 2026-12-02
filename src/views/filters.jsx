@@ -64,7 +64,9 @@ import {
   getHiddenCardKeys,
   getSectionDrawState,
   readCollapseOverrides,
+  readSectionColumns,
   resolveCollapsedSectionIds,
+  writeSectionColumns,
   writeCollapseOverrides,
 } from "./filters/collapsibleSections";
 import {
@@ -72,8 +74,7 @@ import {
   FILTER_SECTION_COLUMN_CAP_BY_BREAKPOINT,
   FILTER_SECTION_LANE_MIN_WIDTH_PX,
   FILTER_SECTION_LAYOUT_COLUMNS,
-  buildBalancedMasonryLayout,
-  buildFixedColumnMasonryLayout,
+  buildSectionColumnsLayout,
   capColumnsByWidth,
   getFilterSetCardColumnsByBreakpoint,
   getFilterSetPriorityIndex,
@@ -745,11 +746,23 @@ function FiltersViewContent() {
     () => getHiddenCardKeys(collapsibleSections, collapsedSectionIds),
     [collapsedSectionIds, collapsibleSections]
   );
-  // Set when the user folds or unfolds a section: the sections already placed keep their columns
-  // instead of being balanced again, so nothing else on the page jumps.
-  const keepOuterColumnsRef = useRef(false);
+  // The column of each section at the user's last fold or unfold, for one layout (column count and
+  // density). Sections keep these columns instead of being balanced again, so nothing else on the
+  // page jumps; they are saved with the fold choices, so a refresh restores the same arrangement.
+  const outerLayoutKey = `${resolvedFilterSectionLayoutColumns}:${
+    isCompactPlusDensity ? "compact-plus" : isCompactDensity ? "compact" : "standard"
+  }`;
+  const pinnedSectionColumnsRef = useRef(null);
+  if (pinnedSectionColumnsRef.current === null) {
+    pinnedSectionColumnsRef.current = readSectionColumns();
+  }
+  const currentSectionColumnsRef = useRef(null);
+  currentSectionColumnsRef.current = { layoutKey: outerLayoutKey, columnById: balancedOuterLayout.columnById };
   const handleSectionToggle = useCallback((sectionId, isCollapsedNow) => {
-    keepOuterColumnsRef.current = true;
+    if (Object.keys(currentSectionColumnsRef.current.columnById).length > 0) {
+      pinnedSectionColumnsRef.current = currentSectionColumnsRef.current;
+      writeSectionColumns(currentSectionColumnsRef.current);
+    }
     const nextOverrides = { ...collapseOverridesRef.current, [sectionId]: !isCollapsedNow };
     collapseOverridesRef.current = nextOverrides;
     writeCollapseOverrides(nextOverrides);
@@ -1812,9 +1825,6 @@ function FiltersViewContent() {
       return undefined;
     }
 
-    // A new run of this effect means the layout inputs changed (data, density, column count), so
-    // the sections are balanced again from scratch.
-    keepOuterColumnsRef.current = false;
     const spacingPx = isCompactPlusDensity ? stackGapPx : isCompactDensity ? 8 : 16;
     const canScheduleFrame =
       typeof requestAnimationFrame === "function" &&
@@ -1829,18 +1839,17 @@ function FiltersViewContent() {
         .map((child) => ({
           id: child.getAttribute("data-filter-set-id"),
           height: child.getBoundingClientRect().height,
+          // Set only on a section the user folded: about how tall it is when open.
+          unfoldedHeight: Number(child.getAttribute("data-unfolded-height")) || 0,
         }));
-      const balancedLayout = buildBalancedMasonryLayout(
+      const pinned = pinnedSectionColumnsRef.current;
+      const nextLayout = buildSectionColumnsLayout(
         items,
+        pinned.layoutKey === outerLayoutKey ? pinned.columnById : {},
         resolvedFilterSectionLayoutColumns,
         spacingPx
       );
       setBalancedOuterLayout((previous) => {
-        // After the user folds or unfolds a section the other sections keep their columns.
-        const fixedLayout = keepOuterColumnsRef.current
-          ? buildFixedColumnMasonryLayout(items, previous.columnById, resolvedFilterSectionLayoutColumns, spacingPx)
-          : null;
-        const nextLayout = fixedLayout || balancedLayout;
         const previousEntries = Object.entries(previous.columnById);
         const nextEntries = Object.entries(nextLayout.columnById);
         const sameColumns =
@@ -1882,6 +1891,7 @@ function FiltersViewContent() {
     filterSectionsForDisplay,
     isCompactDensity,
     isCompactPlusDensity,
+    outerLayoutKey,
     resolvedFilterSectionLayoutColumns,
     stackGapPx,
   ]);
@@ -3605,6 +3615,33 @@ function FiltersViewContent() {
     return orderedClassNames.map((className) => renderedCardsByClassName.get(className));
   };
 
+  // About how tall a section the user folded is when open, so that balancing the columns does not
+  // treat it as a bare heading and stack every folded section in one column. Undefined for an open
+  // section, and for one that is folded by default (its usual height is the heading).
+  const estimateUnfoldedSectionHeight = (setId, filters) => {
+    const section = collapsibleSections.find(({ id }) => id === setId);
+    if (!section || section.defaultCollapsed || !collapsedSectionIds.has(setId)) {
+      return undefined;
+    }
+    const isConceptGroupCollapsed = collapsedSectionIds.has(getConceptGroupId(setId));
+    const cardHeights = filters
+      .filter((filter) => !isConceptGroupCollapsed || String(filter.type || "").toLowerCase() !== "concepts")
+      .map((filter) => {
+        const chartData =
+          String(filter.type || "").toLowerCase() === "omop"
+            ? chartDataByClass[filter.key]
+            : getAttributeFilterChartData(filter);
+        return (
+          Math.min(
+            FILTER_CARD_MAX_HEIGHT_PX,
+            estimateCardHeight(chartData?.length || 0, ROW_HEIGHT_ESTIMATE, CARD_OVERHEAD_ESTIMATE)
+          ) + FILTER_PANEL_SPACING_PX
+        );
+      });
+    const totalHeight = cardHeights.reduce((sum, height) => sum + height, 0);
+    const columnCount = Math.max(1, getFilterGridColumnCount(cardHeights.length, setId));
+    return Math.round(Math.max(totalHeight / columnCount, ...cardHeights));
+  };
   const renderOmopFilterSet = (
     filterSet,
     keyPrefix = "omop",
@@ -4128,6 +4165,12 @@ function FiltersViewContent() {
                         className="filter-set-layout-item filter-domain-lane"
                         data-filter-set-id={id}
                         data-filter-set-kind={kind}
+                        data-unfolded-height={estimateUnfoldedSectionHeight(id, [
+                          ...filterSet.filters,
+                          ...(shouldInjectInlineAttributes
+                            ? cohortOverviewInlineAttributeFilterSets.flatMap((set) => set.filters || [])
+                            : []),
+                        ])}
                         sx={{
                           ...getFilterSetLaneSx(kind),
                           order: balancedOuterLayout.columnById[id]

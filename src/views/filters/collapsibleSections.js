@@ -9,6 +9,8 @@
 
 export const COLLAPSED_SECTIONS_STORAGE_KEY = "dphe.filters.collapsedSections.v1";
 
+export const SECTION_COLUMNS_STORAGE_KEY = "dphe.filters.sectionColumns.v1";
+
 const CONCEPT_GROUP_SUFFIX = "#concepts";
 
 export const getConceptGroupId = (setId) => `${setId}${CONCEPT_GROUP_SUFFIX}`;
@@ -112,6 +114,38 @@ export function writeCollapseOverrides(overrides, storage) {
     const target = getLocalStorage(storage);
     if (target) {
       target.setItem(COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify(overrides));
+    }
+  } catch {
+    // The page works without persistence.
+  }
+}
+
+/**
+ * The sections' columns at the user's last fold or unfold: `{ layoutKey, columnById }`, where
+ * `layoutKey` names the layout they belong to. Anything unreadable is an empty record.
+ */
+export function readSectionColumns(storage) {
+  const empty = { layoutKey: "", columnById: {} };
+  try {
+    const target = getLocalStorage(storage);
+    const raw = target ? target.getItem(SECTION_COLUMNS_STORAGE_KEY) : null;
+    const parsed = raw ? JSON.parse(raw) : null;
+    const columnById = parsed?.columnById;
+    if (typeof parsed?.layoutKey !== "string" || !columnById || typeof columnById !== "object") {
+      return empty;
+    }
+    return { layoutKey: parsed.layoutKey, columnById };
+  } catch {
+    return empty;
+  }
+}
+
+/** Saves the sections' columns; a storage that throws is ignored. */
+export function writeSectionColumns(sectionColumns, storage) {
+  try {
+    const target = getLocalStorage(storage);
+    if (target) {
+      target.setItem(SECTION_COLUMNS_STORAGE_KEY, JSON.stringify(sectionColumns));
     }
   } catch {
     // The page works without persistence.
