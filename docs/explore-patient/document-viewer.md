@@ -57,12 +57,12 @@ The **Group Filter** tab turns whole concept groups on or off.
 
 ## Confidence Filter
 
-The **Confidence Filter** tab hides mentions below a confidence threshold.
+The **Confidence Filter** tab greys out mentions below a confidence threshold. It starts at 0%, with every mention highlighted.
 
 ![The Confidence Filter tab with the threshold histogram and By Mention / By Concept options](../assets/screenshots/end-user/document-viewer-confidence-filter.png)
 
 - Drag or click the **histogram** to set the threshold; the current **confidence percentage** is shown.
-- Mentions below the threshold are filtered out of the text.
+- Mentions below the threshold turn grey in the text and stay clickable.
 - **By Mention** counts **every** mention in each confidence bucket.
 - **By Concept** counts each concept **once**, using its highest-confidence mention.
 - A **help** control explains the difference between the two counting modes.

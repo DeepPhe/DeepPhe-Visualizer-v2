@@ -129,7 +129,7 @@ function getDetailNameStyle(item) {
 
 function DetailPanel({ row, onPatientOpen }) {
   const theme = useTheme();
-  const [confidenceThreshold, setConfidenceThreshold] = useState(50);
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0);
   // Resolve the responsive column count to a single number so Masonry's SSR
   // fast path (defaultColumns/defaultHeight/defaultSpacing) can render a
   // multi-column grid on first paint instead of flashing a single vertical

@@ -189,7 +189,7 @@ const EMPTY_OMOP_DETAILS = Object.freeze({
 function normalizePatientConfidenceThreshold(value) {
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue)) {
-    return 100;
+    return 0;
   }
   return Math.min(100, Math.max(0, Math.round(numericValue / 5) * 5));
 }
@@ -275,7 +275,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
   const patientSummaryRequestIdRef = useRef(0);
   const [omopDetails, setOmopDetails] = useState(EMPTY_OMOP_DETAILS);
   const [patientSummaryData, setPatientSummaryData] = useState(null);
-  const [confidenceThreshold, setConfidenceThreshold] = useState(100);
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0);
   // The document viewer has its own threshold (default 0: show everything), separate from
   // the Patient Summary's slider.
   const [viewerConfidenceThreshold, setViewerConfidenceThreshold] = useState(0);
@@ -297,12 +297,12 @@ export default function EmbeddedPatientView({ patientId = "" }) {
       setSelectionContext(null);
       setOmopDetails(EMPTY_OMOP_DETAILS);
       setPatientSummaryData(null);
-      setConfidenceThreshold(100);
+      setConfidenceThreshold(0);
       setViewerConfidenceThreshold(0);
       return undefined;
     }
 
-    setConfidenceThreshold(100);
+    setConfidenceThreshold(0);
     setViewerConfidenceThreshold(0);
 
     loadPatient(normalizedId).then((result) => {
