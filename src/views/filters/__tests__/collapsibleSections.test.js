@@ -5,8 +5,11 @@ import {
   getHiddenCardKeys,
   getSectionDrawState,
   readCollapseOverrides,
+  readSectionColumns,
   resolveCollapsedSectionIds,
   writeCollapseOverrides,
+  writeSectionColumns,
+  SECTION_COLUMNS_STORAGE_KEY,
 } from "../collapsibleSections";
 
 const makeStorage = (initial = {}) => {
@@ -190,6 +193,21 @@ describe("saved choices", () => {
   it("works when storage throws on read and on write", () => {
     expect(readCollapseOverrides(throwingStorage())).toEqual({});
     expect(() => writeCollapseOverrides({ a: true }, throwingStorage())).not.toThrow();
+  });
+
+  it("saves and reads back the sections' columns, and reads an empty record from bad storage", () => {
+    const storage = makeStorage();
+    const saved = { layoutKey: "3:standard", columnById: { staging: 2 } };
+    writeSectionColumns(saved, storage);
+    expect(readSectionColumns(storage)).toEqual(saved);
+
+    const empty = { layoutKey: "", columnById: {} };
+    expect(readSectionColumns(makeStorage())).toEqual(empty);
+    ["{not json", "null", "[1]", '{"layoutKey":"3:standard"}'].forEach((raw) => {
+      expect(readSectionColumns(makeStorage({ [SECTION_COLUMNS_STORAGE_KEY]: raw }))).toEqual(empty);
+    });
+    expect(readSectionColumns(throwingStorage())).toEqual(empty);
+    expect(() => writeSectionColumns(saved, throwingStorage())).not.toThrow();
   });
 
   it("works when the storage object itself is unreachable", () => {
