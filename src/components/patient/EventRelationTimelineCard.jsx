@@ -71,6 +71,7 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
 import { TIMELINE_CONTENT_PADDING_X, TIMELINE_PLOT_INSET } from "../../constants/timelineFrame";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
@@ -109,6 +110,9 @@ export function getEventTimelineColors(theme) {
   const textSecondary = palette.text?.secondary || "#505A5F";
   const textPrimary = palette.text?.primary || "#0B0C0C";
   const isDark = palette.mode === "dark";
+  // Optional per-theme tuning (theme.custom.timeline); absent keys keep the
+  // palette-derived defaults.
+  const tuning = theme?.custom?.timeline || {};
 
   return {
     // Row and axis titles: the lane labels ("Finding (5):"), "Patient Age" and
@@ -121,23 +125,36 @@ export function getEventTimelineColors(theme) {
     // the scope <Select> outline (alpha: #ccc / #dbdbdb, ~11:1 and harsh on
     // dark). A muted text-derived tint keeps the lane grouping readable in both
     // modes without the near-white line the raw dark divider token can't match.
-    structureLine: alpha(textSecondary, isDark ? 0.24 : 0.45),
+    structureLine: tuning.grid || alpha(textSecondary, isDark ? 0.24 : 0.45),
     // Group collapse chevrons (alpha: #666) — a UI control, so keep them visible.
     toggleIcon: textSecondary,
     // Reference gridline at each unique date (alpha: #d3d3d3, ~12:1 and far too
     // loud on dark). Slightly stronger than the dividers since dashing lightens
     // its perceived weight, but still muted against the marks.
-    dateAnchor: alpha(textSecondary, isDark ? 0.34 : 0.55),
+    dateAnchor: tuning.functionalGrid || alpha(textSecondary, isDark ? 0.34 : 0.55),
     // Halo drawn behind a selected span/marker (alpha: black — invisible on a
     // dark panel). The primary text color contrasts with the panel either way.
     selectedOutline: textPrimary,
     // Date axes above and below the lanes. The overview strip's colors are
     // shared with the document timeline (getOverviewStripColors).
     axisText: textSecondary,
-    axisLine: palette.text?.disabled || textSecondary,
+    axisLine: tuning.baseline || palette.text?.disabled || textSecondary,
     // Banding behind alternate lane groups, so a mark reads against its own
     // group rather than blending into the one below it.
-    laneStripe: alpha(textSecondary, isDark ? 0.1 : 0.06),
+    laneStripe: tuning.laneStripe || alpha(textSecondary, isDark ? 0.1 : 0.06),
+  };
+}
+
+/**
+ * The relation mark colors: green relations and red negation. A theme may
+ * soften the tones (theme.custom.timeline) but never the meaning.
+ */
+function useRelationMarkColors() {
+  const theme = useTheme();
+  const tuning = theme.custom?.timeline || {};
+  return {
+    relation: tuning.relation || RELATION_COLOR,
+    negated: tuning.negatedRelation || NEGATED_RELATION_COLOR,
   };
 }
 
@@ -176,6 +193,7 @@ const RELATION_LEGEND_TITLES = {
 };
 
 function RelationLegendItem({ relation }) {
+  const markColors = useRelationMarkColors();
   return (
     <Box
       component="span"
@@ -201,8 +219,8 @@ function RelationLegendItem({ relation }) {
         <path
           d={RELATION_LEGEND_PATHS[relation]}
           transform="translate(3, 1)"
-          fill={RELATION_COLOR}
-          stroke={RELATION_COLOR}
+          fill={markColors.relation}
+          stroke={markColors.relation}
           strokeWidth={relation === "Overlaps" ? 4 : 2}
         />
       </Box>
@@ -219,6 +237,7 @@ const NEGATED_LEGEND_TITLE = "Negated: the note records the concept's absence";
 
 /** Explains what red means, and carries the same dash the marks use. */
 function NegatedLegendItem() {
+  const markColors = useRelationMarkColors();
   return (
     <Box
       component="span"
@@ -243,7 +262,7 @@ function NegatedLegendItem() {
         <title>{NEGATED_LEGEND_TITLE}</title>
         <path
           d="M 0 7 L 18 7"
-          stroke={NEGATED_RELATION_COLOR}
+          stroke={markColors.negated}
           strokeWidth={3}
           strokeDasharray={NEGATED_DASH_ARRAY}
         />
@@ -273,6 +292,7 @@ function normalizeString(value) {
  * a negated (red) span -- that is what the alpha draws.
  */
 function TimelineMarkerDefs({ idPrefix, selectedOutlineColor = SELECTED_OUTLINE_COLOR }) {
+  const markColors = useRelationMarkColors();
   const marker = (id, children, refX = 6) => (
     <marker
       key={id}
@@ -290,30 +310,30 @@ function TimelineMarkerDefs({ idPrefix, selectedOutlineColor = SELECTED_OUTLINE_
 
   return (
     <>
-      {marker("rightArrow", <path d="M 0 0 L 12 6 L 0 12 Z" fill={RELATION_COLOR} />, 4)}
+      {marker("rightArrow", <path d="M 0 0 L 12 6 L 0 12 Z" fill={markColors.relation} />, 4)}
       {marker(
         "selectedRightArrow",
         <path
           d="M 0 0 L 12 6 L 0 12 Z"
-          fill={RELATION_COLOR}
+          fill={markColors.relation}
           stroke={selectedOutlineColor}
           strokeWidth={1}
         />,
         4
       )}
-      {marker("leftArrow", <path d="M 12 0 L 0 6 L 12 12" fill={RELATION_COLOR} />)}
+      {marker("leftArrow", <path d="M 12 0 L 0 6 L 12 12" fill={markColors.relation} />)}
       {marker(
         "selectedLeftArrow",
         <path
           d="M 12 0 L 0 6 L 12 12 Z"
-          fill={RELATION_COLOR}
+          fill={markColors.relation}
           stroke={selectedOutlineColor}
           strokeWidth={1}
         />
       )}
       {marker(
         "verticalLineCap",
-        <path d="M6 0 L6 12" stroke={RELATION_COLOR} strokeWidth={3} strokeOpacity={0.75} />
+        <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} strokeOpacity={0.75} />
       )}
       {marker(
         "collapsedVerticalLineCap",
@@ -323,7 +343,7 @@ function TimelineMarkerDefs({ idPrefix, selectedOutlineColor = SELECTED_OUTLINE_
         "selectedVerticalLineCap",
         <>
           <path d="M6 0 L6 12" stroke={selectedOutlineColor} strokeWidth={5} />
-          <path d="M6 0 L6 12" stroke={RELATION_COLOR} strokeWidth={3} strokeOpacity={0.75} />
+          <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} strokeOpacity={0.75} />
         </>
       )}
     </>
@@ -370,7 +390,8 @@ function SpanMark({
   formatDate = (value) => value,
 }) {
   const glyph = getEventRelationGlyph({ ...span, x1, x2 }, { expanded });
-  const stroke = span.negated ? NEGATED_RELATION_COLOR : RELATION_COLOR;
+  const markColors = useRelationMarkColors();
+  const stroke = span.negated ? markColors.negated : markColors.relation;
   // Red vs green is the alpha's only visual cue for negation, which fails for
   // the most common color blindness. The improved view dashes negated marks so
   // the distinction survives without color (WCAG 1.4.1).
@@ -742,7 +763,15 @@ export default function EventRelationTimelineCard({
     );
   }, [visibleX, dimensions.svgWidth]);
 
-  const overviewRows = useMemo(() => buildEventRelationOverviewRows(groups), [groups]);
+  const markColors = useRelationMarkColors();
+  const overviewRows = useMemo(
+    () =>
+      buildEventRelationOverviewRows(groups, {
+        relationColor: markColors.relation,
+        negatedColor: markColors.negated,
+      }),
+    [groups, markColors.relation, markColors.negated]
+  );
 
   // "Viewing <window> of <whole range>": the chart's axis and the strip's axis
   // cover different spans, and saying so beats leaving readers to infer it.
@@ -866,11 +895,21 @@ export default function EventRelationTimelineCard({
           variant: "subtitle1",
           sx: { fontWeight: 700, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) },
         }}
-        sx={{ py: 1, px: 1.5, "& .MuiCardHeader-action": { alignSelf: "center", m: 0 } }}
+        sx={{
+          py: 1,
+          px: 1.5,
+          "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
+          ...(isImproved ? SECTION_HEADER_SX : {}),
+        }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
             {baseModel ? (
-              <Chip size="small" label={relationChipLabel} sx={{ height: 24, fontWeight: 600 }} />
+              <Chip
+                size="small"
+                variant={isImproved ? "outlined" : "filled"}
+                label={relationChipLabel}
+                sx={{ height: 24, fontWeight: 600 }}
+              />
             ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle
@@ -897,7 +936,8 @@ export default function EventRelationTimelineCard({
       ) : null}
       {expanded ? (
         <>
-          <Divider />
+          {/* Improved: the header's spacing, not a rule, starts the content. */}
+          {isImproved ? null : <Divider />}
           <CardContent
             id={panelBodyId}
             sx={{
@@ -905,6 +945,7 @@ export default function EventRelationTimelineCard({
               px: TIMELINE_CONTENT_PADDING_X,
               py: 1.25,
               "&:last-child": { pb: 1.25 },
+              ...(isImproved ? { pt: 0 } : {}),
               ...(embedded ? { minHeight: 0, overflow: "visible" } : {}),
             }}
           >
@@ -953,7 +994,9 @@ export default function EventRelationTimelineCard({
                       className="event-relation-legend"
                       sx={{
                         minHeight: LEGEND.height,
-                        borderBottom: `1px solid ${colors.structureLine}`,
+                        // Improved: the legend needs no rule; the lanes below
+                        // carry the structure.
+                        borderBottom: isImproved ? 0 : `1px solid ${colors.structureLine}`,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",

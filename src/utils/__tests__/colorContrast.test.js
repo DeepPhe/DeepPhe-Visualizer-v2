@@ -2,6 +2,8 @@ import { getContrastRatio } from "@mui/material/styles";
 import { THEME_OPTIONS, getThemeByKey } from "../../themes";
 import {
   WCAG_AA_TEXT_CONTRAST,
+  fadeSurface,
+  getOverlaySurface,
   getReadableTextColor,
   getSafeContrastRatio,
 } from "../colorContrast";
@@ -13,7 +15,8 @@ import {
 const EFFECTIVE_THEME_BACKGROUNDS = {
   obsidian: ["#0F1419", "#1A2332"],
   vapor: ["#0C0A1D", "#161425"],
-  govuk: ["#F3F2F1", "#FFFFFF"],
+  // Page, surface, hover and selected: text stays AA on all of them.
+  govuk: ["#EEF3F6", "#F8FAFB", "#EAF1F5", "#E4EEF5"],
 };
 
 describe("WCAG color contrast", () => {
@@ -65,4 +68,22 @@ describe("WCAG color contrast", () => {
       );
     });
   });
+});
+
+describe("surfaces over other content", () => {
+  it("fades a translucent surface relative to its own opacity", () => {
+    // alpha() would replace 0.04 with 0.7 and paint 70% white.
+    expect(fadeSurface("rgba(255, 255, 255, 0.04)", 0.7)).toBe("rgba(255, 255, 255, 0.028)");
+    expect(fadeSurface("#FFFFFF", 0.7)).toBe("rgba(255, 255, 255, 0.7)");
+  });
+
+  it.each(THEME_OPTIONS.map((option) => option.key))(
+    "gives the %s theme an overlay surface at least 95%% opaque",
+    (themeKey) => {
+      const surface = getOverlaySurface(getThemeByKey(themeKey));
+      const match = /rgba\([^)]*,\s*([\d.]+)\)/.exec(surface);
+      const opacity = match ? Number(match[1]) : 1;
+      expect(opacity).toBeGreaterThanOrEqual(0.95);
+    }
+  );
 });

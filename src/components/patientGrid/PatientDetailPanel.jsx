@@ -4,6 +4,7 @@ import { Box, Button, Chip, Slider, Stack, Tooltip, Typography, useMediaQuery } 
 import { alpha, useTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
+import { fadeSurface } from "../../utils/colorContrast";
 
 // Responsive column counts for the detail Masonry. Kept as a named constant so
 // the SSR-fallback resolution below stays in sync with the `columns` prop.
@@ -331,7 +332,7 @@ function DetailPanel({ row, onPatientOpen }) {
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 1,
-                bgcolor: alpha(theme.palette.background.paper, 0.72),
+                bgcolor: fadeSurface(theme.palette.background.paper, 0.72),
               }}
             >
               <Typography

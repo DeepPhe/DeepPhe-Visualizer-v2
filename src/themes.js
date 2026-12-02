@@ -124,6 +124,16 @@ const obsidianTheme = createTheme({
 
     rowHoverBg: "rgba(59, 130, 246, 0.06)",
 
+    // Patient view (Improved/Beta) section chrome: a quiet canvas, soft
+    // section surfaces, and hairlines lighter than the divider token, which is
+    // kept for real data structure.
+    sectionCanvas: "#0F1419",
+    // Drawers, menus and popovers over other content: at least 95% opaque.
+    overlaySurface: "#1A2332",
+    sectionSurface: "#1A2332",
+    sectionRule: "rgba(148, 163, 184, 0.16)",
+    metaStripBg: "rgba(148, 163, 184, 0.07)",
+
     selectedLabelWeight: 600,
     selectedCountColor: "#22D3EE",
 
@@ -210,6 +220,20 @@ const vaporTheme = createTheme({
         },
       },
     },
+    // Paper here is 4% white glass, which is unreadable once it floats over
+    // other content. Overlays get a near-opaque surface instead.
+    MuiDrawer: {
+      styleOverrides: { paper: { backgroundColor: "rgba(22, 20, 44, 0.95)" } },
+    },
+    MuiPopover: {
+      styleOverrides: { paper: { backgroundColor: "rgba(22, 20, 44, 0.95)" } },
+    },
+    MuiMenu: {
+      styleOverrides: { paper: { backgroundColor: "rgba(22, 20, 44, 0.95)" } },
+    },
+    MuiDialog: {
+      styleOverrides: { paper: { backgroundColor: "rgba(22, 20, 44, 0.95)" } },
+    },
     MuiButtonBase: {
       styleOverrides: {
         root: {
@@ -272,6 +296,16 @@ const vaporTheme = createTheme({
 
     rowHoverBg: "rgba(45, 212, 191, 0.04)",
 
+    // Patient view (Improved/Beta) section chrome: a quiet canvas, soft
+    // section surfaces, and hairlines lighter than the divider token, which is
+    // kept for real data structure.
+    sectionCanvas: "#0C0A1D",
+    // Drawers, menus and popovers over other content: at least 95% opaque.
+    overlaySurface: "rgba(22, 20, 44, 0.95)",
+    sectionSurface: "rgba(255, 255, 255, 0.035)",
+    sectionRule: "rgba(255, 255, 255, 0.09)",
+    metaStripBg: "rgba(255, 255, 255, 0.03)",
+
     selectedLabelWeight: 600,
     selectedCountColor: "#2DD4BF",
 
@@ -313,48 +347,134 @@ const vaporTheme = createTheme({
 
 // Theme 3 — GOV.UK
 // ---------------------------------------------------------------------------
+// Standard: "pearl-gray clinical light mode". Still light, without the glare
+// of a white page: a cool blue-gray canvas, slightly lighter surfaces, navy and
+// slate text, a restrained medical blue, and hairline blue-gray borders.
+// Every value is a named token; the theme below only references them. A few
+// reference values were darkened just enough to meet WCAG AA as text or as
+// control boundaries (noted inline).
+const STANDARD = Object.freeze({
+  pageBg: "#EEF3F6",
+  workspaceBg: "#F2F6F8",
+
+  surface1: "#F8FAFB",
+  surface2: "#F4F7F9",
+  surface3: "#EDF2F5",
+  surfaceHover: "#EAF1F5",
+  surfaceSelected: "#E4EEF5",
+
+  borderSubtle: "#D9E2E8",
+  borderDefault: "#CCD8E0",
+  panelBorder: "#D3DEE5",
+  divider: "#D5E0E6",
+  tableRule: "#DBE4E9",
+  decorativeRule: "#DFE7EB",
+  // Input and checkbox outlines are the control's only boundary, so they need
+  // 3:1 against the surface (the reference #C7D4DC is 1.45:1).
+  controlBorder: "#7A8EA0",
+
+  textPrimary: "#162B42",
+  textBody: "#334C61",
+  textSecondary: "#50677D",
+  textLabel: "#586F83",
+  // The reference muted/disabled grays (#718598, #94A3B0) fall below 4.5:1, and
+  // this theme's disabled color also draws readable text (negated findings).
+  textMuted: "#546A7E",
+
+  // Reference accent #2F79B5 is 4.15:1 on the page; this is the same hue, AA as
+  // link text on every surface and with light text on it.
+  accent: "#2B6FA8",
+  accentHover: "#286A9F",
+  accentSoft: "#DCEAF4",
+  accentBorder: "#AFCBDE",
+  accentActiveBorder: "#9FC3DC",
+  onAccent: "#F7FAFC",
+
+  success: "#39A36D",
+  successText: "#227549",
+  successSoft: "#CFE9DA",
+  warning: "#D97745",
+  // "differs" and other warning text: the reference #C96C42 is 3.5:1.
+  warningText: "#A9552F",
+  warningSoft: "#F3DDD2",
+  danger: "#DF5A55",
+  dangerText: "#B83B36",
+  dangerSoft: "#F1D5D3",
+  gold: "#A97813",
+
+  iconDefault: "#526B80",
+  iconInteractive: "#376F99",
+  iconDisabled: "#9BAAB5",
+});
+
 const govukTheme = createTheme({
   palette: {
     mode: "light",
     background: {
-      default: "#F3F2F1",
-      paper: "#FFFFFF",
+      default: STANDARD.pageBg,
+      paper: STANDARD.surface1,
     },
     text: {
-      primary: "#0B0C0C",
-      secondary: "#505A5F",
-      disabled: "#505A5F",
+      primary: STANDARD.textPrimary,
+      secondary: STANDARD.textSecondary,
+      disabled: STANDARD.textMuted,
     },
     primary: {
-      main: "#1D70B8",
-      light: "#D2E2F1",
-      dark: "#0B0C0C",
-      contrastText: "#FFFFFF",
+      main: STANDARD.accent,
+      light: STANDARD.accentSoft,
+      dark: STANDARD.accentHover,
+      contrastText: STANDARD.onAccent,
     },
     secondary: {
-      main: "#00703C",
-      contrastText: "#FFFFFF",
+      main: STANDARD.successText,
+      contrastText: STANDARD.onAccent,
     },
     success: {
-      main: "#00703C",
-      contrastText: "#FFFFFF",
+      main: STANDARD.success,
+      dark: STANDARD.successText,
+      light: STANDARD.successSoft,
+      contrastText: STANDARD.textPrimary,
+    },
+    warning: {
+      main: STANDARD.warning,
+      dark: STANDARD.warningText,
+      light: STANDARD.warningSoft,
+      contrastText: STANDARD.textPrimary,
+    },
+    error: {
+      main: STANDARD.danger,
+      dark: STANDARD.dangerText,
+      light: STANDARD.dangerSoft,
+      contrastText: STANDARD.textPrimary,
     },
     info: {
-      main: "#1D70B8",
-      contrastText: "#FFFFFF",
+      main: STANDARD.accent,
+      dark: STANDARD.accentHover,
+      light: STANDARD.accentSoft,
+      contrastText: STANDARD.onAccent,
     },
-    divider: "#B1B4B6",
+    action: {
+      hover: STANDARD.surfaceHover,
+      selected: STANDARD.surfaceSelected,
+      disabled: STANDARD.iconDisabled,
+    },
+    divider: STANDARD.divider,
   },
-  shape: { borderRadius: 0 },
+  shape: { borderRadius: 4 },
   typography: {
     fontFamily:
         '"GDS Transport", Arial, "Helvetica Neue", Helvetica, sans-serif',
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: { backgroundColor: STANDARD.pageBg, color: STANDARD.textBody },
+      },
+    },
     MuiSelect: {
       styleOverrides: {
         nativeInput: {
-          color: "#0B0C0C !important",
+          color: `${STANDARD.textPrimary} !important`,
         },
       },
     },
@@ -362,25 +482,35 @@ const govukTheme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: "none",
-          border: "1px solid #B1B4B6",
-          borderRadius: 0,
-          boxShadow: "none",
+          border: `1px solid ${STANDARD.panelBorder}`,
+          borderRadius: 6,
+          // Hierarchy comes from tone, not elevation.
+          boxShadow: "0 1px 2px rgba(25, 45, 65, 0.025)",
           transition: "background-color 0.2s ease, border-color 0.2s ease",
         },
       },
     },
+    MuiDrawer: {
+      styleOverrides: { paper: { borderRadius: 0 } },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         notchedOutline: {
-          borderColor: "#505A5F",
+          borderColor: STANDARD.controlBorder,
         },
         root: {
+          backgroundColor: STANDARD.surface1,
+          color: STANDARD.textPrimary,
+          "&:hover": { backgroundColor: "#EEF4F7" },
           "&:hover .MuiOutlinedInput-notchedOutline": {
-            borderColor: "#0B0C0C",
+            borderColor: STANDARD.iconDefault,
           },
           "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-            borderColor: "#0B0C0C",
-            borderWidth: "2px",
+            borderColor: STANDARD.accent,
+            borderWidth: "1px",
+          },
+          "&.Mui-focused": {
+            boxShadow: "0 0 0 2px rgba(47, 121, 181, 0.18)",
           },
         },
       },
@@ -388,9 +518,9 @@ const govukTheme = createTheme({
     MuiInputLabel: {
       styleOverrides: {
         root: {
-          color: "#505A5F",
+          color: STANDARD.textLabel,
           "&.Mui-focused": {
-            color: "#0B0C0C",
+            color: STANDARD.accentHover,
           },
         },
       },
@@ -399,9 +529,20 @@ const govukTheme = createTheme({
       styleOverrides: {
         root: {
           "&:focus-visible": {
-            outline: "3px solid #FFDD00",
-            outlineOffset: "0px",
-            boxShadow: "inset 0 0 0 2px #0B0C0C",
+            outline: `2px solid ${STANDARD.accent}`,
+            outlineOffset: "2px",
+          },
+        },
+      },
+    },
+    MuiButton: {
+      styleOverrides: {
+        outlined: {
+          borderColor: STANDARD.borderDefault,
+          backgroundColor: "transparent",
+          "&:hover": {
+            borderColor: STANDARD.accentBorder,
+            backgroundColor: STANDARD.surfaceHover,
           },
         },
       },
@@ -409,25 +550,33 @@ const govukTheme = createTheme({
     MuiCheckbox: {
       styleOverrides: {
         root: {
-          color: "#505A5F",
-          "&.Mui-checked": { color: "#1D70B8" },
+          color: STANDARD.iconDefault,
+          "&.Mui-checked": { color: STANDARD.accent },
+        },
+      },
+    },
+    MuiRadio: {
+      styleOverrides: {
+        root: {
+          color: STANDARD.iconDefault,
+          "&.Mui-checked": { color: STANDARD.accent },
         },
       },
     },
     MuiIconButton: {
       styleOverrides: {
         root: {
-          color: "#0B0C0C",
+          color: STANDARD.iconDefault,
           transition: "background-color 0.2s ease, color 0.2s ease",
           "&:hover": {
-            color: "#0B0C0C",
-            backgroundColor: "#D2E2F1",
-            borderRadius: 0,
+            color: STANDARD.iconInteractive,
+            backgroundColor: STANDARD.surfaceHover,
+            borderRadius: 4,
           },
+          "&.Mui-disabled": { color: STANDARD.iconDisabled },
           "&:focus-visible": {
-            outline: "3px solid #FFDD00",
-            outlineOffset: "0px",
-            boxShadow: "inset 0 0 0 2px #0B0C0C",
+            outline: `2px solid ${STANDARD.accent}`,
+            outlineOffset: "2px",
           },
         },
       },
@@ -435,65 +584,130 @@ const govukTheme = createTheme({
     MuiToggleButton: {
       styleOverrides: {
         root: {
-          color: "#0B0C0C",
-          borderColor: "#B1B4B6",
+          color: STANDARD.iconDefault,
+          borderColor: STANDARD.borderDefault,
           fontSize: "0.65rem",
           padding: "2px 8px",
+          "&:hover": { backgroundColor: STANDARD.surfaceHover },
           "&.Mui-selected": {
-            color: "#0B0C0C",
-            backgroundColor: "#D2E2F1",
+            color: STANDARD.accentHover,
+            backgroundColor: STANDARD.accentSoft,
+            borderColor: STANDARD.accentActiveBorder,
           },
+          "&.Mui-selected:hover": { backgroundColor: STANDARD.accentSoft },
         },
+      },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          color: STANDARD.textSecondary,
+          "&.Mui-selected": { color: STANDARD.accent },
+        },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        indicator: { height: 2, backgroundColor: STANDARD.accent },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        outlined: { borderColor: STANDARD.borderDefault },
+      },
+    },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: { backgroundColor: STANDARD.textPrimary, color: STANDARD.onAccent },
+        arrow: { color: STANDARD.textPrimary },
       },
     },
   },
   custom: {
-    barTrack: "rgba(29, 112, 184, 0.15)",
-    barFill: "#1D70B8",
-    barHover: "#1D70B8",
-    barActive: "#00703C",
-    barActiveAccent: "3px solid #00703C",
+    barTrack: "rgba(47, 121, 181, 0.14)",
+    barFill: "#377FB6",
+    barHover: STANDARD.accentHover,
+    barActive: STANDARD.successText,
+    barActiveAccent: `3px solid ${STANDARD.successText}`,
     barActiveGlow: "none",
     barMinWidth: "3px",
     barHeight: "18px",
 
-    rowHoverBg: "rgba(29, 112, 184, 0.08)",
+    rowHoverBg: STANDARD.surfaceHover,
+
+    // Patient view (Improved/Beta) section chrome: a quiet canvas, soft
+    // section surfaces, and hairlines lighter than the divider token, which is
+    // kept for real data structure.
+    sectionCanvas: STANDARD.pageBg,
+    // Drawers, menus and popovers over other content: at least 95% opaque.
+    overlaySurface: STANDARD.surface1,
+    sectionSurface: STANDARD.surface1,
+    sectionRule: STANDARD.tableRule,
+    metaStripBg: STANDARD.workspaceBg,
+
+    // Timeline tuning for this theme. Semantics are unchanged (green events,
+    // red negation, gold event-linked rings); only the tones are softened.
+    timeline: Object.freeze({
+      // Reference #8299AA is 2.97:1; a chart axis needs 3:1.
+      baseline: "#788EA0",
+      grid: "#C3D0D8",
+      // Grid lines that carry data (the dashed date anchors).
+      functionalGrid: "#AABBC7",
+      laneStripe: "rgba(206, 219, 227, 0.18)",
+      navigatorTrack: "#E6EEF3",
+      navigatorWindow: "#D4E5F0",
+      // Reference #5D99C4 is 2.9:1; the selection outline is a 3:1 indicator.
+      navigatorWindowStroke: "#4F8DBB",
+      navigatorHandle: "#377FB6",
+      relation: "#45A973",
+      negatedRelation: "#E45A55",
+      eventLinkedRing: STANDARD.gold,
+      episodeColors: Object.freeze({
+        "Medical Decision-making": "#6CAE8B",
+        "Pre-diagnostic": "#69A4CF",
+        Unknown: "#69A4CF",
+        Diagnostic: "#D89274",
+        Treatment: "#A88BC2",
+        "Follow-up": "#6FAEA7",
+      }),
+    }),
 
     selectedLabelWeight: 700,
-    selectedCountColor: "#00703C",
+    selectedCountColor: STANDARD.successText,
 
-    focusRing: "#FFDD00",
-    focusRingOffset: "0px",
+    focusRing: STANDARD.accent,
+    focusRingOffset: "2px",
 
-    chipActiveBg: "#1D70B8",
-    chipActiveText: "#FFFFFF",
+    chipActiveBg: STANDARD.accent,
+    chipActiveText: STANDARD.onAccent,
     chipActiveGlow: "none",
-    chipInactiveBg: "#FFFFFF",
-    chipInactiveText: "#0B0C0C",
-    chipInactiveBorder: "1px solid #505A5F",
-    chipRadius: "0px",
+    chipInactiveBg: STANDARD.surface1,
+    chipInactiveText: "#263F55",
+    chipInactiveBorder: `1px solid ${STANDARD.borderDefault}`,
+    chipRadius: "4px",
 
-    iconDefault: "#0B0C0C",
-    iconHover: "#0B0C0C",
-    iconHoverBg: "#D2E2F1",
-    iconHoverRadius: "0px",
+    iconDefault: STANDARD.iconDefault,
+    iconHover: STANDARD.iconInteractive,
+    iconHoverBg: STANDARD.surfaceHover,
+    iconHoverRadius: "4px",
 
     cardPadding: "0px",
     cardBeforePseudo: null,
 
-    pageBgExtra: "linear-gradient(180deg, #F4F8FB 0%, #F3F2F1 100%)",
+    // No gradient: the flat pearl page is the point.
+    pageBgExtra: null,
 
     countFontFamily: "inherit",
     headerTransform: "none",
     headerLetterSpacing: "0.01em",
     headerFontSize: "0.84rem",
     headerFontWeight: 700,
-    headerColor: "#0B0C0C",
-    categoryLabelColor: "#0B0C0C",
+    headerColor: STANDARD.textPrimary,
+    categoryLabelColor: STANDARD.textPrimary,
     patientCountWeight: 700,
-    patientCountColor: "#0B0C0C",
+    patientCountColor: STANDARD.textPrimary,
     patientCountSize: "2rem",
-    statsColor: "#505A5F",
+    statsColor: STANDARD.textSecondary,
   },
 });
 

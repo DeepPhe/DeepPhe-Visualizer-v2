@@ -71,6 +71,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- **Standard theme is now "pearl-gray clinical light mode".** Still light, but
+  without the white glare: a cool blue-gray page (#EEF3F6), slightly lighter
+  surfaces (#F8FAFB), navy/slate text instead of black, a muted medical blue
+  accent, hairline blue-gray borders, 6px panel corners and almost no shadow.
+  The GOV.UK yellow focus ring is replaced by a 2px blue outline. Timelines keep
+  their semantics with softer tones (theme-tunable via `theme.custom.timeline`:
+  marker, relation, negation, grid and navigator colors). Reference colors that
+  fell below WCAG AA were darkened just enough to pass. Obsidian and Vapor are
+  unchanged.
+- **Quieter section chrome in the Improved and Beta patient views.** Cancer and
+  Tumor Detail, Patient Document Timeline, and Event Timeline each sit in a soft
+  section (hairline border, 6px corners, no shadow) on a pale canvas, with more
+  space between sections. The rules under section headers, the frame around the
+  document timeline plot, and the Event Timeline legend rule are gone; table
+  rows use a lighter hairline. The patient metadata strip is a pale fill with
+  labels over values. Data encoding is unchanged, and Alpha is unchanged.
 - **Filter cards use the free space beside them.** In Standard density a long
   filter card is capped and scrolls even when the column next to it has empty
   room. Each section's real columns are now planned (the same shortest-column-
@@ -104,6 +120,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Event Timeline** was empty against any DeepPhe run other than the one its data
   file came from, because concept IDs change with every run. Relations whose ID is
   not found now match by concept class, preferred text and negation
+- **Vapor theme: Patient Summary and floating panels were unreadable.** Summary
+  sections faded Vapor's 4%-white glass surface with MUI `alpha()`, which
+  replaces the opacity, so they rendered as 70% white behind light text (the
+  patient grid's detail panel had the same bug). The patient drawer, the
+  document drawer, menus, popovers and dialogs were near-transparent glass over
+  the page. Overlays now use a 95%-opaque surface (`overlaySurface`), and
+  translucent surfaces fade relative to their own opacity (`fadeSurface`).
 - Screen-reader-only text was sized `width: 1` in MUI's `sx`, which resolves to
   `100%` rather than `1px` and pushed a horizontal scrollbar onto the patient
   view at wide viewports

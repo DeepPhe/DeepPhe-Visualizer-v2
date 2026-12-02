@@ -10,7 +10,7 @@ import { WCAG_AA_TEXT_CONTRAST, WCAG_UI_CONTRAST } from "../../../../utils/color
 import { getViewportWindow, viewportToDateWindow } from "../../../../utils/patientView/timelineViewport";
 
 // Composited panel backgrounds the timelines sit on (see the card tests).
-const PANEL_BACKGROUNDS = { obsidian: "#1A2332", vapor: "#161425", govuk: "#FFFFFF" };
+const PANEL_BACKGROUNDS = { obsidian: "#1A2332", vapor: "#161425", govuk: "#F8FAFB" };
 
 const DOMAIN_START = new Date(2010, 0, 4);
 const DOMAIN_END = new Date(2011, 2, 20);

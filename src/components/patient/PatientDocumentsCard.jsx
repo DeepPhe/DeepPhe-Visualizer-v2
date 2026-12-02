@@ -39,6 +39,7 @@ import {
 } from "../../constants/timelineFrame";
 import { getReadableTextColor } from "../../utils/colorContrast";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
@@ -82,12 +83,18 @@ const visuallyHiddenSx = {
 };
 
 export function getTimelineSvgColors(theme) {
+  // Optional per-theme tuning (theme.custom.timeline); absent keys keep the
+  // palette-derived defaults.
+  const tuning = theme?.custom?.timeline || {};
   const textColor = theme?.palette?.text?.secondary || "#505A5F";
-  const axisColor = theme?.palette?.text?.disabled || textColor;
+  const axisColor = tuning.baseline || theme?.palette?.text?.disabled || textColor;
   const selectedMarkerColor = theme?.palette?.text?.primary || textColor;
   const relatedStrokeColor = theme?.palette?.primary?.main || textColor;
   const eventRelatedStrokeColor =
-    theme?.palette?.mode === "dark" ? "#F6C744" : "#8A6400";
+    tuning.eventLinkedRing || (theme?.palette?.mode === "dark" ? "#F6C744" : "#8A6400");
+  const episodeOverrides = tuning.episodeColors || {};
+  // An episode's marker color: the theme's tone for that episode, if it sets one.
+  const episodeColor = (label, fallback) => episodeOverrides[label] || fallback;
   const pointStrokeColor =
     theme?.palette?.mode === "dark"
       ? theme?.palette?.background?.default || "#0B1220"
@@ -103,6 +110,7 @@ export function getTimelineSvgColors(theme) {
     axisColor,
     docCountBadgeBackground,
     docCountBadgeText,
+    episodeColor,
     eventRelatedStrokeColor,
     pointStrokeColor,
     relatedStrokeColor,
@@ -252,7 +260,7 @@ export default function PatientDocumentsCard({
 }) {
   const theme = useTheme();
   const { isImproved } = usePatientViewPresentation();
-  const timelineColors = getTimelineSvgColors(theme);
+  const timelineColors = useMemo(() => getTimelineSvgColors(theme), [theme]);
   // High-contrast foreground for the "currently viewed" marker so its ring stays
   // visible on every theme (near-black on light themes, near-white on dark ones).
   // A hardcoded near-black ring is ~1.2:1 on the dark theme's navy panel.
@@ -473,10 +481,15 @@ export default function PatientDocumentsCard({
       .height;
   const overviewRows = useMemo(
     () =>
-      buildDocumentOverviewRows(chartModel.rows, visiblePoints, {
-        stroke: timelineColors.pointStrokeColor,
-      }),
-    [chartModel.rows, visiblePoints, timelineColors.pointStrokeColor]
+      buildDocumentOverviewRows(
+        chartModel.rows,
+        visiblePoints.map((point) => ({
+          ...point,
+          episodeColor: timelineColors.episodeColor(point.episodeLabel, point.episodeColor),
+        })),
+        { stroke: timelineColors.pointStrokeColor }
+      ),
+    [chartModel.rows, visiblePoints, timelineColors]
   );
 
   // Map a base (full-domain) x-coordinate into the current zoom/pan window.
@@ -572,6 +585,7 @@ export default function PatientDocumentsCard({
           minHeight: 40,
           "& .MuiCardHeader-content": { minWidth: 0 },
           "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
+          ...(isImproved ? SECTION_HEADER_SX : {}),
         }}
         action={
           <Stack direction="row" spacing={0.25} alignItems="center">
@@ -618,13 +632,15 @@ export default function PatientDocumentsCard({
       ) : null}
       {expanded ? (
         <>
-      <Divider />
+      {/* Improved: the header's spacing, not a rule, starts the content. */}
+      {isImproved ? null : <Divider />}
       <CardContent
         id={collapsiblePanelId}
         sx={{
           px: TIMELINE_CONTENT_PADDING_X,
           py: 0.75,
           "&:last-child": { pb: 0.75 },
+          ...(isImproved ? { pt: 0, "&:last-child": { pb: 1.25 } } : {}),
           ...(embedded
             ? {
                 minHeight: 0,
@@ -649,7 +665,10 @@ export default function PatientDocumentsCard({
                 {chartModel.episodes.map((episode) => (
                   <EpisodeFilterDropdown
                     key={episode.key}
-                    episode={episode}
+                    episode={{
+                      ...episode,
+                      color: timelineColors.episodeColor(episode.label, episode.color),
+                    }}
                     points={pointsByEpisode.get(episode.label) || []}
                     value={episodeSelections[episode.label] || EPISODE_SELECT_ALL}
                     onChange={handleEpisodeSelection}
@@ -664,16 +683,18 @@ export default function PatientDocumentsCard({
                   ref={chartContainerRef}
                   sx={{
                     position: "relative",
-                    border: 1,
+                    // Improved: the section is the frame; the plot stays open,
+                    // structured by its own axes, lanes and overview strip.
+                    border: isImproved ? 0 : 1,
                     borderColor: "divider",
                     borderRadius: 1,
                     overflow: "hidden",
-                    bgcolor: "background.paper",
+                    bgcolor: isImproved ? "transparent" : "background.paper",
                     width: "100%",
                     // The SVG holds exactly one compact lane per report type, the
                     // date axis and the overview strip—no viewport-sized filler.
                     // Add the two border pixels outside the content-sized SVG.
-                    height: `calc(${chartHeight}px + 2px)`,
+                    height: isImproved ? `${chartHeight}px` : `calc(${chartHeight}px + 2px)`,
                   }}
                 >
                   <svg
@@ -888,7 +909,7 @@ export default function PatientDocumentsCard({
                               cx={pointX}
                               cy={point.y}
                               r={isSelected ? typeScale.selectedRadius : typeScale.pointRadius}
-                              fill={point.episodeColor}
+                              fill={timelineColors.episodeColor(point.episodeLabel, point.episodeColor)}
                               fillOpacity={isSelected ? 0.95 : 0.72}
                               stroke={
                                 isSelected

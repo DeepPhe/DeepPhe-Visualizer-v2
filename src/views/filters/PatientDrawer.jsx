@@ -8,6 +8,7 @@ import OpenInFullIcon from "@mui/icons-material/OpenInFull";
 import RemoveIcon from "@mui/icons-material/Remove";
 import EmbeddedPatientView from "../../components/EmbeddedPatientView";
 import PatientGrid from "../../components/PatientGrid";
+import { getOverlaySurface } from "../../utils/colorContrast";
 
 export default function PatientDrawer({
   isVisible = false,
@@ -73,7 +74,7 @@ export default function PatientDrawer({
           border: "1px solid",
           borderColor: "divider",
           borderRadius: { xs: 1, md: 2 },
-          bgcolor: "background.paper",
+          bgcolor: getOverlaySurface,
           boxShadow: (theme) => theme.shadows[12],
           maxHeight: isMaximized
             ? { xs: "calc(100vh - 88px)", md: "calc(100vh - 116px)" }

@@ -18,6 +18,7 @@ import {
 import CheckIcon from "@mui/icons-material/Check";
 import { alpha, useTheme } from "@mui/material/styles";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import { fadeSurface } from "../../utils/colorContrast";
 
 // Normalized 0–1 confidence → rounded percentage for display; "—" when absent.
 function formatConfidencePercent(value) {
@@ -516,7 +517,7 @@ export default function PatientSummaryCard({
                       border: 1,
                       borderColor: "divider",
                       borderRadius: 1,
-                      bgcolor: alpha(theme.palette.background.paper, 0.7),
+                      bgcolor: fadeSurface(theme.palette.background.paper, 0.7),
                     }}
                   >
                     <Box sx={{ display: "flex", alignItems: "center", mb: 0.4 }}>

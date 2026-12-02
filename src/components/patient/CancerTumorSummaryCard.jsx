@@ -17,6 +17,7 @@ import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison"
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerComparisonTable from "./CancerComparisonTable";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 
 const SUMMARY_CATEGORY_PRIORITY = [
@@ -320,6 +321,7 @@ export default function CancerTumorSummaryCard({
           py: 0.45,
           px: 1,
           "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
+          ...(isImproved ? SECTION_HEADER_SX : {}),
         }}
         titleTypographyProps={{
           variant: "subtitle1",
@@ -362,13 +364,15 @@ export default function CancerTumorSummaryCard({
       />
       {expanded ? (
         <>
-      <Divider />
+      {/* Improved: the header's spacing, not a rule, starts the content. */}
+      {isImproved ? null : <Divider />}
       <CardContent
         id={collapsiblePanelId}
         sx={{
           px: 0.75,
           py: 0.55,
           "&:last-child": { pb: 0.55 },
+          ...(isImproved ? { px: 1.5, pt: 0, "&:last-child": { pb: 1.25 } } : {}),
           ...(contentAutoHeight
             ? {}
             : {

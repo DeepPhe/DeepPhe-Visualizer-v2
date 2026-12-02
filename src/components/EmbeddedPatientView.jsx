@@ -18,6 +18,7 @@ import { resolveFactSelection } from "../utils/patientView/factLinking";
 import { findDocumentIdsForConceptIds } from "../utils/patientView/documentMentions";
 import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
+import { getPatientSectionChrome, SECTION_RADIUS } from "./patient/patientSectionChrome";
 
 /**
  * @typedef {Object} SelectionContext
@@ -691,6 +692,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
   const showEventRelationTimeline = shouldShowEventRelationTimeline(
     patientData?.patientId || patientId
   );
+  const sectionChrome = getPatientSectionChrome(theme);
   const panelFrameSx = {
     minWidth: 0,
     width: "100%",
@@ -698,12 +700,22 @@ export default function EmbeddedPatientView({ patientId = "" }) {
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
-    // One containment level in the improved view: the panel's own surface and
-    // the gap to the next, rather than a border around a bordered card.
-    border: isImproved ? 0 : 1,
-    borderColor: "divider",
-    borderRadius: 1,
-    bgcolor: "background.paper",
+    ...(isImproved
+      ? {
+          // One containment level in the improved view: a soft section surface
+          // with a hairline border, no shadow. The card inside draws nothing of
+          // its own, so its square corners never cover the rounded border.
+          border: `1px solid ${sectionChrome.rule}`,
+          borderRadius: SECTION_RADIUS,
+          bgcolor: sectionChrome.surface,
+          "& > .MuiCard-root": { bgcolor: "transparent" },
+        }
+      : {
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 1,
+          bgcolor: "background.paper",
+        }),
   };
 
   return (
@@ -718,6 +730,8 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         height: "auto",
         minHeight: "100%",
         overflow: "visible",
+        // The improved view's sections sit on a quiet canvas.
+        ...(isImproved ? { bgcolor: sectionChrome.canvas } : {}),
       }}
     >
       {patientOverviewEntries.length > 0 ? (
@@ -727,15 +741,27 @@ export default function EmbeddedPatientView({ patientId = "" }) {
             alignItems: "center",
             flexWrap: "wrap",
             gap: 1.25,
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 1,
             px: 1.5,
             py: 1,
             mx: 1.5,
             mt: 1.5,
-            mb: 1,
-            bgcolor: "background.paper",
+            // Contextual metadata, not a section: a pale fill and no border in
+            // the improved view.
+            ...(isImproved
+              ? {
+                  columnGap: 2,
+                  rowGap: 1,
+                  mb: 1.5,
+                  borderRadius: SECTION_RADIUS,
+                  bgcolor: sectionChrome.metaStrip,
+                }
+              : {
+                  mb: 1,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                  bgcolor: "background.paper",
+                }),
           }}
         >
           {patientOverviewEntries.map((entry, index) => (
@@ -748,7 +774,15 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                 // A subtle left divider (instead of a floating "·") keeps entries
                 // legible when they wrap onto multiple lines on narrow screens.
                 ...(index > 0
-                  ? { pl: 1.25, borderLeft: 1, borderColor: "divider" }
+                  ? {
+                      pl: isImproved ? 2 : 1.25,
+                      borderLeft: 1,
+                      borderColor: isImproved ? sectionChrome.rule : "divider",
+                    }
+                  : {}),
+                // Improved: the label sits over its value, like a field.
+                ...(isImproved
+                  ? { flexDirection: "column", alignItems: "flex-start", gap: 0.25 }
                   : {}),
               }}
             >
@@ -942,10 +976,11 @@ export default function EmbeddedPatientView({ patientId = "" }) {
           display: "flex",
           flexDirection: "column",
           alignItems: "stretch",
-          gap: 0.75,
+          // Whitespace, more than the border, separates the improved sections.
+          gap: isImproved ? 1.5 : 0.75,
           flex: "0 0 auto",
           mx: 1.5,
-          mb: 1,
+          mb: isImproved ? 1.5 : 1,
         }}
         data-testid="patient-detail-row-stack"
       >
