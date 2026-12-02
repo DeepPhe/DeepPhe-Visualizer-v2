@@ -22,7 +22,7 @@ describe("patient demographics client", () => {
     global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => RECORDS }));
 
     await expect(fetchPatientDemographics()).resolves.toEqual(RECORDS);
-    expect(global.fetch).toHaveBeenCalledWith("/data/demographics/patient_demographics.json");
+    expect(global.fetch).toHaveBeenCalledWith("/data/demographics/patient_demographics.json", { cache: "no-cache" });
   });
 
   it("fetches once and reuses the result", async () => {
