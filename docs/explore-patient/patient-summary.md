@@ -39,14 +39,14 @@ Each finding carries an **extraction confidence** — how sure the natural-langu
 
 ![The Patient Summary confidence slider, with a message noting how many findings are hidden below the threshold](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
 
-- Drag the slider between **50%** and **100%** (in 5% steps) to set the minimum confidence.
+- Drag the slider between **0%** and **100%** (in 5% steps) to set the minimum confidence.
 - Findings below the threshold are hidden, and a live message reports how many — for example, *"3 findings hidden below 85% confidence."*
 - Findings with **no confidence score** are always kept, so nothing is silently dropped for lack of a score.
 - If nothing meets the threshold, the card says so and prompts you to lower it.
 
 :::note
 
-The threshold starts at its **maximum (100%)**, so until you lower the slider the card shows only findings extracted with full confidence — plus any finding that has no confidence score. Lower the slider to reveal more.
+The threshold starts at **0%**, so the card opens showing every finding. Raise the slider to keep only the more certain ones; findings with no confidence score always stay.
 
 :::
 

@@ -292,7 +292,7 @@ export default function PatientSummaryCard({
   // Minimum-confidence filter (percent). Findings below the threshold are hidden;
   // findings with no traceable confidence are always kept so we never silently
   // drop data we can't score.
-  const [internalConfidenceThreshold, setInternalConfidenceThreshold] = useState(100);
+  const [internalConfidenceThreshold, setInternalConfidenceThreshold] = useState(0);
   const hasControlledConfidenceThreshold = Number.isFinite(
     Number(controlledConfidenceThreshold)
   );

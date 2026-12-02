@@ -154,7 +154,7 @@ function getSummaryDetailSections(rawPatientSummary) {
 function normalizePatientConfidenceThreshold(value) {
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue)) {
-    return 100;
+    return 0;
   }
   return Math.min(100, Math.max(0, Math.round(numericValue / 5) * 5));
 }
@@ -191,7 +191,7 @@ export default function PatientView() {
   const [isRandomLoading, setIsRandomLoading] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
   const [patientSummaryData, setPatientSummaryData] = useState(null);
-  const [confidenceThreshold, setConfidenceThreshold] = useState(100);
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0);
   // The document viewer has its own threshold (default 0: show everything), separate from
   // the Patient Summary's slider.
   const [viewerConfidenceThreshold, setViewerConfidenceThreshold] = useState(0);
@@ -366,7 +366,7 @@ export default function PatientView() {
       setTimelineConceptIds([]);
       setSelectionContext(null);
       setPatientSummaryData(null);
-      setConfidenceThreshold(100);
+      setConfidenceThreshold(0);
       setViewerConfidenceThreshold(0);
 
       const result = await loadPatient(normalizedPatientId, loadPatientProfile);

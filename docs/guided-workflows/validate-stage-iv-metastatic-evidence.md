@@ -134,11 +134,11 @@ Click any dot to open **`fake_patient460`**.
 
 Treat a `conflicted` or `uncertain` chip as an instruction to open the source, not as a defect in the data.
 
-### 4c. The default view is showing you a subset
+### 4c. The confidence threshold changes what you see
 
-**What you see.** In the screenshot above, just below the Patient Summary header: *"41 findings hidden below 100% confidence."* Drag the **Confidence** slider down from 100% toward 50%, and those findings appear.
+**What you see.** The summary opens at 0%, showing every finding. Drag the **Confidence** slider up to 100% and a message appears just below the Patient Summary header, as in the screenshot above: *"41 findings hidden below 100% confidence."*
 
-**Why this matters.** The threshold starts at its maximum, so the summary opens showing only fully confident extractions. This is a deliberate, conservative default — but it means an unaware reader will undercount. If you are asking "does this patient have any documented X?", the answer at 100% and the answer at 60% can differ. Always know which threshold you are reading at before you draw a conclusion, and see [Patient Summary](../explore-patient/patient-summary.md) for how the threshold interacts with findings that carry no confidence score at all.
+**Why this matters.** The summary opens with low-confidence extractions included, and raising the threshold removes them. A reader who forgets the slider is raised will undercount. If you are asking "does this patient have any documented X?", the answer at 100% and the answer at 60% can differ. Always know which threshold you are reading at before you draw a conclusion, and see [Patient Summary](../explore-patient/patient-summary.md) for how the threshold interacts with findings that carry no confidence score at all.
 
 ### 4d. The contradiction is inside a single document
 
@@ -177,7 +177,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 | 4 | A cohort of one is reachable | Rare intersections hold both unusual cases and extraction errors |
 | 4a | Conflicting extractions both shown | A resolved conflict is an invisible conflict |
 | 4b | Negation rendered distinctly | A documented rule-out is not the same as missing information |
-| 4c | Confidence threshold starts at 100% | The default view is a subset; know your threshold before concluding |
+| 4c | Confidence threshold hides findings | A raised threshold shows a subset; know your threshold before concluding |
 | 4d | Affirmed and negated mentions in one note | Uncertainty in the source survives into the display instead of being flattened |
 
 ---
@@ -188,7 +188,7 @@ The click path matters more than the specific patients. To reproduce the exercis
 
 1. **For Discovery 1**, look for a patient with more than one cancer entry where the locations are anatomically inconsistent with a single primary, and whose timeline shows a gap followed by a cluster. Sort the Selected Patients table by document count and start with the richest records.
 2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for `conflicted` or `uncertain` chips in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
-3. **In either case**, lower the Confidence slider before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
+3. **In either case**, keep the Confidence slider low before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
 
 ## Presenting this as a demonstration
 

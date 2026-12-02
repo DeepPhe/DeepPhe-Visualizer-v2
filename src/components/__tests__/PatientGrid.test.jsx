@@ -167,7 +167,7 @@ describe("PatientGrid column sizing", () => {
 });
 
 describe("PatientGrid detail panel actions", () => {
-  it("shows the confidence slider and hides drawer findings below 50%", async () => {
+  it("starts the confidence slider at 0% and hides drawer findings below a raised threshold", async () => {
     const rowWithConfidenceDetails = {
       ...baseRow,
       patientId: "TEST-ID-CONFIDENCE",
@@ -197,12 +197,12 @@ describe("PatientGrid detail panel actions", () => {
 
     expect(slider.getAttribute("min")).toBe("0");
     expect(slider.getAttribute("max")).toBe("100");
-    expect(slider.value).toBe("50");
-    expect(container.textContent).toContain("Confidence: >=50%");
+    expect(slider.value).toBe("0");
+    expect(container.textContent).toContain("Confidence: >=0%");
     expect(container.textContent).toContain("100%");
     expect(container.textContent).toContain("High Confidence Finding");
-    expect(container.textContent).not.toContain("Low Confidence Finding");
-    expect(container.textContent).toContain("1 finding hidden below 50% confidence.");
+    expect(container.textContent).toContain("Low Confidence Finding");
+    expect(container.textContent).not.toContain("hidden below");
 
     await act(async () => {
       const valueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
@@ -214,6 +214,9 @@ describe("PatientGrid detail panel actions", () => {
     await waitFor(() => {
       expect(container.textContent).toContain("Confidence: >=75%");
     });
+    expect(container.textContent).toContain("High Confidence Finding");
+    expect(container.textContent).not.toContain("Low Confidence Finding");
+    expect(container.textContent).toContain("1 finding hidden below 75% confidence.");
 
     unmount();
   });

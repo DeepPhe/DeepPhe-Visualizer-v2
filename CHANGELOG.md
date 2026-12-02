@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- All confidence sliders start at 0%, showing every finding: **Patient Summary** (was
+  100%) and the patient table's detail panel (was 50%), like the Document Viewer
 - **Standard theme is now "pearl-gray clinical light mode".** Still light, but
   without the white glare: a cool blue-gray page (#EEF3F6), slightly lighter
   surfaces (#F8FAFB), navy/slate text instead of black, a muted medical blue

@@ -166,18 +166,26 @@ describe("PatientSummaryCard", () => {
 
     const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
 
-    // The patient-view confidence filter defaults to 100%.
+    // The confidence filter starts at 0%, so nothing is hidden.
     expect(container.textContent).toContain("High Confidence Finding");
-    expect(container.textContent).not.toContain("Low Confidence Finding");
-    expect(container.textContent).toContain("1 finding hidden below 100% confidence.");
+    expect(container.textContent).toContain("Low Confidence Finding");
+    expect(container.textContent).not.toContain("hidden below");
 
     const slider = container.querySelector('input[type="range"]');
     expect(slider).not.toBeNull();
     expect(slider.getAttribute("aria-label")).toBe("Minimum finding confidence percent");
 
-    expect(slider.value).toBe("100");
+    expect(slider.value).toBe("0");
 
     unmount();
+
+    const filtered = renderComponent(
+      <PatientSummaryCard sections={sections} confidenceThreshold={100} />
+    );
+    expect(filtered.container.textContent).toContain("High Confidence Finding");
+    expect(filtered.container.textContent).not.toContain("Low Confidence Finding");
+    expect(filtered.container.textContent).toContain("1 finding hidden below 100% confidence.");
+    filtered.unmount();
   });
 
   it("collapses to its header, hiding the findings body and confidence slider", () => {
