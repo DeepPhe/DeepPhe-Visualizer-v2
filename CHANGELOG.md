@@ -101,6 +101,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Faster filter counting and patient-detail loading
 
 ### Fixed
+- **Event Timeline** was empty against any DeepPhe run other than the one its data
+  file came from, because concept IDs change with every run. Relations whose ID is
+  not found now match by concept class, preferred text and negation
 - Screen-reader-only text was sized `width: 1` in MUI's `sx`, which resolves to
   `100%` rather than `1px` and pushed a horizontal scrollbar onto the patient
   view at wide viewports

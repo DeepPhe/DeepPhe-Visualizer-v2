@@ -7,8 +7,8 @@
  * match the ids in public/data/event-timelines/fake_patient1.tsv
  * (fake_patient1_30072025201756_C_*). The numbering does not correspond either
  * -- C_35 is "Estrogen Receptor Status" in the alpha fixture and "N2" in the
- * data-api one -- so the Event Timeline can only be exercised against the
- * fixtures the TSV was derived from.
+ * data-api one -- so the Event Timeline falls back to matching by concept
+ * class, text and negation there. These fixtures match the TSV's ids directly.
  *
  * Dependency-free (node:http only). Run: node mock-api/server.js
  */

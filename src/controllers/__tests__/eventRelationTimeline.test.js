@@ -106,6 +106,59 @@ describe("event relation timeline controller", () => {
     });
   });
 
+  describe("with concepts from another DeepPhe run (every ID differs)", () => {
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), "mock-api/fixtures/fake_patient1.json"), "utf8")
+    );
+    const rerunConcepts = fixture.concepts.map((concept, index) => ({
+      ...concept,
+      id: `fake_patient1_26062026160543_C_${index + 1000}`,
+    }));
+    const getShape = (model) =>
+      model.spans.map(({ id, conceptLabels, relationKey, negated }) => ({
+        id,
+        conceptLabels,
+        relationKey,
+        negated,
+      }));
+
+    it("matches by class, text and negation, and draws the same timeline", () => {
+      const original = buildEventRelationTimelineModel({
+        tsvText: STATIC_TSV,
+        concepts: fixture.concepts,
+      });
+      const rerun = buildEventRelationTimelineModel({
+        tsvText: STATIC_TSV,
+        concepts: rerunConcepts,
+      });
+
+      expect(rerun.matchedRowCount).toBe(56);
+      expect(rerun.unmatchedConceptIds).toEqual([]);
+      expect(getShape(rerun)).toEqual(getShape(original));
+      // Spans carry the loaded patient's IDs, so selection still links.
+      const rerunIds = new Set(rerunConcepts.map(({ id }) => id));
+      expect(rerun.spans.flatMap((span) => span.conceptIds).every((id) => rerunIds.has(id))).toBe(
+        true
+      );
+    });
+
+    it("leaves a row unmatched when several concepts fit or negation differs", () => {
+      const metastatic = rerunConcepts.find(
+        ({ preferredText, negated }) => preferredText === "Metastatic" && !negated
+      );
+      const others = rerunConcepts.filter((concept) => concept !== metastatic);
+      const getUnmatched = (concepts) =>
+        buildEventRelationTimelineModel({ tsvText: STATIC_TSV, concepts }).unmatchedConceptIds;
+
+      expect(getUnmatched([...rerunConcepts, { ...metastatic, id: "duplicate" }])).toEqual([
+        "fake_patient1_30072025201756_C_65",
+      ]);
+      expect(getUnmatched([...others, { ...metastatic, negated: true }])).toEqual([
+        "fake_patient1_30072025201756_C_65",
+      ]);
+    });
+  });
+
   it("merges rows sharing a lane group and date range into one span", () => {
     const model = buildEventRelationTimelineModel({
       tsvText: STATIC_TSV,

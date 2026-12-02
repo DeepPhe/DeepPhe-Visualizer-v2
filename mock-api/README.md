@@ -63,12 +63,11 @@ concept ids don't match the ones in `public/data/event-timelines/fake_patient1.t
 | dphe-data-api fixture | `fake_patient1_30062026210318_C_*` |
 
 The numbering doesn't correspond either — `C_35` is *Estrogen Receptor Status*
-in the alpha fixtures and *N2* in the data-api one — so the ids can't simply be
-rewritten. Against the real API the Event Timeline matches 0 of 56 relations and
-renders empty.
-
-Until the TSV is re-derived against the data-api database, the Event Timeline
-can only be exercised against these fixtures.
+in the alpha fixtures and *N2* in the data-api one. So when an id isn't found,
+the Event Timeline matches on the TSV's `ClassUri`, `PreferredText` and `Negated`
+columns instead, and only when exactly one concept fits. That finds all 56
+relations in later DeepPhe runs of the same notes, so the timeline also works
+against the real API. These fixtures remain the set the ids match directly.
 
 ## What it serves
 
