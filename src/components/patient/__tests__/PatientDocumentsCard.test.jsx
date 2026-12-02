@@ -87,7 +87,7 @@ function buildCollapsedTimelineData() {
 const TIMELINE_THEME_BACKGROUNDS = {
   obsidian: "#1A2332",
   vapor: "#161425",
-  govuk: "#FFFFFF",
+  govuk: "#F8FAFB",
 };
 
 describe("PatientDocumentsCard", () => {

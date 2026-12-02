@@ -18,7 +18,7 @@ import PatientViewPresentationToggle from "../PatientViewPresentationToggle";
 const TIMELINE_THEME_BACKGROUNDS = {
   obsidian: "#1A2332",
   vapor: "#161425",
-  govuk: "#FFFFFF",
+  govuk: "#F8FAFB",
 };
 
 const TEST_TSV = [

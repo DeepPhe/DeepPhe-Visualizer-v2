@@ -1,6 +1,7 @@
 import React, { useCallback } from "react";
 import PropTypes from "prop-types";
 import { Box, Drawer } from "@mui/material";
+import { getOverlaySurface } from "../../utils/colorContrast";
 import PatientDocumentViewerCard from "./PatientDocumentViewerCard";
 
 export default function PatientDocumentDrawer({
@@ -83,7 +84,7 @@ export default function PatientDocumentDrawer({
             ? { xs: "100%", sm: "min(92%, 760px)", lg: "min(72%, 1040px)" }
             : { xs: "100vw", sm: "min(92vw, 760px)", lg: "min(72vw, 1040px)" },
           maxWidth: "100%",
-          bgcolor: "background.paper",
+          bgcolor: getOverlaySurface,
           overflow: "hidden",
           boxShadow: (theme) => theme.shadows[14],
         },

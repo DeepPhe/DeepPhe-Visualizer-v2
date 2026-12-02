@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Box, Typography } from "@mui/material";
 import { buildCancerComparisonTable } from "../../controllers/cancerComparison";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
 
@@ -140,7 +141,7 @@ export default function CancerComparisonTable({
                       scope="colgroup"
                       colSpan={group.span}
                       key={group.key}
-                      sx={{ ...headerCellSx, pt: 0.5, borderBottom: 1, borderColor: "divider" }}
+                      sx={{ ...headerCellSx, pt: 0.5, borderBottom: 1, borderColor: sectionRuleColor }}
                     >
                       <Typography
                         variant="caption"
@@ -165,7 +166,7 @@ export default function CancerComparisonTable({
                         scope="col"
                         key={column.key}
                         data-differs={column.differs ? "true" : "false"}
-                        sx={{ ...headerCellSx, borderBottom: 2, borderColor: "divider" }}
+                        sx={{ ...headerCellSx, borderBottom: 1, borderColor: "divider" }}
                       >
                         <Typography
                           component="span"
@@ -197,7 +198,7 @@ export default function CancerComparisonTable({
                       component="th"
                       scope="row"
                       title={row.title ? `Full ID: ${row.title}` : undefined}
-                      sx={{ ...headerCellSx, borderTop: 1, borderColor: "divider" }}
+                      sx={{ ...headerCellSx, borderTop: 1, borderColor: sectionRuleColor }}
                     >
                       <Typography
                         component="span"
@@ -213,7 +214,7 @@ export default function CancerComparisonTable({
                       <Box
                         component="td"
                         key={`${row.key}:${table.columns[index].key}`}
-                        sx={{ borderTop: 1, borderColor: "divider" }}
+                        sx={{ borderTop: 1, borderColor: sectionRuleColor }}
                       >
                         <CancerFactCell
                           compact

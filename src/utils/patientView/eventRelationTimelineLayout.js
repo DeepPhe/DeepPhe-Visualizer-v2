@@ -208,14 +208,17 @@ export function computeEventRelationTimelineLayout({
  * chart order, with each merged span at its full-domain (`mainX`) position.
  * Collapsed groups keep their row.
  */
-export function buildEventRelationOverviewRows(groups = []) {
+export function buildEventRelationOverviewRows(
+  groups = [],
+  { relationColor = RELATION_COLOR, negatedColor = NEGATED_RELATION_COLOR } = {}
+) {
   return (groups || []).map((group) => ({
     key: group.key,
     marks: (group.spans || []).map((span) => ({
       key: span.id,
       x1: span.x1,
       x2: span.x2,
-      color: span.negated ? NEGATED_RELATION_COLOR : RELATION_COLOR,
+      color: span.negated ? negatedColor : relationColor,
     })),
   }));
 }

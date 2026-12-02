@@ -41,8 +41,11 @@ export function getOverviewStripColors(theme, { tintedTrack = false } = {}) {
   const textPrimary = palette.text?.primary || "#0B0C0C";
   const mutedLine = palette.text?.disabled || textSecondary;
   const accent = palette.primary?.main || textSecondary;
+  // Optional per-theme tuning (theme.custom.timeline): a calmer navigator.
+  const tuning = theme?.custom?.timeline || {};
+  const windowAccent = tuning.navigatorWindowStroke || accent;
 
-  return {
+  const colors = {
     // Light enough that pale miniature marks still show through. The improved
     // view tints the track so it reads as its own surface, not a second plot:
     // its axis covers the whole date range, the one above it only the selection.
@@ -60,8 +63,23 @@ export function getOverviewStripColors(theme, { tintedTrack = false } = {}) {
     shadeOpacity: 0.5,
     handleLabelText: textPrimary,
     axisText: textSecondary,
-    axisLine: mutedLine,
+    axisLine: tuning.baseline || mutedLine,
   };
+
+  if (tuning.navigatorTrack) {
+    // An opaque track under the marks; the window tints it (≈ navigatorWindow)
+    // without hiding the marks beneath it.
+    Object.assign(colors, {
+      trackFill: tuning.navigatorTrack,
+      trackOpacity: 1,
+      trackStroke: tuning.grid || colors.trackStroke,
+      windowFill: windowAccent,
+      windowFillOpacity: 0.12,
+      windowStroke: windowAccent,
+      handleFill: tuning.navigatorHandle || accent,
+    });
+  }
+  return colors;
 }
 
 const focusRingStyles = ({ theme }) => {

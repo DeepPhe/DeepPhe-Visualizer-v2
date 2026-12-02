@@ -4,6 +4,7 @@ import { Box, Typography } from "@mui/material";
 import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison";
 import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { sectionRuleColor } from "./patientSectionChrome";
 
 /**
  * The cancers side by side: attributes down the left, one column per cancer,
@@ -85,7 +86,7 @@ export default function CancerComparisonMatrix({
                 component="th"
                 scope="col"
                 key={column.key}
-                sx={{ borderBottom: 2, borderColor: "divider" }}
+                sx={{ borderBottom: 1, borderColor: "divider" }}
                 title={column.title ? `Full ID: ${column.title}` : undefined}
               >
                 <Typography component="span" sx={{ ...PATIENT_VIEW_TYPE.panelTitle, fontSize: "0.875rem", mr: 0.75 }}>
@@ -125,7 +126,7 @@ export default function CancerComparisonMatrix({
                   data-differs={row.differs ? "true" : "false"}
                   sx={{
                     borderTop: 1,
-                    borderColor: "divider",
+                    borderColor: sectionRuleColor,
                     // Tumor rows sit under their cancer, so indent them.
                     pl: section.key === "cancer" ? 0.5 : 1.5,
                     whiteSpace: "nowrap",
@@ -154,7 +155,7 @@ export default function CancerComparisonMatrix({
                   <Box
                     component="td"
                     key={`${row.key}:${cell.columnKey}`}
-                    sx={{ borderTop: 1, borderColor: "divider" }}
+                    sx={{ borderTop: 1, borderColor: sectionRuleColor }}
                   >
                     <CancerFactCell cell={cell} activeFactId={activeFactId} onFactSelect={onFactSelect} />
                   </Box>
