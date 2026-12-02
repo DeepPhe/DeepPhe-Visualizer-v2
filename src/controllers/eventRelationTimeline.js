@@ -86,6 +86,18 @@ function normalizeBoolean(value) {
   return normalized === "true" || normalized === "1" || normalized === "yes";
 }
 
+// Concept IDs embed the timestamp of the DeepPhe run that produced them, so a
+// new run over the same notes changes every ID. Class, preferred text and
+// negation survive a rerun. Blank unless both the class and the text are known.
+function buildConceptKey({ classUri, preferredText, negated } = {}) {
+  const normalizedClassUri = normalizeString(classUri);
+  const normalizedText = normalizeString(preferredText);
+  if (!normalizedClassUri || !normalizedText) {
+    return "";
+  }
+  return JSON.stringify([normalizedClassUri, normalizedText, normalizeBoolean(negated)]);
+}
+
 export function shouldShowEventRelationTimeline(patientId) {
   return normalizeString(patientId) === FAKE_PATIENT_EVENT_TIMELINE_ID;
 }
@@ -137,10 +149,18 @@ export function parseEventRelationTimelineTsv(tsvText) {
       throw new Error(`Invalid Relation2 value on row ${rowNumber}.`);
     }
 
+    const readOptional = (columnName) =>
+      normalizeString(columns[columnIndexByName[columnName]]);
+
     return {
       sourceRowNumber: rowNumber,
       patientId,
       conceptId,
+      conceptKey: buildConceptKey({
+        classUri: readOptional("ClassUri"),
+        preferredText: readOptional("PreferredText"),
+        negated: readOptional("Negated"),
+      }),
       relation1,
       relation2,
       relationKey: `${relation1}/${relation2}`,
@@ -172,6 +192,18 @@ function buildConceptMap(concepts = []) {
     const conceptId = normalizeString(concept?.id);
     if (conceptId) {
       map.set(conceptId, concept);
+    }
+    return map;
+  }, new Map());
+}
+
+// Key -> concept, or null when several concepts share the key: an ambiguous row
+// stays unmatched rather than being drawn on a guess.
+function buildConceptKeyMap(concepts = []) {
+  return (Array.isArray(concepts) ? concepts : []).reduce((map, concept) => {
+    const key = normalizeString(concept?.id) ? buildConceptKey(concept) : "";
+    if (key) {
+      map.set(key, map.has(key) ? null : concept);
     }
     return map;
   }, new Map());
@@ -279,31 +311,37 @@ export function buildEventRelationTimelineModel({
     ? relations
     : parseEventRelationTimelineTsv(tsvText);
   const conceptById = buildConceptMap(concepts);
+  const conceptByKey = buildConceptKeyMap(concepts);
   const selectedDocumentConceptIds = getSelectedDocumentConceptIds(selectedDocument, concepts);
   const unmatchedConceptIds = new Set();
   const uncategorizedConceptIds = new Set();
   const rows = [];
 
   parsedRows.forEach((row) => {
-    const concept = conceptById.get(row.conceptId);
+    const concept =
+      conceptById.get(row.conceptId) ||
+      (row.conceptKey ? conceptByKey.get(row.conceptKey) : null);
     if (!concept) {
       unmatchedConceptIds.add(row.conceptId);
       return;
     }
+    // The loaded patient's own ID, so selection links to the viewer and documents.
+    const conceptId = normalizeString(concept.id);
 
     const laneGroup = resolveEventRelationLaneGroup(concept);
     if (!LANE_GROUP_ORDER.includes(laneGroup)) {
-      uncategorizedConceptIds.add(row.conceptId);
+      uncategorizedConceptIds.add(conceptId);
       return;
     }
 
     rows.push({
       ...row,
+      conceptId,
       laneGroup,
       dpheGroup: normalizeString(concept?.dpheGroup) || "Unknown",
       conceptLabel: getConceptLabel(concept),
       negated: normalizeBoolean(concept?.negated),
-      inSelectedDocument: selectedDocumentConceptIds.has(row.conceptId),
+      inSelectedDocument: selectedDocumentConceptIds.has(conceptId),
     });
   });
 
