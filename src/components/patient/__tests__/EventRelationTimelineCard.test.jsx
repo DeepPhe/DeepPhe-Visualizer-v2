@@ -151,7 +151,7 @@ describe("EventRelationTimelineCard", () => {
         ).not.toBeNull();
       });
 
-      expect(global.fetch).toHaveBeenCalledWith("/data/event-timelines/fake_patient1.tsv");
+      expect(global.fetch).toHaveBeenCalledWith("/data/event-timelines/fake_patient1.tsv", { cache: "no-cache" });
       // Three rows, none sharing a lane group + date range, so three merged spans.
       expect(container.querySelectorAll("[data-event-relation-id]")).toHaveLength(3);
       expect(container.textContent).toContain("Event Timeline");

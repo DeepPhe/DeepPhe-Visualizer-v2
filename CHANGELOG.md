@@ -117,6 +117,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Faster filter counting and patient-detail loading
 
 ### Fixed
+- Returning visitors kept a stale Event Timeline or demographics file for up to a
+  year after a redeploy; both files are now revalidated on load
 - **Event Timeline** was empty against any DeepPhe run other than the one its data
   file came from, because concept IDs change with every run. Relations whose ID is
   not found now match by concept class, preferred text and negation

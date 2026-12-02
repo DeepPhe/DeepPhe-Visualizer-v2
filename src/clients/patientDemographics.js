@@ -16,7 +16,9 @@ function resolveStaticAssetUrl(assetPath) {
 export async function fetchPatientDemographics() {
   if (!demographicsPromise) {
     const url = resolveStaticAssetUrl(PATIENT_DEMOGRAPHICS_ASSET_PATH);
-    demographicsPromise = fetch(url)
+    // Servers may cache static files for a year; always revalidate so a
+    // redeployed data file reaches returning visitors.
+    demographicsPromise = fetch(url, { cache: "no-cache" })
       .then(async (response) => {
         if (!response?.ok) {
           throw new Error(

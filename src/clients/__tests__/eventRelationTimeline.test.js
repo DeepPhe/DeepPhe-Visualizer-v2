@@ -21,7 +21,7 @@ describe("event relation timeline client", () => {
     global.fetch = jest.fn(async () => ({ ok: true, status: 200, text: async () => TSV }));
 
     await expect(fetchStaticEventRelationTimeline("fake_patient1")).resolves.toBe(TSV);
-    expect(global.fetch).toHaveBeenCalledWith("/data/event-timelines/fake_patient1.tsv");
+    expect(global.fetch).toHaveBeenCalledWith("/data/event-timelines/fake_patient1.tsv", { cache: "no-cache" });
 
     await expect(fetchStaticEventRelationTimeline("patient-2")).resolves.toBe("");
     expect(global.fetch).toHaveBeenCalledTimes(1);

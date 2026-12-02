@@ -18,7 +18,9 @@ export async function fetchStaticEventRelationTimeline(patientId) {
 
   if (!fakePatientEventTimelineTextPromise) {
     const url = resolveStaticAssetUrl(EVENT_RELATION_TIMELINE_ASSET_PATH);
-    fakePatientEventTimelineTextPromise = fetch(url)
+    // Servers may cache static files for a year; always revalidate so a
+    // redeployed data file reaches returning visitors.
+    fakePatientEventTimelineTextPromise = fetch(url, { cache: "no-cache" })
       .then(async (response) => {
         if (!response?.ok) {
           throw new Error(
