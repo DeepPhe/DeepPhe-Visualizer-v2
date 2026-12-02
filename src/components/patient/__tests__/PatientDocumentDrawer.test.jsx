@@ -46,6 +46,68 @@ function buildConceptPayload() {
 }
 
 describe("PatientDocumentDrawer", () => {
+  it("keeps the viewer settings over closing and document changes, and resets them per patient", () => {
+    const concepts = [
+      ...buildConceptPayload(),
+      { id: "c-side", name: "Side", classUri: "Side", dpheGroup: "Side", mentionIds: ["m-side"] },
+    ];
+    const withSide = {
+      ...buildDocumentPayload(),
+      id: "doc-2",
+      mentions: [...buildDocumentPayload().mentions, { id: "m-side", begin: 9, end: 13, confidence: 0.9 }],
+    };
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const show = ({ patientId = "patient-1", ...props } = {}) =>
+      act(() => {
+        root.render(
+          <PatientDocumentDrawer key={patientId} open document={withSide} concepts={concepts} {...props} />
+        );
+      });
+    const query = (selector) => document.body.querySelector(selector);
+    const click = (element) =>
+      act(() => {
+        element.click();
+      });
+    const groupBox = (name) =>
+      [...document.body.querySelectorAll('[role="tabpanel"] input[type="checkbox"]')].find((input) =>
+        input.closest("label").textContent.includes(name)
+      );
+
+    try {
+      show();
+      click(query("#document-viewer-tab-2"));
+      click(query('input[value="byMention"]'));
+      click(query("#document-viewer-tab-1"));
+      click(groupBox("Side"));
+      expect(groupBox("Side").checked).toBe(false);
+
+      // A document without the group, then closed, then the first document again.
+      show({ document: buildDocumentPayload() });
+      expect(query("#document-viewer-tab-1").getAttribute("aria-selected")).toBe("true");
+      expect(groupBox("Side")).toBeUndefined();
+      expect(groupBox("Neoplasm").checked).toBe(true);
+      show({ open: false });
+      show();
+      expect(query("#document-viewer-tab-1").getAttribute("aria-selected")).toBe("true");
+      expect(groupBox("Side").checked).toBe(false);
+      expect(groupBox("Neoplasm").checked).toBe(true);
+      click(query("#document-viewer-tab-2"));
+      expect(query('input[value="byMention"]').checked).toBe(true);
+
+      show({ patientId: "patient-2" });
+      expect(query("#document-viewer-tab-0").getAttribute("aria-selected")).toBe("true");
+      click(query("#document-viewer-tab-2"));
+      expect(query('input[value="byConcept"]').checked).toBe(true);
+    } finally {
+      act(() => {
+        root.unmount();
+      });
+      container.remove();
+    }
+  });
+
   it("renders the document viewer in a modal drawer and closes from the header", () => {
     const onClose = jest.fn();
     const { unmount } = renderComponent(

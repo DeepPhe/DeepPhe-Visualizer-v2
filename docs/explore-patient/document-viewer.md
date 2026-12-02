@@ -39,11 +39,12 @@ The **Concept List** tab lists the concepts found in the current note and drives
 
 - A **legend** maps each concept group to a color.
 - Each concept shows its **mention count** in the note.
-- **Group by label** lists concepts alphabetically; **Group by type** groups them by concept family.
-- Select one or more concept **chips** to focus them; **Clear** removes the focus. When chips are focused, the other concepts are **de-emphasized** in the text.
-- Click a highlighted **text mention** to toggle its concept on or off.
-- A **negated** mention (a concept recorded as absent) is marked as such.
-- Hover a mention for its details — the **concept**, **group**, **confidence**, and its **negated**, **uncertain**, and **historic** status.
+- Concepts are listed by **family** (Anatomy, Attribute, Device, Disorder, Finding, Intervention, Severity). **Group by label** shows one list; **Group by type** puts a heading on each family.
+- Select one or more concept **chips** to outline their mentions in the text; **Clear** removes the selection. The other concepts keep their colors.
+- Click a highlighted **text mention** to toggle its concept on or off. The text does not move when you do.
+- A **negated** concept (recorded as absent) has a red **⊘** before its name.
+- Hover a mention for its details — the **concept**, **group**, **confidence** (of the concept or the mention, whichever the Confidence Filter uses), and its **negated**, **uncertain**, and **historic** status.
+- Where mentions overlap, the color is that of the one with the highest confidence.
 
 ## Group Filter
 
@@ -53,7 +54,8 @@ The **Group Filter** tab turns whole concept groups on or off.
 
 - Enable or disable a group with its checkbox.
 - **CHECK ALL** and **UNCHECK ALL** switch every group at once.
-- Disabling a group removes its highlights from the text.
+- Mentions of a disabled group stay in the text in grey.
+- Your group, tab, and By Concept / By Mention choices stay as you move between notes of the same patient.
 
 ## Confidence Filter
 
@@ -61,10 +63,10 @@ The **Confidence Filter** tab greys out mentions below a confidence threshold. I
 
 ![The Confidence Filter tab with the threshold histogram and By Mention / By Concept options](../assets/screenshots/end-user/document-viewer-confidence-filter.png)
 
-- Drag or click the **histogram** to set the threshold; the current **confidence percentage** is shown.
+- Drag or click the **histogram** or use the slider to set the threshold in **1%** steps; the current **confidence percentage** is shown.
 - Mentions below the threshold turn grey in the text and stay clickable.
 - **By Mention** counts **every** mention in each confidence bucket.
-- **By Concept** counts each concept **once**, using its highest-confidence mention.
+- **By Concept** (the default) counts each concept **once**, at the concept's own confidence.
 - A **help** control explains the difference between the two counting modes.
 
 ## When a note has no text

@@ -33,6 +33,11 @@ jest.mock("../patient/CancerTumorSummaryCard", () => {
           onClick: () => props.onSelectDocument?.("doc-3"),
         },
         "Open related document"
+      ),
+      React.createElement(
+        "button",
+        { type: "button", onClick: () => props.onFactSelect?.("fact-1") },
+        "Pick fact"
       )
     );
   };
@@ -78,7 +83,8 @@ jest.mock("../patient/EventRelationTimelineCard", () => {
         },
         "Select event concepts"
       ),
-      `Event Timeline selected:${props.selectedDocument?.id || "none"}`
+      `Event Timeline selected:${props.selectedDocument?.id || "none"}`,
+      ` concepts:${(props.selectedConceptIds || []).join(",") || "none"}`
     );
   };
 });
@@ -200,7 +206,18 @@ function buildPatientData(patientId = "fake_patient1") {
         ),
       },
     ],
-    cancers: [],
+    cancers: [
+      {
+        id: "cancer-1",
+        attributes: [
+          {
+            name: "Location",
+            values: [{ id: "fact-1", value: "Breast", conceptIds: ["concept-neoplasm"] }],
+          },
+        ],
+        tumors: [],
+      },
+    ],
     rawPatient: {
       diagnoses: [{ name: "Invasive breast carcinoma" }],
     },
@@ -345,6 +362,44 @@ describe("EmbeddedPatientView document drawer layout", () => {
       unmount();
     }
   });
+
+  it("selects a fact's concepts once and then leaves the user's selection alone", async () => {
+    const { container, unmount } = renderComponent(
+      <EmbeddedPatientView patientId="fake_patient1" />
+    );
+    const clickButton = (scope, label) =>
+      act(() => {
+        [...scope.querySelectorAll("button")]
+          .find((button) => (button.getAttribute("aria-label") || button.textContent.trim()) === label)
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    const eventCardText = () =>
+      container.querySelector('[data-testid="mock-event-timeline-card"]').textContent;
+    const drawer = () => document.body.querySelector('[data-testid="patient-document-drawer"]');
+
+    try {
+      await flushEffects();
+      clickButton(container, "Pick fact");
+      await waitFor(() => expect(drawer()).not.toBeNull());
+      expect(eventCardText()).toContain("concepts:concept-neoplasm");
+
+      clickButton(drawer(), "Clear");
+      expect(eventCardText()).toContain("concepts:none");
+      clickButton(drawer(), "Close document");
+      await waitFor(() => expect(drawer()).toBeNull());
+
+      clickButton(container, "Open timeline document");
+      await waitFor(() => expect(drawer()).not.toBeNull());
+      expect(eventCardText()).toContain("concepts:none");
+
+      // A document linked to the fact is opened for the fact.
+      clickButton(container, "Open related document");
+      expect(eventCardText()).toContain("concepts:concept-neoplasm");
+    } finally {
+      unmount();
+    }
+  });
+
 
   it("passes selected event concept document ids into the document timeline", async () => {
     const { container, unmount } = renderComponent(

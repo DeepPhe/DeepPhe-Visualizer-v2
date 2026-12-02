@@ -15,7 +15,11 @@ function rec(mentionId, begin, end, confidence = 0.5, extra = {}) {
     begin,
     end,
     confidence,
+    activeConfidence: confidence,
     belowThreshold: false,
+    groupOff: false,
+    listRank: 0,
+    documentOrder: 0,
     negated: false,
     conceptId: `c-${mentionId}`,
     conceptIds: [`c-${mentionId}`],
@@ -39,19 +43,15 @@ describe("flattenMentionRanges", () => {
     expect(mentionSegments[2].endingMentions.map((mention) => mention.mentionId)).toEqual(["b"]);
   });
 
-  test("top mention: above threshold first, then higher confidence, then shorter span", () => {
-    const text = "abcdefghij";
-    const segments = flattenMentionRanges(text, [
-      rec("grey", 0, 10, 0.99, { belowThreshold: true }),
-      rec("long", 0, 10, 0.7),
-      rec("short", 2, 5, 0.7),
-      rec("high", 3, 4, 0.9),
-    ]);
-    const at = (position) =>
-      segments.find((segment) => segment.begin <= position && segment.end > position).mention.mentionId;
-    expect(at(0)).toBe("long");
-    expect(at(2)).toBe("short");
-    expect(at(3)).toBe("high");
+  test("top mention: coloured, then higher active confidence, then later concept, then later mention", () => {
+    const top = (...records) => flattenMentionRanges("abcdefghij", records)[0].mention.mentionId;
+    const off = rec("off", 0, 10, 0.99, { groupOff: true });
+    const low = rec("low", 0, 10, 0.9, { belowThreshold: true });
+    expect(top(off, low, rec("on", 0, 10, 0.1))).toBe("on");
+    expect(top(off, low)).toBe("low");
+    expect(top(rec("a", 0, 10, 0.7, { listRank: 9 }), rec("b", 0, 10, 0.8))).toBe("b");
+    expect(top(rec("a", 0, 10, 0.7, { listRank: 2 }), rec("b", 0, 10, 0.7, { listRank: 1 }))).toBe("a");
+    expect(top(rec("a", 0, 10, 0.7, { documentOrder: 3 }), rec("b", 0, 10, 0.7))).toBe("a");
   });
 
   test("is fast on a long document with many overlapping mentions", () => {
@@ -87,16 +87,75 @@ describe("fixture patient", () => {
     expect(total).toBe(828);
   });
 
-  test("a switched-off group removes its mentions; selection does not filter", () => {
+  test("a switched-off group stays in the text, greyed; an enabled mention wins an overlap", () => {
+    const document = patient.documents[0];
+    const concepts = patient.concepts;
+    const all = buildMentionHighlightModel({ document, concepts });
+    const mentionSegments = (model) => model.segments.filter((segment) => segment.type === "mention");
+    expect(mentionSegments(all).some((segment) => segment.isGreyed)).toBe(false);
+
+    const allOff = buildMentionHighlightModel({
+      document,
+      concepts,
+      disabledGroups: Object.keys(all.groupColorByName),
+    });
+    expect(mentionSegments(allOff)).toHaveLength(mentionSegments(all).length);
+    expect(mentionSegments(allOff).every((segment) => segment.isGreyed)).toBe(true);
+
+    const sideOff = buildMentionHighlightModel({ document, concepts, disabledGroups: ["Side"] });
+    mentionSegments(sideOff).forEach((segment) => {
+      const hasEnabledMention = segment.mentions.some((mention) => mention.group !== "Side");
+      expect(segment.isGreyed).toBe(!hasEnabledMention);
+    });
+  });
+
+  test("concepts are listed by family, alphabetically, and in data order inside a family", () => {
+    const rows = buildConceptRows(patient.documents[0], patient.concepts);
+    const order = patient.concepts.map((concept) => concept.id);
+    const families = [...new Set(rows.map((row) => row.family))];
+    expect(families).toEqual([
+      "Anatomy",
+      "Attribute",
+      "Disorder",
+      "Finding",
+      "Intervention",
+      "Severity",
+    ]);
+    families.forEach((family) => {
+      const positions = rows
+        .filter((row) => row.family === family)
+        .map((row) => order.indexOf(row.conceptId));
+      expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    });
+  });
+
+  test("a concept is negated when the concept itself is, whatever its mentions belong to", () => {
+    const negated = (index) =>
+      buildConceptRows(patient.documents[index], patient.concepts)
+        .filter((row) => row.negated)
+        .map((row) => row.label);
+    expect(negated(0)).toHaveLength(12);
+    expect(negated(0)).toContain("Mass");
+    expect(negated(8)).toContain("Lymph Node");
+    expect(negated(9)).toContain("Lymph Node");
+  });
+
+  test("the By Concept histogram counts every concept of the note", () => {
+    const document = patient.documents[0];
+    const { mentionRecords, conceptRows } = buildMentionHighlightModel({
+      document,
+      concepts: patient.concepts,
+    });
+    const total = buildConfidenceHistogram({ mentionRecords, conceptRows })
+      .flatMap((bucket) => Object.values(bucket.byConcept))
+      .reduce((sum, count) => sum + count, 0);
+    expect(conceptRows).toHaveLength(62);
+    expect(total).toBe(62);
+  });
+
+  test("selection does not filter", () => {
     const document = patient.documents[0];
     const all = buildMentionHighlightModel({ document, concepts: patient.concepts });
-    const group = all.mentionRecords[0].group;
-    const other = all.mentionRecords.find((record) => record.group !== group).group;
-    const only = buildMentionHighlightModel({ document, concepts: patient.concepts, enabledGroups: [other] });
-    const shown = new Set(
-      only.segments.flatMap((segment) => (segment.mentions || []).map((mention) => mention.group))
-    );
-    expect([...shown]).toEqual([other]);
     const selected = buildMentionHighlightModel({
       document,
       concepts: patient.concepts,
@@ -139,7 +198,7 @@ describe("concept confidence", () => {
         { mentionId: "m1", conceptId: "c1", group: "Finding", confidence: 0.95, conceptConfidence: 0.15 },
         { mentionId: "m2", conceptId: "c1", group: "Finding", confidence: 0.5, conceptConfidence: 0.15 },
       ],
-      conceptRows: [{ conceptId: "c1", group: "Finding" }],
+      conceptRows: [{ conceptId: "c1", group: "Finding", conceptConfidence: 0.15 }],
     });
     expect(histogram[1].byConcept.Finding).toBe(1);
     expect(histogram[9].byConcept.Finding).toBe(0);
@@ -152,5 +211,40 @@ describe("concept confidence", () => {
         .segments.filter((segment) => segment.isGreyed).length;
     expect(greyed("byMention")).toBe(1);
     expect(greyed("byConcept")).toBe(2);
+  });
+
+  test("an overlap takes the concept with the highest confidence in the active mode", () => {
+    const overlap = {
+      text: "aaaa",
+      mentions: [
+        { id: "m1", begin: 0, end: 4, confidence: 90 },
+        { id: "m2", begin: 0, end: 4, confidence: 40 },
+      ],
+    };
+    const concepts = [
+      { id: "c1", dpheGroup: "Side", mentionIds: ["m1"], confidence: 30 },
+      { id: "c2", dpheGroup: "Mass", mentionIds: ["m2"], confidence: 80 },
+    ];
+    const top = (confidenceMode) =>
+      buildMentionHighlightModel({ document: overlap, concepts, confidenceMode }).segments[0];
+    expect(top("byMention").mention.conceptId).toBe("c1");
+    expect(top("byConcept").mention.conceptId).toBe("c2");
+    expect(top("byConcept").mentions).toHaveLength(2);
+  });
+
+  test("a mention of two concepts follows the one whose group is on", () => {
+    const shared = { text: "aaaa", mentions: [{ id: "m1", begin: 0, end: 4, confidence: 50 }] };
+    const concepts = [
+      { id: "c1", dpheGroup: "Side", mentionIds: ["m1"], confidence: 90 },
+      { id: "c2", dpheGroup: "Mass", mentionIds: ["m1"], confidence: 70 },
+    ];
+    const segment = (options) =>
+      buildMentionHighlightModel({ document: shared, concepts, confidenceMode: "byConcept", ...options })
+        .segments[0];
+    expect(segment({}).mention.conceptId).toBe("c1");
+    expect(segment({ disabledGroups: ["Side"] }).mention.conceptId).toBe("c2");
+    expect(segment({ disabledGroups: ["Side"] }).isGreyed).toBe(false);
+    expect(segment({ disabledGroups: ["Side"], minConfidence: 0.8 }).isGreyed).toBe(true);
+    expect(segment({ disabledGroups: ["Side", "Mass"] }).isGreyed).toBe(true);
   });
 });

@@ -191,7 +191,7 @@ function normalizePatientConfidenceThreshold(value) {
   if (!Number.isFinite(numericValue)) {
     return 0;
   }
-  return Math.min(100, Math.max(0, Math.round(numericValue / 5) * 5));
+  return Math.min(100, Math.max(0, Math.round(numericValue)));
 }
 
 async function loadPatientOmopDetails(patientId) {
@@ -501,6 +501,15 @@ export default function EmbeddedPatientView({ patientId = "" }) {
     [patientSummarySections, patientData, reportById]
   );
 
+  // Picking a fact or a summary item selects its concepts once. The viewer does not re-apply
+  // them, so what the user selects afterwards stands when the next document opens.
+  const selectConceptsOf = useCallback((selection) => {
+    const conceptIds = Array.isArray(selection?.conceptIds) ? selection.conceptIds : [];
+    if (conceptIds.length > 0) {
+      setTimelineConceptIds(conceptIds);
+    }
+  }, []);
+
   const handleSelectDocumentFromTimeline = useCallback(
     (docId) => {
       const normalizedDocId = String(docId || "").trim();
@@ -536,6 +545,9 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         (r) => String(r?.id || "").trim() === normalizedDocId
       );
 
+      // A linked document is opened for the fact, so select the fact's concepts again.
+      selectConceptsOf(factSelection);
+
       const { cancerIndex, tumorIndex } = resolveCancerTumorIndex(
         factSelection?.cancerId,
         factSelection?.tumorId
@@ -552,7 +564,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         documentDate: String(report?.formattedDate || "").trim() || null,
       });
     },
-    [factSelection, timelineData, resolveCancerTumorIndex]
+    [factSelection, timelineData, resolveCancerTumorIndex, selectConceptsOf]
   );
 
   // Open a specific source document for a summary item. Summary selections and
@@ -567,6 +579,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
 
       setFactSelection(null);
       setSummarySelection(selection);
+      selectConceptsOf(selection);
       setSelectedDocumentId(normalizedDocId);
       setIsDocumentDrawerOpen(Boolean(normalizedDocId));
 
@@ -590,7 +603,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         documentDate: String(report?.formattedDate || "").trim() || null,
       });
     },
-    [timelineData]
+    [timelineData, selectConceptsOf]
   );
 
   // Single-source findings: open their one source document on click, toggling
@@ -638,6 +651,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
     setSummarySelection(null);
     const nextSelection = resolveFactSelection(patientData, normalizedFactId);
     setFactSelection(nextSelection);
+    selectConceptsOf(nextSelection);
 
     if (nextSelection?.documentIds?.length > 0) {
       const firstDocId = String(nextSelection.documentIds[0] || "").trim();
@@ -1083,10 +1097,10 @@ export default function EmbeddedPatientView({ patientId = "" }) {
       </Box>
 
       <PatientDocumentDrawer
+        key={patientData?.patientId || patientId}
         open={isDocumentDrawerOpen && Boolean(selectedDocument)}
         document={selectedDocument}
         concepts={patientData.concepts}
-        factSelection={activeSelection}
         selectionContext={selectionContext}
         onClose={handleCloseDocument}
         confidenceThreshold={viewerConfidenceThreshold}

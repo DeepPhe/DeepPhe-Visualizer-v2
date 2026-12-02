@@ -117,8 +117,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of vertical space above the fold on a wide screen
 - Responsive layout improvements for smaller screens across the patient view
 - Faster filter counting and patient-detail loading
+- **Document Viewer**: By Concept is the default; the threshold moves in 1% steps; concepts are
+  listed by family; a red ⊘ marks negated concepts; text of a switched-off group turns grey
+  instead of losing its highlight; overlapping mentions take the color of the highest confidence
+  in the active mode; the mention tooltip shows that confidence; tab, mode and group choices are
+  kept for the patient; clicking a mention or concept no longer scrolls the text
 
 ### Fixed
+- **Document Viewer**: concepts that share mentions are counted in the By Concept histogram and
+  show their mention confidence; a picked fact no longer replaces a later selection when the next
+  document opens; the concept tooltip no longer covers neighbouring concepts; concept and
+  mention tooltips let clicks through to the text under them
 - Returning visitors kept a stale Event Timeline or demographics file for up to a
   year after a redeploy; both files are now revalidated on load
 - **Event Timeline** was empty against any DeepPhe run other than the one its data

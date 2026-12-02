@@ -156,7 +156,7 @@ function normalizePatientConfidenceThreshold(value) {
   if (!Number.isFinite(numericValue)) {
     return 0;
   }
-  return Math.min(100, Math.max(0, Math.round(numericValue / 5) * 5));
+  return Math.min(100, Math.max(0, Math.round(numericValue)));
 }
 
 function getPatientIdFromSearchParams(searchParams) {
@@ -348,6 +348,15 @@ export default function PatientView() {
     setConfidenceThreshold(normalizePatientConfidenceThreshold(nextValue));
   }, []);
 
+  // Picking a fact or a summary item selects its concepts once. The viewer does not re-apply
+  // them, so what the user selects afterwards stands when the next document opens.
+  const selectConceptsOf = useCallback((selection) => {
+    const conceptIds = toArray(selection?.conceptIds);
+    if (conceptIds.length > 0) {
+      setTimelineConceptIds(conceptIds);
+    }
+  }, []);
+
   const loadPatientById = useCallback(
     async (patientId) => {
       const normalizedPatientId = String(patientId || "").trim();
@@ -449,6 +458,9 @@ export default function PatientView() {
         (r) => String(r?.id || "").trim() === normalizedDocId
       );
 
+      // A linked document is opened for the fact, so select the fact's concepts again.
+      selectConceptsOf(factSelection);
+
       const { cancerIndex, tumorIndex } = resolveCancerTumorIndex(
         factSelection?.cancerId,
         factSelection?.tumorId
@@ -465,7 +477,7 @@ export default function PatientView() {
         documentDate: String(report?.formattedDate || "").trim() || null,
       });
     },
-    [factSelection, timelineData, resolveCancerTumorIndex]
+    [factSelection, timelineData, resolveCancerTumorIndex, selectConceptsOf]
   );
 
   const handleFactSelect = (factId) => {
@@ -483,6 +495,7 @@ export default function PatientView() {
     setSummarySelection(null);
     const nextSelection = resolveFactSelection(patientData, normalizedFactId);
     setFactSelection(nextSelection);
+    selectConceptsOf(nextSelection);
 
     if (nextSelection?.documentIds?.length > 0) {
       const firstDocId = String(nextSelection.documentIds[0] || "").trim();
@@ -514,6 +527,7 @@ export default function PatientView() {
 
       setFactSelection(null);
       setSummarySelection(selection);
+      selectConceptsOf(selection);
       setSelectedDocumentId(normalizedDocId);
       setIsDocumentDrawerOpen(Boolean(normalizedDocId));
 
@@ -536,7 +550,7 @@ export default function PatientView() {
         documentDate: String(report?.formattedDate || "").trim() || null,
       });
     },
-    [timelineData]
+    [timelineData, selectConceptsOf]
   );
 
   const handleSelectSummaryItem = useCallback(
@@ -787,10 +801,10 @@ export default function PatientView() {
               </Stack>
 
               <PatientDocumentDrawer
+                key={loadedPatientTimelineId}
                 open={isDocumentDrawerOpen && Boolean(selectedDocument)}
                 document={selectedDocument}
                 concepts={patientData.concepts}
-                factSelection={activeSelection}
                 selectionContext={selectionContext}
                 onClose={handleCloseDocument}
                 confidenceThreshold={viewerConfidenceThreshold}
