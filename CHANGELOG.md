@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Document Viewer**: selecting a concept outlines its mentions and chip in black
+  instead of filtering (nothing is selected when a document opens); mentions below the
+  confidence threshold stay in the text in grey and clickable; the viewer starts at 0%
+  confidence with its own threshold, separate from the Patient Summary slider; By Mention /
+  By Concept now drives the greying (and the histogram) using the concept's own confidence;
+  the Group Filter also removes unchecked groups from the Concept List; each concept shows
+  document and patient mention counts, concept confidence and group (tooltip and a scrollable
+  detail under the list); overlapping mentions are all highlighted (the text is split at
+  every mention boundary, the tooltip lists every covering mention, Shift-click selects them
+  all); a draggable, keyboard-operable divider between the concept column and the text
+  (md and wider; double-click resets)
 - **Event Timeline** panel on the patient view: temporal relations packed into
   overlap-free lanes by Finding, Disease, Stage/Grade, and Treatment, with
   relation-specific end caps (On / Overlaps / After / Before), a per-lane
