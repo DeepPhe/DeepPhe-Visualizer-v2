@@ -179,11 +179,29 @@ export function findDocumentIdsForConceptIds(documents = [], concepts = [], conc
     .filter(Boolean);
 }
 
+// The original viewer paints its colours at 65% over white. This is the same colour, opaque, so it
+// looks alike on every theme and its text contrast can be computed.
+const HIGHLIGHT_OPACITY = 0.65;
+
+export function fadeHighlightColor(hexColor) {
+  const channels = hexColor
+    .slice(1)
+    .match(/../g)
+    .map((channel) =>
+      Math.round(parseInt(channel, 16) * HIGHLIGHT_OPACITY + 255 * (1 - HIGHLIGHT_OPACITY))
+        .toString(16)
+        .padStart(2, "0")
+    );
+  return `#${channels.join("")}`;
+}
+
 export function buildGroupColorByName(concepts = []) {
   const groupNames = [...new Set(normalizeArray(concepts).map((concept) => getGroupName(concept)))];
 
   return groupNames.reduce((accumulator, groupName) => {
-    accumulator[groupName] = GROUP_COLOR_BY_NAME[groupName] || DEFAULT_GROUP_COLOR;
+    accumulator[groupName] = fadeHighlightColor(
+      GROUP_COLOR_BY_NAME[groupName] || DEFAULT_GROUP_COLOR
+    );
     return accumulator;
   }, {});
 }
@@ -530,8 +548,6 @@ export function flattenMentionRanges(documentText = "", records = []) {
       end: nextPoint,
       mention: covering[0],
       mentions: covering,
-      // Mentions whose (clamped) last character is in this segment.
-      endingMentions: active.filter((range) => range.end === nextPoint).map((range) => range.record),
     });
     cursor = nextPoint;
   });

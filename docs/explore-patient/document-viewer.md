@@ -42,7 +42,7 @@ The **Concept List** tab lists the concepts found in the current note and drives
 - Concepts are listed by **family** (Anatomy, Attribute, Device, Disorder, Finding, Intervention, Severity). **Group by label** shows one list; **Group by type** puts a heading on each family.
 - Select one or more concept **chips** to outline their mentions in the text; **Clear** removes the selection. The other concepts keep their colors.
 - Click a highlighted **text mention** to toggle its concept on or off. The text does not move when you do.
-- A **negated** concept (recorded as absent) has a red **⊘** before its name.
+- A **negated** concept (recorded as absent) has a red **⊘** before its name, and its mentions in the text have one at their top right corner.
 - Hover a mention for its details — the **concept**, **group**, **confidence** (of the concept or the mention, whichever the Confidence Filter uses), and its **negated**, **uncertain**, and **historic** status.
 - Where mentions overlap, the color is that of the one with the highest confidence.
 
