@@ -12,10 +12,10 @@ describe("documentMentions utilities", () => {
       { id: "c4" },
     ]);
 
-    expect(groupColorByName.Neoplasm).toBe("#96e7ac");
-    expect(groupColorByName["Imaging Device"]).toBe("#785ef0");
-    expect(groupColorByName["Unexpected Group"]).toBe("#e0e0e0");
-    expect(groupColorByName.Unknown).toBe("#e0e0e0");
+    expect(groupColorByName.Neoplasm).toBe("#bbefc9");
+    expect(groupColorByName["Imaging Device"]).toBe("#a796f5");
+    expect(groupColorByName["Unexpected Group"]).toBe("#ebebeb");
+    expect(groupColorByName.Unknown).toBe("#ebebeb");
   });
 
   test("buildConfidenceHistogram returns 10 buckets with byMention and byConcept counts", () => {

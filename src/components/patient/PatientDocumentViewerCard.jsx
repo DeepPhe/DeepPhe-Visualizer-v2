@@ -41,11 +41,12 @@ import {
   buildConfidenceHistogram,
   buildDocumentMentionData,
   buildMentionHighlightModel,
+  fadeHighlightColor,
 } from "../../utils/patientView/documentMentions";
 import { getReadableTextColor } from "../../utils/colorContrast";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 
-const DEFAULT_GROUP_COLOR = "#e0e0e0";
+const DEFAULT_GROUP_COLOR = fadeHighlightColor("#e0e0e0");
 // One shared box for the "Concepts in Document" header controls (toggle + buttons) so they
 // are the same height, never wrap their label, and ignore per-theme padding overrides.
 const CONCEPT_HEADER_CONTROL_SX = {
@@ -58,7 +59,8 @@ const CONCEPT_HEADER_CONTROL_SX = {
   whiteSpace: "nowrap",
   textTransform: "none",
 };
-const GREYED_MENTION_COLOR = "#e0e0e0";
+// "lightgrey", as in the original viewer.
+const GREYED_MENTION_COLOR = "#d3d3d3";
 // Concept column / text divider (md+).
 const COLUMN_DIVIDER_WIDTH = 14;
 const COLUMN_DEFAULT_PERCENT = 100 / 3;
@@ -102,13 +104,13 @@ const GROUP_FAMILY_RANK = GROUP_FAMILY_ORDER.reduce((accumulator, familyName, in
 }, {});
 
 const GROUP_FAMILY_COLOR = {
-  Anatomy: "#99E6E6",
-  Device: "#785ef0",
-  Finding: "#ffbcdd",
-  Disorder: "#7fce94",
-  Severity: "#ff8712",
-  Attribute: "#ffef00",
-  Intervention: "#ca99f4",
+  Anatomy: fadeHighlightColor("#99E6E6"),
+  Device: fadeHighlightColor("#785ef0"),
+  Finding: fadeHighlightColor("#ffbcdd"),
+  Disorder: fadeHighlightColor("#7fce94"),
+  Severity: fadeHighlightColor("#ff8712"),
+  Attribute: fadeHighlightColor("#ffef00"),
+  Intervention: fadeHighlightColor("#ca99f4"),
 };
 
 function clamp(value, minValue, maxValue) {
@@ -1014,7 +1016,9 @@ const MentionText = React.memo(function MentionText({
           : segment.isGreyed
           ? ". Below confidence threshold"
           : "";
-        const negatedEndings = segment.endingMentions.filter((item) => item.negated).length;
+        // As in the original viewer: one mark on every piece a negated mention covers.
+        const isNegated =
+          segment.text.trim() !== "" && segment.mentions.some((item) => item.negated);
         const coveringConceptIds = toConceptIds(
           segment.mentions.flatMap((item) => [item.conceptId, ...item.conceptIds])
         );
@@ -1099,22 +1103,25 @@ const MentionText = React.memo(function MentionText({
                 .join(". ")}${greyedLabel}`}
             >
               {segment.text}
-              {negatedEndings > 0 ? (
+              {isNegated ? (
                 <Box
                   component="span"
                   aria-hidden
                   data-negation-mark=""
                   sx={{
+                    // Placed from the bottom right, so on a wrapped mention it follows the last line.
                     position: "absolute",
-                    top: -6,
-                    right: -5,
-                    color: "error.main",
-                    fontSize: 10,
+                    bottom: "0.7em",
+                    right: -7,
+                    color: NEGATED_MARK_COLOR,
+                    fontSize: 13,
                     fontWeight: 700,
                     lineHeight: 1,
+                    pointerEvents: "none",
+                    zIndex: 1,
                   }}
                 >
-                  {"°".repeat(negatedEndings)}
+                  ⊘
                 </Box>
               ) : null}
             </Box>

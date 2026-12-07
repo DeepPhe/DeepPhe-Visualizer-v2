@@ -10,6 +10,7 @@ import {
 import {
   DEFAULT_GROUP_COLOR,
   GROUP_COLOR_BY_NAME,
+  fadeHighlightColor,
 } from "../patientView/documentMentions";
 
 const EFFECTIVE_THEME_BACKGROUNDS = {
@@ -60,7 +61,7 @@ describe("WCAG color contrast", () => {
   });
 
   it("selects readable foregrounds for all document concept colors", () => {
-    [DEFAULT_GROUP_COLOR, ...Object.values(GROUP_COLOR_BY_NAME)].forEach((backgroundColor) => {
+    [DEFAULT_GROUP_COLOR, ...Object.values(GROUP_COLOR_BY_NAME)].map(fadeHighlightColor).forEach((backgroundColor) => {
       const foregroundColor = getReadableTextColor(backgroundColor);
 
       expect(getSafeContrastRatio(foregroundColor, backgroundColor)).toBeGreaterThanOrEqual(

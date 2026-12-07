@@ -117,6 +117,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of vertical space above the fold on a wide screen
 - Responsive layout improvements for smaller screens across the patient view
 - Faster filter counting and patient-detail loading
+- **Document Viewer**: negated text has a red ⊘ instead of a small °, on every piece a negated
+  mention covers; highlight, chip and legend colors are lighter, as in the original viewer
 - **Document Viewer**: By Concept is the default; the threshold moves in 1% steps; concepts are
   listed by family; a red ⊘ marks negated concepts; text of a switched-off group turns grey
   instead of losing its highlight; overlapping mentions take the color of the highest confidence

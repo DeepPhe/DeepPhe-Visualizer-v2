@@ -39,8 +39,6 @@ describe("flattenMentionRanges", () => {
       [6, 9],
     ]);
     expect(mentionSegments[1].mentions.map((mention) => mention.mentionId).sort()).toEqual(["a", "b", "c"]);
-    expect(mentionSegments[0].endingMentions).toEqual([]);
-    expect(mentionSegments[2].endingMentions.map((mention) => mention.mentionId)).toEqual(["b"]);
   });
 
   test("top mention: coloured, then higher active confidence, then later concept, then later mention", () => {

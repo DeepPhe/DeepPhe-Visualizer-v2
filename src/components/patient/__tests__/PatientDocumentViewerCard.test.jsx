@@ -153,7 +153,7 @@ describe("PatientDocumentViewerCard", () => {
     expect(mentions.length).toBe(2);
     expect(mentions[0].hasAttribute("data-greyed")).toBe(false);
     expect(mentions[1].getAttribute("data-greyed")).toBe("true");
-    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(224, 224, 224)");
+    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(211, 211, 211)");
     act(() => {
       mentions[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -247,11 +247,12 @@ describe("PatientDocumentViewerCard", () => {
       <PatientDocumentViewerCard document={doc} concepts={concepts} />
     );
     const nodes = [...container.querySelectorAll('[role="button"][aria-label^="Mention "]')];
-    expect(nodes.map((node) => node.textContent.replace(/°/g, ""))).toEqual(["left ", "breast", " mass"]);
+    expect(nodes.map((node) => node.textContent.replace(/⊘/g, ""))).toEqual(["left ", "breast", " mass"]);
     expect(nodes[1].getAttribute("aria-label")).toContain("Left Breast");
     expect(nodes[1].getAttribute("aria-label")).toContain("Breast Mass");
-    // Negation mark once, on the last piece of mention "a" only.
-    expect(container.querySelectorAll("[data-negation-mark]").length).toBe(1);
+    // One negation mark on each piece of the negated mention "a", none on the rest of "b".
+    expect(container.querySelectorAll("[data-negation-mark]").length).toBe(2);
+    expect(nodes[0].querySelector("[data-negation-mark]")).not.toBeNull();
     expect(nodes[1].querySelector("[data-negation-mark]")).not.toBeNull();
     // Shift-click selects every covering concept.
     act(() => {
