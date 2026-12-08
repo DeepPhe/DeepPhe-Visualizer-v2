@@ -15,6 +15,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined";
 import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
 import { THEME_STORAGE_KEY, getThemeByKey } from "../themes";
+import { BOTTOM_DOCK_VAR } from "../hooks/useBottomDockOffset";
 
 // The endpoint is provided by the deployment (e.g. the demo's viz-server), not
 // the app itself. On deployments without it the POST simply fails and the user
@@ -92,8 +93,11 @@ function FeedbackWidget() {
       <Box
         sx={{
           position: "fixed",
-          bottom: 24,
+          // 24px from the bottom, or 12px above the patient drawer when one is
+          // docked there (see useBottomDockOffset).
+          bottom: `max(24px, calc(var(${BOTTOM_DOCK_VAR}, 0px) + 12px))`,
           right: 24,
+          transition: "bottom 0.2s ease",
           zIndex: (muiTheme) => muiTheme.zIndex.speedDial,
           display: "flex",
           gap: 1.5,

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, IconButton, Paper, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -9,6 +9,7 @@ import RemoveIcon from "@mui/icons-material/Remove";
 import EmbeddedPatientView from "../../components/EmbeddedPatientView";
 import PatientGrid from "../../components/PatientGrid";
 import { getOverlaySurface } from "../../utils/colorContrast";
+import useBottomDockOffset from "../../hooks/useBottomDockOffset";
 
 export default function PatientDrawer({
   isVisible = false,
@@ -35,6 +36,11 @@ export default function PatientDrawer({
   setIsExpanded = undefined,
   setIsMaximized = undefined,
 }) {
+  // Lift the Feedback and Report a bug buttons above this drawer. Not when
+  // maximized: the drawer then fills the window and there is no room above it.
+  const dockRef = useRef(null);
+  useBottomDockOffset(dockRef, isVisible && !isMaximized);
+
   if (!isVisible) {
     return null;
   }
@@ -44,6 +50,7 @@ export default function PatientDrawer({
 
   return (
     <Box
+      ref={dockRef}
       sx={{
         position: "fixed",
         left: isMaximized ? { xs: 4, md: 16 } : { xs: 4, md: 16, lg: "5%" },
