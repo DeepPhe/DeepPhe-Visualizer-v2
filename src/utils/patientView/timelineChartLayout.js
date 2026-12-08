@@ -1,4 +1,5 @@
 import { parseDocumentDate } from "./normalizePatientPayload";
+import { formatDisplayDate } from "./displayDate";
 
 export const EPISODE_ORDER = [
   "Medical Decision-making",
@@ -65,15 +66,12 @@ function normalizeEpisodeLabel(episodeValue) {
   return rawLabel;
 }
 
+// Shown to the reader: the patient view's one date format, "Jan 23, 2010".
 function formatDateLabel(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return "Unknown";
   }
-
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, "0");
-  const day = `${date.getDate()}`.padStart(2, "0");
-  return `${year}/${month}/${day}`;
+  return formatDisplayDate(date);
 }
 
 function formatDateTimeLabel(date) {

@@ -30,6 +30,7 @@ import {
 } from "../../utils/patientView/timelineViewport";
 import { clientXToSvgX } from "../../hooks/useTimelineViewport";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
+import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import {
   COMPACT_TIMELINE_WIDTH,
@@ -526,6 +527,15 @@ export default function PatientDocumentsCard({
   const handlePointerDown = (event) => {
     handlePlotPointerDown(event, { clientToX: clientToSvgX, plotWidth });
   };
+
+  // Pinch or Ctrl/Cmd + wheel zooms at the pointer; a sideways swipe pans.
+  useTimelinePlotWheel({
+    targetRef: svgRef,
+    viewport,
+    setViewport,
+    getPlotGeometry: (clientX) =>
+      plotGeometryFromSvg(svgRef.current, clientX, { plotLeft, plotWidth }),
+  });
 
   const handleSelectPoint = (documentId) => {
     if (consumeDragClick()) {

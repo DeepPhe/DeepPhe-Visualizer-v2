@@ -20,6 +20,7 @@ import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getPatientSectionChrome, SECTION_RADIUS } from "./patient/patientSectionChrome";
 import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../constants/uiExplanations";
+import { formatDisplayDate } from "../utils/patientView/displayDate";
 
 /**
  * @typedef {Object} SelectionContext
@@ -423,13 +424,13 @@ export default function EmbeddedPatientView({ patientId = "" }) {
 
     return [
       getKnownValue(demographics?.firstEncounterDate)
-        ? { label: "First Encounter", value: getKnownValue(demographics?.firstEncounterDate) }
+        ? { label: "First Encounter", value: formatDisplayDate(getKnownValue(demographics?.firstEncounterDate)) }
         : null,
       getKnownValue(demographics?.lastEncounterDate)
-        ? { label: "Last Encounter", value: getKnownValue(demographics?.lastEncounterDate) }
+        ? { label: "Last Encounter", value: formatDisplayDate(getKnownValue(demographics?.lastEncounterDate)) }
         : null,
       getKnownValue(demographics?.birthDate)
-        ? { label: "Birth Date", value: getKnownValue(demographics?.birthDate) }
+        ? { label: "Birth Date", value: formatDisplayDate(getKnownValue(demographics?.birthDate)) }
         : null,
       genderValue ? { label: "Gender", value: genderValue } : null,
       ageAtDxValue ? { label: "Age at Dx", value: ageAtDxValue } : null,

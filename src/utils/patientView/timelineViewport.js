@@ -495,3 +495,52 @@ export function computeOverviewStripLayout({ rowCount = 1, compact = false } = {
 export function getMiniRowY(layout, rowIndex) {
   return layout.bandTop + rowIndex * (layout.miniRowHeight + layout.miniRowGap);
 }
+
+// Wheel and trackpad input. Browsers report a trackpad pinch as a wheel event
+// with ctrlKey set; a mouse wheel with Ctrl or Cmd held looks the same. Line-
+// and page-mode deltas (some mice, Firefox) are scaled to pixels first.
+const WHEEL_LINE_PX = 16;
+const WHEEL_PAGE_PX = 800;
+// Zoom factor per pixel of wheel delta: a 100px wheel notch zooms by ~1.65x,
+// a gentle pinch by a few percent per event.
+const WHEEL_ZOOM_SENSITIVITY = 0.005;
+const WHEEL_MAX_STEP = ZOOM_STEP;
+
+function wheelDeltaToPixels(delta, deltaMode) {
+  const value = Number(delta) || 0;
+  if (deltaMode === 1) return value * WHEEL_LINE_PX;
+  if (deltaMode === 2) return value * WHEEL_PAGE_PX;
+  return value;
+}
+
+/**
+ * The viewport after one wheel event over a timeline plot, or null when the
+ * event should be left to the page (plain vertical scrolling).
+ *
+ * - Pinch, or Ctrl/Cmd + wheel: zoom, keeping the date under the pointer
+ *   (`anchorFraction` of the plot, 0 = left edge) in place.
+ * - Sideways swipe, or Shift + wheel: pan a zoomed chart; `plotWidthPx` is the
+ *   plot's on-screen width, so the dates follow the fingers.
+ */
+export function viewportFromWheel(viewport, wheel = {}, { anchorFraction = 0.5, plotWidthPx = 0 } = {}) {
+  const current = normalizeViewport(viewport);
+  const deltaX = wheelDeltaToPixels(wheel.deltaX, wheel.deltaMode);
+  const deltaY = wheelDeltaToPixels(wheel.deltaY, wheel.deltaMode);
+
+  if (wheel.ctrlKey || wheel.metaKey) {
+    if (!deltaY) return current;
+    const rawFactor = Math.exp(-deltaY * WHEEL_ZOOM_SENSITIVITY);
+    const factor = Math.min(WHEEL_MAX_STEP, Math.max(1 / WHEEL_MAX_STEP, rawFactor));
+    return zoomViewport(current, factor, anchorFraction);
+  }
+
+  const horizontal = wheel.shiftKey && !deltaX ? deltaY : deltaX;
+  const isHorizontalGesture = wheel.shiftKey || Math.abs(deltaX) > Math.abs(deltaY);
+  if (!isHorizontalGesture || !horizontal || !isViewportZoomed(current) || !(plotWidthPx > 0)) {
+    return null;
+  }
+  return {
+    zoom: current.zoom,
+    panRatio: clampPanRatio(current.panRatio + horizontal / (plotWidthPx * current.zoom), current.zoom),
+  };
+}

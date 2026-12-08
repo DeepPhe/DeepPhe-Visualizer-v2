@@ -161,7 +161,7 @@ describe("EventRelationTimelineCard", () => {
       // Group labels count merged spans, in the alpha's "Group (n):" form.
       expect(container.textContent).toContain("Finding (2):");
       expect(container.textContent).toContain("Treatment (1):");
-      expect(container.textContent).toContain("3 relations drawn as 3 spans");
+      expect(container.textContent).toContain("3 relations, one bar each");
       // Alpha colouring: green marks, red reserved for negation.
       const negatedMark = container.querySelector(
         '[data-negated="true"] .relation-icon'
@@ -594,7 +594,7 @@ describe("EventRelationTimelineCard", () => {
         container.querySelector('[data-negated="false"] .relation-icon').getAttribute("stroke-dasharray")
       ).toBeNull();
       expect(container.textContent).toContain("Negated");
-      expect(container.textContent).toContain("relations drawn as");
+      expect(container.textContent).toMatch(/relations?(, one bar each| on \d+ bars?)/);
       expect(container.textContent).toContain("Showing the full range:");
       // Zoom in/out read as + and -, not two near-identical magnifiers.
       expect(container.querySelector('button[aria-label="Zoom in event timeline"] svg')

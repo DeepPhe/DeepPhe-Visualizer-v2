@@ -367,11 +367,15 @@ export function buildEventRelationHeatmap(spans = [], xScale) {
 }
 
 /**
- * Age axis derived from the patient's date of birth: the two domain edges carry
- * the patient's age there, and every birthday inside the domain gets a tick.
+ * Age axis derived from the patient's date of birth: every birthday inside the
+ * domain gets a tick labelled with the age reached, and a domain edge carries
+ * the patient's age there unless a birthday tick already shows that number.
  * Returns `available: false` when no birth date is known -- the alpha showed a
  * hardcoded 53..56 in that case, which contradicts the loaded record.
  */
+// Closest an edge age label may sit to a birthday tick label, in pixels.
+export const AGE_LABEL_MIN_GAP_PX = 28;
+
 export function computeEventRelationAgeAxis(domain, xScale, birthDate = null) {
   const empty = { available: false, encounters: [], interiors: [] };
 
@@ -416,5 +420,15 @@ export function computeEventRelationAgeAxis(domain, xScale, birthDate = null) {
     }
   }
 
-  return { available: true, startAge, endAge, encounters, interiors };
+  // An edge label never repeats a birthday tick's number (the age at the right
+  // edge is always the age reached on the last birthday before it), and it
+  // gives way to a birthday tick close enough for the two labels to collide.
+  const shownAges = new Set(interiors.map((tick) => tick.age));
+  const edges = encounters.filter(
+    (edge) =>
+      !shownAges.has(edge.age) &&
+      interiors.every((tick) => Math.abs(tick.x - edge.x) >= AGE_LABEL_MIN_GAP_PX)
+  );
+
+  return { available: true, startAge, endAge, encounters: edges, interiors };
 }

@@ -4,6 +4,7 @@ import {
   describeDifferingCount,
   describeDocumentCount,
   describeFilterRowCount,
+  describeRelationBars,
 } from "../uiExplanations";
 
 describe("uiExplanations", () => {
@@ -28,5 +29,15 @@ describe("uiExplanations", () => {
   it("says where each demographics field comes from", () => {
     expect(DEMOGRAPHIC_FIELD_EXPLANATIONS["First Encounter"]).toContain("earliest document");
     expect(DEMOGRAPHIC_FIELD_EXPLANATIONS["Age at Dx"]).toContain("not computed");
+  });
+});
+
+describe("describeRelationBars", () => {
+  it("says plainly when relations share bars", () => {
+    expect(describeRelationBars(56, 34)).toBe(
+      "56 relations on 34 bars: relations in the same row with the same start and end dates share a bar"
+    );
+    expect(describeRelationBars(3, 3)).toBe("3 relations, one bar each");
+    expect(describeRelationBars(1, 1)).toBe("1 relation, one bar each");
   });
 });

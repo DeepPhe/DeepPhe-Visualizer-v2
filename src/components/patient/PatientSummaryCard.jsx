@@ -19,6 +19,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import { alpha, useTheme } from "@mui/material/styles";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import { fadeSurface } from "../../utils/colorContrast";
+import { formatDisplayDate } from "../../utils/patientView/displayDate";
 
 // Normalized 0–1 confidence → rounded percentage for display; "—" when absent.
 function formatConfidencePercent(value) {
@@ -623,7 +624,7 @@ export default function PatientSummaryCard({
           const isActive = Boolean(selectedDocumentId) && documentId === selectedDocumentId;
           const confidenceLabel = formatConfidencePercent(entry?.confidence);
           const metaLabel =
-            [entry?.type, entry?.formattedDate].filter(Boolean).join(" · ") ||
+            [entry?.type, entry?.formattedDate && formatDisplayDate(entry.formattedDate)].filter(Boolean).join(" · ") ||
             String(entry?.document?.name || documentId);
 
           return (
