@@ -38,7 +38,7 @@ describe("patient view presentation", () => {
     localStorage.clear();
   });
 
-  it("opens on the improved view and switches on the radio", () => {
+  it("opens on the Default view and offers only Default and Compact", () => {
     const seen = { current: null };
     const { container, unmount } = renderRoot(
       <PatientViewPresentationProvider>
@@ -50,18 +50,11 @@ describe("patient view presentation", () => {
     expect(seen.current.presentation).toBe(DEFAULT_PATIENT_VIEW_PRESENTATION);
     expect(seen.current.isImproved).toBe(true);
     const radios = container.querySelectorAll('input[type="radio"]');
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(2);
     expect(container.querySelector('[data-testid="patient-view-presentation-improved"]').checked).toBe(
       true
     );
-
-    act(() => {
-      container.querySelector('[data-testid="patient-view-presentation-alpha"]').click();
-    });
-
-    expect(seen.current.presentation).toBe("alpha");
-    expect(seen.current.isAlpha).toBe(true);
-    expect(localStorage.getItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY)).toBe("alpha");
+    expect(container.querySelector('[data-testid="patient-view-presentation-alpha"]')).toBeNull();
 
     unmount();
   });
@@ -95,25 +88,36 @@ describe("patient view presentation", () => {
     unmount();
   });
 
-  it("remembers the choice for the next visit, and ignores a bad stored value", () => {
-    localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "alpha");
+  it("remembers the choice for the next visit, and ignores a retired or bad stored value", () => {
+    localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "beta");
     const seen = { current: null };
-    const first = renderRoot(
+    const { unmount: unmountFirst } = renderRoot(
       <PatientViewPresentationProvider>
         <Probe seen={seen} />
       </PatientViewPresentationProvider>
     );
-    expect(seen.current.isAlpha).toBe(true);
-    first.unmount();
+    expect(seen.current.isBeta).toBe(true);
+    unmountFirst();
 
-    localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "nonsense");
-    const second = renderRoot(
+    // Alpha is no longer offered; a visitor who had chosen it gets the default.
+    localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "alpha");
+    const { unmount: unmountRetired } = renderRoot(
       <PatientViewPresentationProvider>
         <Probe seen={seen} />
       </PatientViewPresentationProvider>
     );
     expect(seen.current.presentation).toBe(DEFAULT_PATIENT_VIEW_PRESENTATION);
-    second.unmount();
+    expect(seen.current.isAlpha).toBe(false);
+    unmountRetired();
+
+    localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "nonsense");
+    const { unmount: unmountSecond } = renderRoot(
+      <PatientViewPresentationProvider>
+        <Probe seen={seen} />
+      </PatientViewPresentationProvider>
+    );
+    expect(seen.current.presentation).toBe(DEFAULT_PATIENT_VIEW_PRESENTATION);
+    unmountSecond();
   });
 
   it("reports the default for a panel rendered without a provider", () => {
@@ -139,9 +143,7 @@ describe("patient view presentation", () => {
     expect(group).not.toBeNull();
     const label = container.querySelector(`#${group.getAttribute("aria-labelledby")}`);
     expect(label.textContent).toBe("View");
-    expect(container.textContent).toContain("Alpha");
-    expect(container.textContent).toContain("Improved");
-    expect(container.textContent).toContain("Beta");
+    expect(container.textContent).toBe("ViewDefaultCompact");
 
     unmount();
   });

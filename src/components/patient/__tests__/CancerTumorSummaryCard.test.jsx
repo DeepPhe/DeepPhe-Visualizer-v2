@@ -6,12 +6,6 @@ import CancerTumorSummaryCard from "../CancerTumorSummaryCard";
 import PatientViewPresentationProvider from "../PatientViewPresentationProvider";
 import { PATIENT_VIEW_PRESENTATION_STORAGE_KEY } from "../../../constants/patientViewPresentation";
 
-/** The per-cancer cards are the alpha reading; the matrix is the default. */
-function renderAlpha(element) {
-  localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "alpha");
-  return renderComponent(<PatientViewPresentationProvider>{element}</PatientViewPresentationProvider>);
-}
-
 function renderComponent(element) {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -70,75 +64,6 @@ describe("CancerTumorSummaryCard", () => {
   beforeEach(() => {
     localStorage.clear();
   });
-
-  it("uses a content-height grid while preserving every fact and click behavior", () => {
-    const onFactSelect = jest.fn();
-    const { container, unmount } = renderAlpha(
-      <CancerTumorSummaryCard
-        cancers={cancers}
-        contentAutoHeight
-        onFactSelect={onFactSelect}
-      />
-    );
-
-    const card = container.querySelector('[data-testid="cancer-tumor-summary-card"]');
-    const record = container.querySelector('[data-testid="cancer-summary-record"]');
-    const cancerFactGrid = container.querySelector('[data-testid="cancer-fact-grid"]');
-    const tumorFactGrid = container.querySelector('[data-testid="tumor-fact-grid"]');
-
-    expect(window.getComputedStyle(card).height).toBe("auto");
-    expect(window.getComputedStyle(record).display).toBe("grid");
-    // Fact groups flow and wrap for density rather than sitting in a rigid grid.
-    expect(window.getComputedStyle(cancerFactGrid).display).toBe("flex");
-    expect(window.getComputedStyle(cancerFactGrid).flexWrap).toBe("wrap");
-    expect(window.getComputedStyle(tumorFactGrid).display).toBe("flex");
-    expect(window.getComputedStyle(tumorFactGrid).flexWrap).toBe("wrap");
-    expect(container.textContent).toContain("Cancer 1");
-    expect(container.textContent).toContain("Gene(s)");
-    expect(container.textContent).toContain("TNM");
-    expect(container.textContent).toContain("Tumor 1");
-    expect(container.textContent).toContain("Laterality");
-
-    const locationButton = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent === "Upper-Outer Quadrant of the Breast"
-    );
-    act(() => {
-      locationButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onFactSelect).toHaveBeenCalledWith("c-location");
-
-    unmount();
-  });
-
-  it("exposes an accessible collapse toggle and hides the body when collapsed", () => {
-    const onToggleExpanded = jest.fn();
-    const { container, unmount } = renderAlpha(
-      <CancerTumorSummaryCard
-        cancers={cancers}
-        contentAutoHeight
-        expanded
-        onToggleExpanded={onToggleExpanded}
-        collapsiblePanelId="cancer-panel-body"
-      />
-    );
-
-    const toggle = container.querySelector(
-      'button[aria-label="Collapse Cancer and Tumor Detail section"]'
-    );
-    expect(toggle).not.toBeNull();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle.getAttribute("aria-controls")).toBe("cancer-panel-body");
-    expect(container.querySelector('[data-testid="cancer-summary-record"]')).not.toBeNull();
-    expect(container.querySelector("#cancer-panel-body")).not.toBeNull();
-
-    act(() => {
-      toggle.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(onToggleExpanded).toHaveBeenCalledTimes(1);
-
-    unmount();
-  });
-
 
   describe("improved view", () => {
     const twoCancers = [
@@ -372,35 +297,5 @@ describe("CancerTumorSummaryCard", () => {
     expect(container.querySelector("#cancer-panel-body")).toBeNull();
 
     unmount();
-  });
-
-  it("lays cancer records out in a multi-column grid, with fact details spanning it", () => {
-    const twoCancers = [cancers[0], { ...cancers[0], cancerId: "cancer-2", title: "cancer-2" }];
-    const { container, unmount } = renderAlpha(
-      <CancerTumorSummaryCard
-        cancers={twoCancers}
-        factSelection={{ factId: "c-grade", categoryName: "Grade", prettyName: "Grade 3" }}
-      />
-    );
-
-    try {
-      const grid = container.querySelector("[data-testid='cancer-summary-grid']");
-      expect(grid).not.toBeNull();
-      // Records flow across the panel instead of stacking full-width.
-      expect(getComputedStyle(grid).display).toBe("grid");
-      expect(getComputedStyle(grid).gridTemplateColumns).toContain("auto-fit");
-      expect(
-        container.querySelectorAll("[data-testid='cancer-summary-record']")
-      ).toHaveLength(2);
-
-      // The selected-fact panel is a sibling of the records, so it must span
-      // every column rather than sit in one.
-      const detailsPanel = [...grid.children].find((child) =>
-        child.textContent.includes("Details")
-      );
-      expect(getComputedStyle(detailsPanel).gridColumn).toBe("1/-1");
-    } finally {
-      unmount();
-    }
   });
 });

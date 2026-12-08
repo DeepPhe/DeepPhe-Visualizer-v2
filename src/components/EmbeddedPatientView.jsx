@@ -227,7 +227,7 @@ async function loadPatientOmopDetails(patientId) {
 
 export default function EmbeddedPatientView({ patientId = "" }) {
   const theme = useTheme();
-  const { isImproved, isBeta } = usePatientViewPresentation();
+  const { isImproved } = usePatientViewPresentation();
   const { patientData, timelineData, cancerSummary, isLoading, errorMessage, loadPatient } =
     usePatientData();
   const [factSelection, setFactSelection] = useState(null);
@@ -251,11 +251,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
   // expanded; collapsing is opt-in and preserves the multi-panel comparison
   // workflow (e.g. keep the timeline + document open, hide the rest).
   const [collapsedSections, setCollapsedSections] = useState({
-    // The improved view opens with the cancer detail folded to its header, so
-    // the timelines stay above the fold; its header says whether the cancers
-    // differ, and one click opens the comparison. Beta's table is a header and a
-    // few short rows, small enough to leave open.
-    cancer: isImproved && !isBeta,
+    cancer: false,
     timeline: false,
     eventTimeline: false,
     summary: false,
