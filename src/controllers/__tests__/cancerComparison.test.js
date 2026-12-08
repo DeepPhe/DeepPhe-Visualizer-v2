@@ -185,27 +185,14 @@ describe("cancer comparison table (cancers as rows)", () => {
 });
 
 describe("describeDocumentedCount", () => {
-  it("explains the count, and points at hidden fields only while they are hidden", () => {
-    const text = describeDocumentedCount({
-      label: "Cancer 1",
-      documentedCount: 7,
-      fieldCount: 8,
-      hiddenCount: 1,
-    });
-    expect(text).toContain("Cancer 1 has a value in 7 of the 8 fields found for this patient's cancers.");
-    expect(text).toContain('1 of the 8 is hidden; use "Show 1 undocumented or repeated field" to see it.');
-
-    const shown = describeDocumentedCount({ label: "Cancer 1", documentedCount: 7, fieldCount: 8 });
-    expect(shown).not.toContain("hidden");
-
-    expect(
-      describeDocumentedCount({
-        label: "Cancer 2",
-        documentedCount: 6,
-        fieldCount: 8,
-        hiddenCount: 2,
-        hiddenNoun: "column",
-      })
-    ).toContain('2 of the 8 are hidden; use "Show 2 undocumented or repeated columns" to see them.');
+  it("explains the count for one cancer's own cells", () => {
+    const text = describeDocumentedCount({ label: "Cancer 1", documentedCount: 7, fieldCount: 8 });
+    expect(text).toContain(
+      "Cancer 1: 7 of the 8 rows in this table have a value for this cancer (its own cancer rows and its own tumors' rows); 1 shows \"—\"."
+    );
+    expect(text).toContain('"Same as cancer" counts as a value.');
+    expect(describeDocumentedCount({ label: "Cancer 2", documentedCount: 6, fieldCount: 8 })).toContain(
+      '2 show "—"'
+    );
   });
 });
