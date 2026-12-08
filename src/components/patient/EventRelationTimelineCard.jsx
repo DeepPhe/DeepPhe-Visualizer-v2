@@ -19,6 +19,7 @@ import {
   Divider,
   Select,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { alpha, styled, useTheme } from "@mui/material/styles";
@@ -76,6 +77,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
+import { describeRelationCount } from "../../constants/uiExplanations";
 
 const DEFAULT_CONTAINER_WIDTH = 1040;
 const AXIS_FONT_SIZE = 10;
@@ -904,12 +906,15 @@ export default function EventRelationTimelineCard({
         action={
           <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
             {baseModel ? (
-              <Chip
-                size="small"
-                variant={isImproved ? "outlined" : "filled"}
-                label={relationChipLabel}
-                sx={{ height: 24, fontWeight: 600 }}
-              />
+              <Tooltip title={describeRelationCount(relationChipLabel)}>
+                <Chip
+                  size="small"
+                  tabIndex={0}
+                  variant={isImproved ? "outlined" : "filled"}
+                  label={relationChipLabel}
+                  sx={{ height: 24, fontWeight: 600 }}
+                />
+              </Tooltip>
             ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle

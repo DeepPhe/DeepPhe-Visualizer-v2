@@ -19,6 +19,7 @@ import CancerComparisonTable from "./CancerComparisonTable";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import { describeCancerCount, describeDifferingCount } from "../../constants/uiExplanations";
 
 const SUMMARY_CATEGORY_PRIORITY = [
   "Location",
@@ -330,7 +331,9 @@ export default function CancerTumorSummaryCard({
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
             {normalizedCancers.length > 0 ? (
+              <Tooltip title={describeCancerCount(normalizedCancers.length)}>
               <Typography
+                tabIndex={0}
                 variant="caption"
                 sx={{
                   display: "inline-block",
@@ -345,11 +348,19 @@ export default function CancerTumorSummaryCard({
               >
                 {normalizedCancers.length} cancer{normalizedCancers.length !== 1 ? "s" : ""}
               </Typography>
+              </Tooltip>
             ) : null}
             {isImproved && differingCount > 0 ? (
-              <Typography variant="caption" color="text.secondary" data-testid="cancer-summary-differences">
-                {`${differingCount} attribute${differingCount === 1 ? "" : "s"} differ`}
-              </Typography>
+              <Tooltip title={describeDifferingCount(differingCount)}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  data-testid="cancer-summary-differences"
+                  sx={{ cursor: "help" }}
+                >
+                  {`${differingCount} attribute${differingCount === 1 ? "" : "s"} differ`}
+                </Typography>
+              </Tooltip>
             ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle

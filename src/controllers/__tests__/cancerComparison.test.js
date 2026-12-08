@@ -1,4 +1,8 @@
-import { buildCancerComparisonMatrix, buildCancerComparisonTable } from "../cancerComparison";
+import {
+  buildCancerComparisonMatrix,
+  buildCancerComparisonTable,
+  describeDocumentedCount,
+} from "../cancerComparison";
 
 const fact = (id, value) => ({ id, value });
 
@@ -177,5 +181,31 @@ describe("cancer comparison table (cancers as rows)", () => {
   it("has nothing to show without cancers", () => {
     expect(buildCancerComparisonTable([]).hasData).toBe(false);
     expect(buildCancerComparisonTable(null).hasData).toBe(false);
+  });
+});
+
+describe("describeDocumentedCount", () => {
+  it("explains the count, and points at hidden fields only while they are hidden", () => {
+    const text = describeDocumentedCount({
+      label: "Cancer 1",
+      documentedCount: 7,
+      fieldCount: 8,
+      hiddenCount: 1,
+    });
+    expect(text).toContain("Cancer 1 has a value in 7 of the 8 fields found for this patient's cancers.");
+    expect(text).toContain('1 of the 8 is hidden; use "Show 1 undocumented or repeated field" to see it.');
+
+    const shown = describeDocumentedCount({ label: "Cancer 1", documentedCount: 7, fieldCount: 8 });
+    expect(shown).not.toContain("hidden");
+
+    expect(
+      describeDocumentedCount({
+        label: "Cancer 2",
+        documentedCount: 6,
+        fieldCount: 8,
+        hiddenCount: 2,
+        hiddenNoun: "column",
+      })
+    ).toContain('2 of the 8 are hidden; use "Show 2 undocumented or repeated columns" to see them.');
   });
 });

@@ -1,11 +1,15 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Typography } from "@mui/material";
-import { buildCancerComparisonTable } from "../../controllers/cancerComparison";
+import { Box, Tooltip, Typography } from "@mui/material";
+import {
+  buildCancerComparisonTable,
+  describeDocumentedCount,
+} from "../../controllers/cancerComparison";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
+import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";
 
 // Room each attribute column needs, and the cancer label column, in px. Below
 // what the visible columns need, the table would scroll sideways, so the
@@ -177,14 +181,16 @@ export default function CancerComparisonTable({
                           {column.label}
                         </Typography>
                         {column.differs ? (
-                          <Typography
-                            component="span"
-                            variant="caption"
-                            color="warning.dark"
-                            sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem" }}
-                          >
-                            differs
-                          </Typography>
+                          <Tooltip title={DIFFERS_EXPLANATION}>
+                            <Typography
+                              component="span"
+                              variant="caption"
+                              color="warning.dark"
+                              sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem", cursor: "help" }}
+                            >
+                              differs
+                            </Typography>
+                          </Tooltip>
                         ) : null}
                       </Box>
                     );
@@ -206,9 +212,27 @@ export default function CancerComparisonTable({
                       >
                         {row.label}
                       </Typography>
-                      <Typography component="span" variant="caption" color="text.secondary">
-                        {`${row.documentedCount}/${row.fieldCount}`}
-                      </Typography>
+                      <Tooltip
+                        describeChild
+                        title={describeDocumentedCount({
+                          label: row.label,
+                          documentedCount: row.documentedCount,
+                          fieldCount: row.fieldCount,
+                          hiddenCount: showFolded ? 0 : foldedCount,
+                          hiddenNoun: "column",
+                        })}
+                      >
+                        <Typography
+                          component="span"
+                          variant="caption"
+                          color="text.secondary"
+                          tabIndex={0}
+                          data-testid="cancer-documented-count"
+                          sx={{ cursor: "help", borderBottom: "1px dotted", borderColor: "text.disabled" }}
+                        >
+                          {`${row.documentedCount}/${row.fieldCount}`}
+                        </Typography>
+                      </Tooltip>
                     </Box>
                     {visibleColumnIndexes.map((index) => (
                       <Box

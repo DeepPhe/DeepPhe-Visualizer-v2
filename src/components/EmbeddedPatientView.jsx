@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Alert, Box, CircularProgress, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, Tooltip, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import CancerTumorSummaryCard from "./patient/CancerTumorSummaryCard";
 import PatientDocumentsCard from "./patient/PatientDocumentsCard";
@@ -19,6 +19,7 @@ import { findDocumentIdsForConceptIds } from "../utils/patientView/documentMenti
 import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getPatientSectionChrome, SECTION_RADIUS } from "./patient/patientSectionChrome";
+import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../constants/uiExplanations";
 
 /**
  * @typedef {Object} SelectionContext
@@ -796,7 +797,18 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                   : {}),
               }}
             >
-              {entry.label ? (
+              {entry.label && DEMOGRAPHIC_FIELD_EXPLANATIONS[entry.label] ? (
+                <Tooltip title={DEMOGRAPHIC_FIELD_EXPLANATIONS[entry.label]}>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    tabIndex={0}
+                    sx={{ cursor: "help", borderBottom: "1px dotted", borderColor: "text.disabled" }}
+                  >
+                    {entry.label}
+                  </Typography>
+                </Tooltip>
+              ) : entry.label ? (
                 <Typography variant="caption" color="text.secondary">
                   {entry.label}
                 </Typography>
