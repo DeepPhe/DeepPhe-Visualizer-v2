@@ -572,7 +572,7 @@ describe("EventRelationTimelineCard", () => {
     });
   });
 
-  it("reads the improved way by default, and the alpha way when switched", async () => {
+  it("reads the improved way by default", async () => {
     mockTimelineFetch();
     const { container, unmount } = renderComponent(
       <PatientViewPresentationProvider>
@@ -600,22 +600,7 @@ describe("EventRelationTimelineCard", () => {
       expect(container.querySelector('button[aria-label="Zoom in event timeline"] svg')
         .getAttribute("data-testid")).toBe("AddIcon");
 
-      // Switching to Alpha restores the ported reading.
-      act(() => {
-        container
-          .querySelector("[data-testid='patient-view-presentation-alpha']")
-          .click();
-      });
-
-      expect(container.querySelectorAll("[data-testid='event-timeline-lane-stripe']")).toHaveLength(0);
-      expect(
-        container.querySelector('[data-negated="true"] .relation-icon').getAttribute("stroke-dasharray")
-      ).toBeNull();
-      expect(container.textContent).toContain("3 spans from 3 relations");
-      expect(container.textContent).not.toContain("relations drawn as");
-      expect(container.querySelector('button[aria-label="Zoom in event timeline"] svg')
-        .getAttribute("data-testid")).toBe("ZoomInIcon");
-      // Both readings keep the negation in text, for screen readers.
+      // The negation is in the text too, for screen readers.
       expect(
         container.querySelector('[data-negated="true"]').getAttribute("aria-label")
       ).toContain("Negated.");

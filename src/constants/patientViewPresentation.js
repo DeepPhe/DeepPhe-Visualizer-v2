@@ -8,7 +8,9 @@
 // more compact cancer table (the cancers as rows, the attributes as columns),
 // so it counts as part of the improved family everywhere except that table.
 //
-// All three are kept so they can be compared side by side in a demo.
+// Only "improved" (shown as "Default") and "beta" (shown as "Compact") are
+// offered; "alpha" is no longer selectable, and a stored "alpha" falls back to
+// the default.
 
 export const PATIENT_VIEW_PRESENTATION_STORAGE_KEY = "patientViewPresentation";
 
@@ -22,19 +24,14 @@ export const DEFAULT_PATIENT_VIEW_PRESENTATION = PATIENT_VIEW_PRESENTATION.IMPRO
 
 export const PATIENT_VIEW_PRESENTATION_OPTIONS = Object.freeze([
   {
-    value: PATIENT_VIEW_PRESENTATION.ALPHA,
-    label: "Alpha",
-    description: "The original reading, faithful to the alpha",
-  },
-  {
     value: PATIENT_VIEW_PRESENTATION.IMPROVED,
-    label: "Improved",
-    description: "Readability work: comparison matrix, one type scale, clearer timelines",
+    label: "Default",
+    description: "Comparison matrix, one type scale, clearer timelines",
   },
   {
     value: PATIENT_VIEW_PRESENTATION.BETA,
-    label: "Beta",
-    description: "Improved, with the cancers as rows: a shorter, wider comparison table",
+    label: "Compact",
+    description: "Default, with the cancers as rows: a shorter, wider comparison table",
   },
 ]);
 
