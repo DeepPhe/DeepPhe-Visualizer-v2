@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import PropTypes from "prop-types";
 import { Box, Tooltip, Typography } from "@mui/material";
 import {
@@ -28,16 +28,7 @@ export default function CancerComparisonMatrix({
     [providedMatrix, cancers]
   );
   const matrix = providedMatrix || builtMatrix;
-  const [showUndocumented, setShowUndocumented] = useState(false);
 
-  const emptyRowCount = useMemo(
-    () =>
-      matrix.sections.reduce(
-        (total, section) => total + section.rows.filter((row) => row.isFoldable).length,
-        0
-      ),
-    [matrix]
-  );
 
   if (!matrix.hasData) {
     return (
@@ -50,7 +41,7 @@ export default function CancerComparisonMatrix({
   const visibleSections = matrix.sections
     .map((section) => ({
       ...section,
-      rows: showUndocumented ? section.rows : section.rows.filter((row) => !row.isFoldable),
+      rows: section.rows,
     }))
     .filter((section) => section.rows.length > 0);
 
@@ -102,8 +93,6 @@ export default function CancerComparisonMatrix({
                     label: column.label,
                     documentedCount: column.documentedCount,
                     fieldCount: column.fieldCount,
-                    hiddenCount: showUndocumented ? 0 : emptyRowCount,
-                    hiddenNoun: "field",
                   })}
                 >
                   <Typography
@@ -190,26 +179,6 @@ export default function CancerComparisonMatrix({
         ))}
       </Box>
 
-      {emptyRowCount > 0 ? (
-        <Box
-          component="button"
-          type="button"
-          data-testid="cancer-comparison-undocumented-toggle"
-          onClick={() => setShowUndocumented((previous) => !previous)}
-          aria-expanded={showUndocumented}
-          sx={{
-            ...valueButtonSx(false),
-            color: "text.secondary",
-            ...PATIENT_VIEW_TYPE.fieldLabel,
-            mt: 0.5,
-            ml: 0.5,
-          }}
-        >
-          {showUndocumented
-            ? `Hide ${emptyRowCount} undocumented or repeated field${emptyRowCount === 1 ? "" : "s"}`
-            : `Show ${emptyRowCount} undocumented or repeated field${emptyRowCount === 1 ? "" : "s"}`}
-        </Box>
-      ) : null}
     </Box>
   );
 }

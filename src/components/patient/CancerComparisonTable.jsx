@@ -40,7 +40,6 @@ export default function CancerComparisonTable({
   onFactSelect = undefined,
 }) {
   const table = useMemo(() => buildCancerComparisonTable(cancers), [cancers]);
-  const [showFolded, setShowFolded] = useState(false);
   // 0 until measured (and in environments that can't measure): assume it fits.
   const [containerWidth, setContainerWidth] = useState(0);
   const observerRef = useRef(null);
@@ -68,16 +67,10 @@ export default function CancerComparisonTable({
     observerRef.current = observer;
   }, []);
 
-  const foldedCount = useMemo(
-    () => table.columns.filter((column) => column.isFoldable).length,
-    [table]
-  );
   const visibleColumnIndexes = useMemo(
     () =>
-      table.columns
-        .map((column, index) => (showFolded || !column.isFoldable ? index : -1))
-        .filter((index) => index >= 0),
-    [table, showFolded]
+      table.columns.map((column, index) => index),
+    [table]
   );
 
   // Consecutive visible columns from the same section share one heading.
@@ -218,8 +211,6 @@ export default function CancerComparisonTable({
                           label: row.label,
                           documentedCount: row.documentedCount,
                           fieldCount: row.fieldCount,
-                          hiddenCount: showFolded ? 0 : foldedCount,
-                          hiddenNoun: "column",
                         })}
                       >
                         <Typography
@@ -254,26 +245,6 @@ export default function CancerComparisonTable({
             </Box>
           </Box>
 
-          {foldedCount > 0 ? (
-            <Box
-              component="button"
-              type="button"
-              data-testid="cancer-comparison-undocumented-toggle"
-              onClick={() => setShowFolded((previous) => !previous)}
-              aria-expanded={showFolded}
-              sx={{
-                ...valueButtonSx(false),
-                color: "text.secondary",
-                ...PATIENT_VIEW_TYPE.fieldLabel,
-                mt: 0.5,
-                ml: 1.25,
-              }}
-            >
-              {showFolded
-                ? `Hide ${foldedCount} undocumented or repeated column${foldedCount === 1 ? "" : "s"}`
-                : `Show ${foldedCount} undocumented or repeated column${foldedCount === 1 ? "" : "s"}`}
-            </Box>
-          ) : null}
         </>
       )}
     </Box>

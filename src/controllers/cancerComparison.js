@@ -267,27 +267,16 @@ export function buildCancerComparisonTable(cancers = []) {
 }
 
 /**
- * Hover text for a cancer's "7/8 documented" count, which is easy to misread:
- * the total covers only the fields this patient's cancers have, a tumor value
- * that repeats its cancer counts as a value, and some fields may be folded away.
+ * Hover text for a cancer's "7/8 documented" count. The count is per cancer:
+ * of the rows in the table, how many have a value in this cancer's own cells
+ * (its cancer rows and its own tumors' rows).
  */
-export function describeDocumentedCount({
-  label = "This cancer",
-  documentedCount = 0,
-  fieldCount = 0,
-  hiddenCount = 0,
-  hiddenNoun = "field",
-} = {}) {
-  const fields = `field${fieldCount === 1 ? "" : "s"}`;
-  const parts = [
-    `${label} has a value in ${documentedCount} of the ${fieldCount} ${fields} found for this patient's cancers.`,
-    "Fields that none of the cancers have are not counted. A tumor value marked \"same\" as its cancer counts as a value.",
-  ];
-  if (hiddenCount > 0) {
-    const plural = hiddenCount === 1 ? "" : "s";
-    parts.push(
-      `${hiddenCount} of the ${fieldCount} ${hiddenCount === 1 ? "is" : "are"} hidden; use "Show ${hiddenCount} undocumented or repeated ${hiddenNoun}${plural}" to see ${hiddenCount === 1 ? "it" : "them"}.`
-    );
-  }
-  return parts.join(" ");
+export function describeDocumentedCount({ label = "This cancer", documentedCount = 0, fieldCount = 0 } = {}) {
+  const rows = `row${fieldCount === 1 ? "" : "s"}`;
+  const missing = Math.max(0, fieldCount - documentedCount);
+  return [
+    `${label}: ${documentedCount} of the ${fieldCount} ${rows} in this table have a value for this cancer (its own cancer rows and its own tumors' rows); ${missing} ${missing === 1 ? "shows" : "show"} "—".`,
+    "A row is in the table when at least one of this patient's cancers has a value for it.",
+    "A tumor value marked \"Same as cancer\" counts as a value.",
+  ].join(" ");
 }

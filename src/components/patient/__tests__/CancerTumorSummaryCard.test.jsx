@@ -91,8 +91,8 @@ describe("CancerTumorSummaryCard", () => {
     ];
 
 
-    it("folds away rows with nothing documented, and can show them", () => {
-      // Neither cancer stages N or M, so those rows carry nothing to compare.
+    it("always shows every row, including ones no cancer documents", () => {
+      // Neither cancer stages N or M, so the TNM row has nothing in it.
       const sparseCancers = twoCancers.map((cancer) => ({
         ...cancer,
         tnm: [{ data: { T: [], N: [], M: [] } }],
@@ -102,25 +102,11 @@ describe("CancerTumorSummaryCard", () => {
       );
 
       try {
-        const rowLabels = () =>
-          [...container.querySelectorAll("th[scope='row']")].map((n) => n.textContent);
-        const toggle = () =>
-          container.querySelector("[data-testid='cancer-comparison-undocumented-toggle']");
-
-        // Neither cancer is staged, so the TNM row is folded away by default.
-        expect(rowLabels().some((label) => label.startsWith("TNM"))).toBe(false);
-        expect(toggle().textContent).toMatch(/^Show \d+ undocumented or repeated fields?$/);
-        expect(toggle().getAttribute("aria-expanded")).toBe("false");
-        const foldedCount = rowLabels().length;
-
-        act(() => {
-          toggle().dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        });
-
-        expect(rowLabels().some((label) => label.startsWith("TNM"))).toBe(true);
-        expect(rowLabels().length).toBeGreaterThan(foldedCount);
-        expect(toggle().textContent).toMatch(/^Hide \d+ undocumented or repeated fields?$/);
-        // The completeness count still counts every field, folded or not.
+        const rowLabels = [...container.querySelectorAll("th[scope='row']")].map((n) => n.textContent);
+        expect(rowLabels.some((label) => label.startsWith("TNM"))).toBe(true);
+        expect(
+          container.querySelector("[data-testid='cancer-comparison-undocumented-toggle']")
+        ).toBeNull();
         expect(container.textContent).toMatch(/\d+\/\d+ documented/);
       } finally {
         unmount();
@@ -249,7 +235,7 @@ describe("CancerTumorSummaryCard", () => {
       }
     });
 
-    it("keeps a tumor's repeated value short, and folds columns with nothing to compare", () => {
+    it("always shows every column, including ones no cancer documents", () => {
       const sparse = betaCancers.map((cancer) => ({
         ...cancer,
         tnm: [{ data: { T: [], N: [], M: [] } }],
@@ -257,20 +243,11 @@ describe("CancerTumorSummaryCard", () => {
       const { container, unmount } = renderBeta(<CancerTumorSummaryCard cancers={sparse} />);
 
       try {
-        const toggle = () =>
-          container.querySelector("[data-testid='cancer-comparison-undocumented-toggle']");
-        const heads = () =>
-          [...container.querySelectorAll("th[scope='col']")].map((n) => n.textContent);
-
-        // Neither cancer is staged, so the TNM column is folded away.
-        expect(heads().some((text) => text.startsWith("TNM"))).toBe(false);
-        expect(toggle().textContent).toMatch(/^Show \d+ undocumented or repeated columns?$/);
-
-        act(() => {
-          toggle().dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        });
-        expect(heads().some((text) => text.startsWith("TNM"))).toBe(true);
-        expect(toggle().textContent).toMatch(/^Hide \d+ undocumented or repeated columns?$/);
+        const heads = [...container.querySelectorAll("th[scope='col']")].map((n) => n.textContent);
+        expect(heads.some((text) => text.startsWith("TNM"))).toBe(true);
+        expect(
+          container.querySelector("[data-testid='cancer-comparison-undocumented-toggle']")
+        ).toBeNull();
       } finally {
         unmount();
       }
