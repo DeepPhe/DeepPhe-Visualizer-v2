@@ -1,10 +1,14 @@
 import React, { useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Typography } from "@mui/material";
-import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison";
+import { Box, Tooltip, Typography } from "@mui/material";
+import {
+  buildCancerComparisonMatrix,
+  describeDocumentedCount,
+} from "../../controllers/cancerComparison";
 import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
+import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";
 
 /**
  * The cancers side by side: attributes down the left, one column per cancer,
@@ -92,9 +96,27 @@ export default function CancerComparisonMatrix({
                 <Typography component="span" sx={{ ...PATIENT_VIEW_TYPE.panelTitle, fontSize: "0.875rem", mr: 0.75 }}>
                   {column.label}
                 </Typography>
-                <Typography component="span" variant="caption" color="text.secondary">
-                  {`${column.documentedCount}/${column.fieldCount} documented`}
-                </Typography>
+                <Tooltip
+                  describeChild
+                  title={describeDocumentedCount({
+                    label: column.label,
+                    documentedCount: column.documentedCount,
+                    fieldCount: column.fieldCount,
+                    hiddenCount: showUndocumented ? 0 : emptyRowCount,
+                    hiddenNoun: "field",
+                  })}
+                >
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    color="text.secondary"
+                    tabIndex={0}
+                    data-testid="cancer-documented-count"
+                    sx={{ cursor: "help", borderBottom: "1px dotted", borderColor: "text.disabled" }}
+                  >
+                    {`${column.documentedCount}/${column.fieldCount} documented`}
+                  </Typography>
+                </Tooltip>
               </Box>
             ))}
           </Box>
@@ -141,14 +163,16 @@ export default function CancerComparisonMatrix({
                     {row.label}
                   </Typography>
                   {row.differs ? (
-                    <Typography
-                      component="span"
-                      variant="caption"
-                      color="warning.dark"
-                      sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem" }}
-                    >
-                      differs
-                    </Typography>
+                    <Tooltip title={DIFFERS_EXPLANATION}>
+                      <Typography
+                        component="span"
+                        variant="caption"
+                        color="warning.dark"
+                        sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem", cursor: "help" }}
+                      >
+                        differs
+                      </Typography>
+                    </Tooltip>
                   ) : null}
                 </Box>
                 {row.cells.map((cell) => (

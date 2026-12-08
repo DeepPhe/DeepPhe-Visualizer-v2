@@ -44,6 +44,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
+import { describeDocumentCount, EPISODE_KEY_LABEL } from "../../constants/uiExplanations";
 
 export { resolveResponsiveTickCount };
 
@@ -591,7 +592,9 @@ export default function PatientDocumentsCard({
           <Stack direction="row" spacing={0.25} alignItems="center">
             {showZoomControls ? zoomControls : null}
             {chartModel.totalReports > 0 ? (
+              <Tooltip title={describeDocumentCount(chartModel.totalReports)}>
               <Typography
+                tabIndex={0}
                 variant="caption"
                 sx={{
                   display: "inline-block",
@@ -606,6 +609,7 @@ export default function PatientDocumentsCard({
               >
                 {chartModel.totalReports} doc{chartModel.totalReports !== 1 ? "s" : ""}
               </Typography>
+              </Tooltip>
             ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle
@@ -941,6 +945,41 @@ export default function PatientDocumentsCard({
                     </g>
                   </svg>
                 </Box>
+
+                {chartModel.episodes.length > 0 ? (
+                  <Stack
+                    direction="row"
+                    spacing={1.25}
+                    alignItems="center"
+                    flexWrap="wrap"
+                    useFlexGap
+                    data-testid="document-timeline-episode-key"
+                    aria-label="Document dot colors by episode"
+                  >
+                    <Typography variant="caption" color="text.secondary">
+                      {EPISODE_KEY_LABEL}
+                    </Typography>
+                    {chartModel.episodes.map((episode) => (
+                      <Stack key={episode.key} direction="row" spacing={0.5} alignItems="center">
+                        <Box
+                          component="span"
+                          aria-hidden
+                          sx={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: "50%",
+                            bgcolor: timelineColors.episodeColor(episode.label, episode.color),
+                            border: 1,
+                            borderColor: "divider",
+                          }}
+                        />
+                        <Typography variant="caption" color="text.secondary">
+                          {`${episode.label} (${episode.count})`}
+                        </Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                ) : null}
 
                 {isImproved ? (
                   <Typography

@@ -265,3 +265,29 @@ export function buildCancerComparisonTable(cancers = []) {
 
   return { rows, columns, hasData: matrix.hasData && rows.length > 0 && columns.length > 0 };
 }
+
+/**
+ * Hover text for a cancer's "7/8 documented" count, which is easy to misread:
+ * the total covers only the fields this patient's cancers have, a tumor value
+ * that repeats its cancer counts as a value, and some fields may be folded away.
+ */
+export function describeDocumentedCount({
+  label = "This cancer",
+  documentedCount = 0,
+  fieldCount = 0,
+  hiddenCount = 0,
+  hiddenNoun = "field",
+} = {}) {
+  const fields = `field${fieldCount === 1 ? "" : "s"}`;
+  const parts = [
+    `${label} has a value in ${documentedCount} of the ${fieldCount} ${fields} found for this patient's cancers.`,
+    "Fields that none of the cancers have are not counted. A tumor value marked \"same\" as its cancer counts as a value.",
+  ];
+  if (hiddenCount > 0) {
+    const plural = hiddenCount === 1 ? "" : "s";
+    parts.push(
+      `${hiddenCount} of the ${fieldCount} ${hiddenCount === 1 ? "is" : "are"} hidden; use "Show ${hiddenCount} undocumented or repeated ${hiddenNoun}${plural}" to see ${hiddenCount === 1 ? "it" : "them"}.`
+    );
+  }
+  return parts.join(" ");
+}

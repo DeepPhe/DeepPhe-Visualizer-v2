@@ -18,6 +18,7 @@ import {
   toDotPatientIds,
   truncateLabel,
 } from "./horizontalBarFilter/horizontalBarFilterModel";
+import { describeFilterRowCount } from "../constants/uiExplanations";
 
 const SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 const VALUE_SORT_MODES = ["value-desc", "value-asc"];
@@ -893,9 +894,14 @@ function HorizontalBarFilter({
                   dotPatientIds.length > 1 ? dotTrackRange / (dotPatientIds.length - 1) : 0;
                 const canToggleExpand =
                   row.isExpandable && !isDisabled && typeof onRowToggleExpand === "function";
+                const countExplanation = describeFilterRowCount(
+                  row.displayLabel,
+                  row.value,
+                  row.includedValue
+                );
                 const tooltipText = showPatientDots
-                  ? `${row.displayLabel}: ${valueLabel}. Hover or click a patient dot to view the summary.`
-                  : `${row.displayLabel}: ${valueLabel}`;
+                  ? `${countExplanation} Each dot is one patient: hover for a summary, click to open the patient. Click the label to filter.`
+                  : countExplanation;
                 const hierarchyBaseOffset = hasHierarchyRows ? HIERARCHY_ICON_HIT_WIDTH : 0;
                 const labelX =
                   LEFT_PADDING + hierarchyBaseOffset + (row.isChild ? HIERARCHY_CHILD_INDENT : 0);
