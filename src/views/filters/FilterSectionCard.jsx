@@ -2,6 +2,7 @@ import React, { memo } from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, Button, Paper } from "@mui/material";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
+import ConceptMarker from "../../components/ConceptMarker";
 import { ProfileBoundary, countRender, profilePropsComparator } from "../../utils/renderProfile";
 
 // Profiling only: groups the chart timings by how many rows the chart has.
@@ -72,7 +73,7 @@ function FilterSectionCard({
             type="button"
             variant={selectedCount > 0 ? "contained" : "outlined"}
             onClick={() => onOpenFilterModal?.(filterType, classNameKey, classDisplayName)}
-            aria-label={`Open ${classDisplayName} filter`}
+            aria-label={`Open ${classDisplayName} ${filterType === "concepts" ? "concept " : ""}filter`}
             sx={{
               justifyContent: "space-between",
               textTransform: "none",
@@ -98,6 +99,7 @@ function FilterSectionCard({
             >
               {classDisplayName}
             </Box>
+            {filterType === "concepts" ? <ConceptMarker sx={{ mr: 1 }} /> : null}
             <Box component="span" sx={{ flexShrink: 0 }}>
               {selectedCount > 0 ? `${selectedCount} selected` : "Details"}
             </Box>

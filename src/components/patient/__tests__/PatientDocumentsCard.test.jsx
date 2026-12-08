@@ -213,7 +213,22 @@ describe("PatientDocumentsCard", () => {
       "Linked to selected event timeline concept"
     );
     expect(factPoint.dataset.related).toBe("true");
-    expect(container.textContent).toContain("Gold outline: event-linked documents");
+    // The ring key explains every ring, with sample rings drawn like the chart's.
+    const ringKey = container.querySelector("[data-testid='document-timeline-ring-key']");
+    expect(ringKey.textContent).toContain("Rings:");
+    expect(ringKey.textContent).toContain("Open in viewer");
+    expect(ringKey.textContent).toContain("Event-linked");
+    expect(ringKey.textContent).toContain("Fact-linked");
+    expect(
+      container
+        .querySelector("[data-testid='document-timeline-ring-key-eventLinked']")
+        .getAttribute("aria-label")
+    ).toContain("Solid gold ring");
+    expect(
+      container.querySelector(
+        "[data-testid='document-timeline-ring-key-factLinked'] circle[stroke-dasharray='2 2']"
+      )
+    ).not.toBeNull();
 
     unmount();
   });
@@ -689,5 +704,34 @@ describe("PatientDocumentsCard", () => {
     expect(onToggleExpanded).toHaveBeenCalledTimes(1);
 
     unmount();
+  });
+
+  it("offers Reset selection, enabled only while something draws a ring", () => {
+    const onResetSelection = jest.fn();
+    const nothing = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} onResetSelection={onResetSelection} />
+    );
+    const idle = nothing.container.querySelector("[data-testid='document-timeline-reset-selection']");
+    expect(idle.textContent).toBe("Reset selection");
+    expect(idle.disabled).toBe(true);
+    nothing.unmount();
+
+    const selected = renderComponent(
+      <PatientDocumentsCard
+        timelineData={buildTimelineData()}
+        selectedDocumentId="doc-1"
+        eventRelatedDocumentIds={["doc-2"]}
+        onResetSelection={onResetSelection}
+      />
+    );
+    const button = selected.container.querySelector(
+      "[data-testid='document-timeline-reset-selection']"
+    );
+    expect(button.disabled).toBe(false);
+    act(() => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onResetSelection).toHaveBeenCalledTimes(1);
+    selected.unmount();
   });
 });

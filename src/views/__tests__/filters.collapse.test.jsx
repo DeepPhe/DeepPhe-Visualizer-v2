@@ -76,7 +76,7 @@ const findToggle = (container, sectionId, index = 0) =>
 const cardTitles = (container) =>
   Array.from(container.querySelectorAll(".filter-card"))
     .map((card) => card.querySelector('button[aria-label^="Open "]')?.getAttribute("aria-label"))
-    .map((label) => String(label || "").replace(/^Open (.*) filter$/, "$1"));
+    .map((label) => String(label || "").replace(/^Open (.*?)( concept)? filter$/, "$1"));
 const latestChartProps = (title) =>
   [...mockHorizontalBarFilter.mock.calls]
     .reverse()
@@ -322,7 +322,7 @@ describe("FiltersView collapsible sections", () => {
 
       await click(findToggle(container, "staging", 1));
       await waitFor(() => expect(cardTitles(container)).not.toContain("Lymph Node"));
-      expect(findToggle(container, "staging", 1).textContent).toBe("Concepts: 1 card, 2 selected");
+      expect(findToggle(container, "staging", 1).textContent).toBe("CConcepts: 1 card, 2 selected");
 
       // A change elsewhere is still counted with the hidden selection applied.
       fetchDeepPheFilterCountBatch.mockClear();

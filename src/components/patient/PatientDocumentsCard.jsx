@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import PropTypes from "prop-types";
 import {
   Box,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -45,7 +46,14 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
-import { describeDocumentCount, EPISODE_KEY_LABEL } from "../../constants/uiExplanations";
+import {
+  describeDocumentCount,
+  DOCUMENT_RING_EXPLANATIONS,
+  DOCUMENT_RING_KEY_LABEL,
+  RESET_SELECTION_EXPLANATION,
+  RESET_SELECTION_NOTHING_SELECTED,
+  EPISODE_KEY_LABEL,
+} from "../../constants/uiExplanations";
 
 export { resolveResponsiveTickCount };
 
@@ -248,12 +256,132 @@ EpisodeFilterDropdown.propTypes = {
   onChange: PropTypes.func,
 };
 
+/**
+ * Key for the rings drawn around document dots, using the chart's own radii and
+ * colors so each sample looks exactly like the ring on the chart. Always shown,
+ * so a reader can learn what a ring means before any ring appears.
+ */
+// Gray, so the sample dots don't suggest an episode color.
+const NEUTRAL_SAMPLE_FILL = "#9e9e9e";
+
+function DocumentRingKey({ typeScale, colors }) {
+  const size = 2 * (typeScale.selectedRingRadius + 3);
+  const center = size / 2;
+  const dot = (extra) => (
+    <circle
+      cx={center}
+      cy={center}
+      r={extra?.selected ? typeScale.selectedRadius : typeScale.pointRadius}
+      fill={NEUTRAL_SAMPLE_FILL}
+      fillOpacity={0.72}
+      stroke={extra?.stroke || colors.pointStrokeColor}
+      strokeWidth={extra?.selected ? 2 : 1.4}
+    />
+  );
+  const items = [
+    {
+      key: "selected",
+      symbol: (
+        <>
+          <circle
+            cx={center}
+            cy={center}
+            r={typeScale.selectedRingRadius}
+            fill="none"
+            stroke={colors.selectedMarkerColor}
+            strokeWidth={2.25}
+          />
+          {dot({ selected: true, stroke: colors.selectedMarkerColor })}
+        </>
+      ),
+    },
+    {
+      key: "eventLinked",
+      symbol: (
+        <>
+          <circle
+            cx={center}
+            cy={center}
+            r={typeScale.eventRelatedRingRadius}
+            fill="none"
+            stroke={colors.eventRelatedStrokeColor}
+            strokeWidth={2}
+          />
+          {dot({ stroke: colors.eventRelatedStrokeColor })}
+        </>
+      ),
+    },
+    {
+      key: "factLinked",
+      symbol: (
+        <>
+          <circle
+            cx={center}
+            cy={center}
+            r={typeScale.relatedRingRadius}
+            fill="none"
+            stroke={colors.relatedStrokeColor}
+            strokeWidth={1.4}
+            strokeDasharray="2 2"
+          />
+          {dot({ stroke: colors.relatedStrokeColor })}
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <Stack
+      direction="row"
+      spacing={1.25}
+      alignItems="center"
+      flexWrap="wrap"
+      useFlexGap
+      data-testid="document-timeline-ring-key"
+      aria-label="What the rings around document dots mean"
+    >
+      <Typography variant="caption" color="text.secondary">
+        {DOCUMENT_RING_KEY_LABEL}
+      </Typography>
+      {items.map(({ key, symbol }) => {
+        const { label, explanation } = DOCUMENT_RING_EXPLANATIONS[key];
+        return (
+          <Tooltip key={key} title={explanation} placement="top" arrow>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              alignItems="center"
+              tabIndex={0}
+              aria-label={`${label}. ${explanation}`}
+              data-testid={`document-timeline-ring-key-${key}`}
+              sx={{ cursor: "help" }}
+            >
+              <svg width={size} height={size} aria-hidden="true" focusable="false">
+                {symbol}
+              </svg>
+              <Typography variant="caption" color="text.secondary">
+                {label}
+              </Typography>
+            </Stack>
+          </Tooltip>
+        );
+      })}
+    </Stack>
+  );
+}
+
+DocumentRingKey.propTypes = {
+  typeScale: PropTypes.object.isRequired,
+  colors: PropTypes.object.isRequired,
+};
+
 export default function PatientDocumentsCard({
   timelineData = null,
   selectedDocumentId = "",
   relatedDocumentIds = [],
   eventRelatedDocumentIds = [],
   onSelectDocument = undefined,
+  onResetSelection = undefined,
   embedded = false,
   expanded = true,
   onToggleExpanded = undefined,
@@ -547,6 +675,12 @@ export default function PatientDocumentsCard({
   // Zoom/pan controls live in the card header, on the same line as the title.
   // Only meaningful when the zoomable chart is shown (not the collapsed-timestamp
   // dropdown mode and with at least one dated report).
+  // Anything that draws a ring: the open document, a selected fact, or clicked
+  // Event Timeline bars. Reset selection clears all three.
+  const hasSelection =
+    Boolean(String(selectedDocumentId || "").trim()) ||
+    relatedIdSet.size > 0 ||
+    eventRelatedIdSet.size > 0;
   const showZoomControls =
     expanded && !isCollapsedTimestampMode && chartModel.totalReports > 0;
   const zoomControls = (
@@ -601,6 +735,25 @@ export default function PatientDocumentsCard({
         action={
           <Stack direction="row" spacing={0.25} alignItems="center">
             {showZoomControls ? zoomControls : null}
+            {onResetSelection && expanded && chartModel.totalReports > 0 ? (
+              <Tooltip
+                title={hasSelection ? RESET_SELECTION_EXPLANATION : RESET_SELECTION_NOTHING_SELECTED}
+              >
+                {/* span: a tooltip still shows on the disabled button */}
+                <span>
+                  <Button
+                    size="small"
+                    variant="text"
+                    onClick={onResetSelection}
+                    disabled={!hasSelection}
+                    data-testid="document-timeline-reset-selection"
+                    sx={{ textTransform: "none", minWidth: 0, px: 1, whiteSpace: "nowrap" }}
+                  >
+                    Reset selection
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : null}
             {chartModel.totalReports > 0 ? (
               <Tooltip title={describeDocumentCount(chartModel.totalReports)}>
               <Typography
@@ -991,6 +1144,8 @@ export default function PatientDocumentsCard({
                   </Stack>
                 ) : null}
 
+                <DocumentRingKey typeScale={typeScale} colors={timelineColors} />
+
                 {isImproved ? (
                   <Typography
                     variant="caption"
@@ -1044,17 +1199,6 @@ export default function PatientDocumentsCard({
                 </Typography>
               ) : null}
 
-              {relatedIdSet.size > 0 ? (
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
-                  Dashed outline: fact-linked documents
-                </Typography>
-              ) : null}
-
-              {eventRelatedIdSet.size > 0 ? (
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
-                  Gold outline: event-linked documents
-                </Typography>
-              ) : null}
             </Stack>
           </Stack>
         )}
@@ -1075,6 +1219,7 @@ PatientDocumentsCard.propTypes = {
   relatedDocumentIds: PropTypes.arrayOf(PropTypes.string),
   eventRelatedDocumentIds: PropTypes.arrayOf(PropTypes.string),
   onSelectDocument: PropTypes.func,
+  onResetSelection: PropTypes.func,
   embedded: PropTypes.bool,
   expanded: PropTypes.bool,
   onToggleExpanded: PropTypes.func,

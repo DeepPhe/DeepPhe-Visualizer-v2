@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -12,6 +13,7 @@ import {
 } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined";
+import BugReportOutlinedIcon from "@mui/icons-material/BugReportOutlined";
 import { THEME_STORAGE_KEY, getThemeByKey } from "../themes";
 
 // The endpoint is provided by the deployment (e.g. the demo's viz-server), not
@@ -19,6 +21,8 @@ import { THEME_STORAGE_KEY, getThemeByKey } from "../themes";
 // sees a retry message — the widget stays self-contained.
 const FEEDBACK_ENDPOINT = "/feedback";
 const CLOSE_AFTER_SUCCESS_MS = 1500;
+// Bugs go to the public issue tracker, where they can be followed and fixed.
+export const BUG_REPORT_URL = "https://github.com/DeepPhe/DeepPhe-Visualizer-v2/issues";
 
 function resolveTheme() {
   try {
@@ -85,22 +89,41 @@ function FeedbackWidget() {
 
   return (
     <ThemeProvider theme={theme}>
-      <Fab
-        color="primary"
-        variant="extended"
-        onClick={() => setIsOpen(true)}
-        aria-label="Give feedback about this tool"
+      <Box
         sx={{
           position: "fixed",
           bottom: 24,
           right: 24,
           zIndex: (muiTheme) => muiTheme.zIndex.speedDial,
-          textTransform: "none",
+          display: "flex",
+          gap: 1.5,
         }}
       >
-        <FeedbackOutlinedIcon sx={{ mr: 1 }} />
-        Feedback
-      </Fab>
+        <Fab
+          color="default"
+          variant="extended"
+          component="a"
+          href={BUG_REPORT_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Report a bug: opens the DeepPhe Visualizer issue tracker on GitHub in a new tab"
+          title="Report a bug on GitHub (opens a new tab). A GitHub account is needed to file an issue."
+          sx={{ textTransform: "none" }}
+        >
+          <BugReportOutlinedIcon sx={{ mr: 1 }} />
+          Report a bug
+        </Fab>
+        <Fab
+          color="primary"
+          variant="extended"
+          onClick={() => setIsOpen(true)}
+          aria-label="Give feedback about this tool"
+          sx={{ textTransform: "none" }}
+        >
+          <FeedbackOutlinedIcon sx={{ mr: 1 }} />
+          Feedback
+        </Fab>
+      </Box>
 
       <Dialog
         open={isOpen}

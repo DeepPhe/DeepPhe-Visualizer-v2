@@ -423,6 +423,17 @@ export default function PatientView() {
     loadPatientById(patientIdInput);
   };
 
+  // "Reset selection" on the Document Timeline: clears the open document, the
+  // selected fact, and the clicked Event Timeline bars, so every ring goes away.
+  const handleResetSelection = useCallback(() => {
+    setFactSelection(null);
+    setSummarySelection(null);
+    setSelectedDocumentId("");
+    setIsDocumentDrawerOpen(false);
+    setTimelineConceptIds([]);
+    setSelectionContext(null);
+  }, []);
+
   const handleSelectDocumentFromTimeline = useCallback(
     (docId) => {
       const normalizedDocId = String(docId || "").trim();
@@ -739,6 +750,7 @@ export default function PatientView() {
                     relatedDocumentIds={activeSelection?.documentIds || []}
                     eventRelatedDocumentIds={eventRelatedDocumentIds}
                     onSelectDocument={handleSelectDocumentFromTimeline}
+                    onResetSelection={handleResetSelection}
                   />
                 </Box>
 

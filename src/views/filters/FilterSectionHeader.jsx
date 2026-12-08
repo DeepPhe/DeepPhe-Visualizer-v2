@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Box, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FILTER_SECTION_LABEL_SX } from "./layoutConfig";
+import ConceptMarker from "../../components/ConceptMarker";
 
 const toggleButtonSx = {
   display: "inline-flex",
@@ -111,6 +112,7 @@ function FilterSectionHeader({
           onClick={() => onToggle(conceptGroup.id, conceptGroup.isCollapsed)}
         >
           <ExpandMoreIcon aria-hidden="true" focusable="false" sx={chevronSx(conceptGroup.isCollapsed)} />
+          <ConceptMarker sx={{ mr: 0.5 }} />
           <span>
             {conceptGroup.isCollapsed
               ? `Concepts: ${[
