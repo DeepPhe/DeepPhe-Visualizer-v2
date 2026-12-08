@@ -83,14 +83,15 @@ describe("FilterSectionHeader", () => {
     expect(conceptButton.getAttribute("aria-expanded")).toBe("false");
     expect(conceptButton.getAttribute("aria-controls")).toBe("filter-section-content-staging");
     expect(conceptButton.getAttribute("aria-label")).toBe("Concepts in Staging & Disease Extent");
-    expect(conceptButton.textContent).toBe("Concepts: 5 cards, 2 selected");
+    // The leading "C" is the concept marker.
+    expect(conceptButton.textContent).toBe("CConcepts: 5 cards, 2 selected");
     click(conceptButton);
     expect(baseProps.onToggle).toHaveBeenCalledWith("staging#concepts", true);
 
     rerender(<FilterSectionHeader {...baseProps} conceptGroup={{ ...conceptGroup, isCollapsed: false }} />);
     const openConceptButton = container.querySelectorAll("button")[1];
     expect(openConceptButton.getAttribute("aria-expanded")).toBe("true");
-    expect(openConceptButton.textContent).toBe("Concepts");
+    expect(openConceptButton.textContent).toBe("CConcepts");
     unmount();
   });
 
@@ -100,6 +101,20 @@ describe("FilterSectionHeader", () => {
       <FilterSectionHeader {...baseProps} isCollapsed conceptGroup={conceptGroup} />
     );
     expect(container.querySelectorAll("button")).toHaveLength(1);
+    unmount();
+  });
+
+  it("marks the Concepts toggle with the same C as concept filter cards", () => {
+    const { container, unmount } = render(
+      <FilterSectionHeader
+        {...baseProps}
+        conceptGroup={{ id: "staging:concepts", isCollapsed: false, cardCount: 2, selectedCount: 0 }}
+      />
+    );
+    const toggle = container.querySelector('button[aria-label="Concepts in Staging & Disease Extent"]');
+    const marker = toggle.querySelector("[data-testid='concept-marker']");
+    expect(marker.textContent).toBe("C");
+    expect(marker.getAttribute("aria-label")).toBe("Concept filter");
     unmount();
   });
 });

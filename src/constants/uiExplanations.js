@@ -67,3 +67,43 @@ export function describeRelationBars(relationCount, barCount) {
   const bars = `${barCount} ${barCount === 1 ? "bar" : "bars"}`;
   return `${relations} on ${bars}: relations in the same row with the same start and end dates share a bar`;
 }
+
+/**
+ * The rings around Document Timeline dots. The fill color is the episode (see
+ * EPISODE_KEY_LABEL); a ring adds one fact about the document. A dot can carry
+ * several rings at once.
+ */
+export const DOCUMENT_RING_KEY_LABEL = "Rings:";
+export const DOCUMENT_RING_EXPLANATIONS = {
+  selected: {
+    label: "Open in viewer",
+    explanation:
+      "Large dark ring: the document currently open in the Document viewer below. Click any dot to open that document instead; exactly one document is open at a time.",
+  },
+  eventLinked: {
+    label: "Event-linked",
+    explanation:
+      "Solid gold ring: this document mentions at least one concept from the Event Timeline bar(s) you clicked. Click a bar on the Event Timeline to see which documents it came from; click it again to clear. With no bar clicked, no dot has this ring.",
+  },
+  factLinked: {
+    label: "Fact-linked",
+    explanation:
+      "Dotted ring: this document is cited as evidence for the fact you selected in Cancer and Tumor Detail or the patient summary. Select a different fact to move these rings; with no fact selected, no dot has this ring.",
+  },
+};
+
+/** Hover text for the Document Timeline's "Reset selection" button. */
+export const RESET_SELECTION_EXPLANATION =
+  "Clear every selection: closes the open document, deselects the fact chosen in Cancer and Tumor Detail or the summary, and unclicks every Event Timeline bar. All rings disappear from the Document Timeline and the Event Timeline shows no bar as selected. Zoom is not changed (use the ↻ button for that).";
+export const RESET_SELECTION_NOTHING_SELECTED =
+  "Nothing is selected: no document is open, no fact is chosen, and no Event Timeline bar is clicked, so there are no rings to clear.";
+
+/**
+ * The "C" marker on concept filter cards and on each section's Concepts toggle.
+ * Concept filters come from DeepPhe's concept groups (concepts found in the
+ * notes, grouped by semantic type); attribute filters come from the values
+ * DeepPhe assigned to a cancer or tumor.
+ */
+export const CONCEPT_MARKER_LABEL = "C";
+export const CONCEPT_FILTER_EXPLANATION =
+  "C = concept filter. Each row is a concept DeepPhe found in a patient's notes, grouped by type (for example Body Part, Finding or Gene). A patient counts once they have at least one such concept, wherever it appeared: it is not tied to a particular cancer or tumor. Cards without a C are attribute filters (values DeepPhe assigned to a cancer or tumor, such as a tumor's Quadrant or Laterality) or structured record fields (such as Age at Dx or Race).";
