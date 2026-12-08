@@ -69,7 +69,7 @@ export default function TimelineZoomControls({
         {`${zoomPercent}%`}
       </Typography>
       <ControlButton
-        title="Pan earlier (←)"
+        title="Pan earlier (←). Dragging or a sideways swipe on the chart also pans."
         label={labels.panEarlier}
         onClick={onPanEarlier}
         disabled={disabled || !canPanEarlier}
@@ -77,7 +77,7 @@ export default function TimelineZoomControls({
         <KeyboardArrowLeftIcon fontSize="small" />
       </ControlButton>
       <ControlButton
-        title="Zoom out (−)"
+        title="Zoom out (−). Pinch or Ctrl/⌘ + scroll on the chart also zooms."
         label={labels.zoomOut}
         onClick={onZoomOut}
         disabled={disabled || !canZoomOut}
@@ -85,7 +85,7 @@ export default function TimelineZoomControls({
         <ZoomOutGlyph fontSize="small" />
       </ControlButton>
       <ControlButton
-        title="Zoom in (+)"
+        title="Zoom in (+). Pinch or Ctrl/⌘ + scroll on the chart also zooms."
         label={labels.zoomIn}
         onClick={onZoomIn}
         disabled={disabled || !canZoomIn}
@@ -93,7 +93,7 @@ export default function TimelineZoomControls({
         <ZoomInGlyph fontSize="small" />
       </ControlButton>
       <ControlButton
-        title="Pan later (→)"
+        title="Pan later (→). Dragging or a sideways swipe on the chart also pans."
         label={labels.panLater}
         onClick={onPanLater}
         disabled={disabled || !canPanLater}

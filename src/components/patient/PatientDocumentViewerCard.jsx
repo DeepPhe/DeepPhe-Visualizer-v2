@@ -45,6 +45,7 @@ import {
 } from "../../utils/patientView/documentMentions";
 import { getReadableTextColor } from "../../utils/colorContrast";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import { formatDisplayDate } from "../../utils/patientView/displayDate";
 
 const DEFAULT_GROUP_COLOR = fadeHighlightColor("#e0e0e0");
 // One shared box for the "Concepts in Document" header controls (toggle + buttons) so they
@@ -711,14 +712,14 @@ function SelectionSummary({ context }) {
       push("Auto-selected", "muted");
       push("most recent document", "muted");
       if (context.documentType) push(formatDocumentType(context.documentType), "meta");
-      if (context.documentDate) push(context.documentDate, "meta");
+      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
       if (context.episodeLabel) push(formatEpisodeLabel(context.episodeLabel), "meta");
       break;
 
     case "timeline":
       push("Timeline", "muted");
       if (context.documentType) push(formatDocumentType(context.documentType), "accent");
-      if (context.documentDate) push(context.documentDate, "meta");
+      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
       if (context.episodeLabel) push(formatEpisodeLabel(context.episodeLabel), "meta");
       break;
 
@@ -750,7 +751,7 @@ function SelectionSummary({ context }) {
       if (context.categoryName) push(context.categoryName, "meta");
       if (context.prettyName) push(context.prettyName, "strong");
       if (context.documentType) push(formatDocumentType(context.documentType), "meta");
-      if (context.documentDate) push(context.documentDate, "meta");
+      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
       break;
     }
 
@@ -759,7 +760,7 @@ function SelectionSummary({ context }) {
       if (context.categoryName) push(context.categoryName, "meta");
       if (context.prettyName) push(context.prettyName, "strong");
       if (context.documentType) push(formatDocumentType(context.documentType), "meta");
-      if (context.documentDate) push(context.documentDate, "meta");
+      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
       const rawConfidence = Number(context.documentConfidence);
       const confidenceText =
         Number.isFinite(rawConfidence) && rawConfidence > 0

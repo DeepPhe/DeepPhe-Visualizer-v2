@@ -208,7 +208,9 @@ describe("event relation timeline layout", () => {
     );
 
     expect(axis.available).toBe(true);
-    expect(axis.encounters.map((e) => e.age)).toEqual([48, 51]);
+    // The right edge is also 51 (the Apr 1, 2011 birthday), so only the left
+    // edge keeps a label: "51" is never drawn twice.
+    expect(axis.encounters.map((e) => e.age)).toEqual([48]);
     // Birthdays falling inside the domain, labelled with the age reached.
     expect(axis.interiors.map((i) => i.age)).toEqual([49, 50, 51]);
     expect(axis.interiors[0].date.getTime()).toBe(new Date(2009, 3, 1).getTime());

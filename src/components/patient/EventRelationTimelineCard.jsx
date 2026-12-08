@@ -70,6 +70,7 @@ import {
 import { clientXToSvgX } from "../../hooks/useTimelineViewport";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
+import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import { TIMELINE_CONTENT_PADDING_X, TIMELINE_PLOT_INSET } from "../../constants/timelineFrame";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
@@ -77,7 +78,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
-import { describeRelationCount } from "../../constants/uiExplanations";
+import { describeRelationBars, describeRelationCount } from "../../constants/uiExplanations";
 
 const DEFAULT_CONTAINER_WIDTH = 1040;
 const AXIS_FONT_SIZE = 10;
@@ -814,6 +815,18 @@ export default function EventRelationTimelineCard({
     [plotOffsetX]
   );
 
+  // Pinch or Ctrl/Cmd + wheel zooms at the pointer; a sideways swipe pans.
+  useTimelinePlotWheel({
+    targetRef: svgRef,
+    viewport,
+    setViewport,
+    getPlotGeometry: (clientX) =>
+      plotGeometryFromSvg(svgRef.current, clientX, {
+        plotLeft: plotOffsetX,
+        plotWidth: dimensions.svgWidth,
+      }),
+  });
+
   const toggleGroup = useCallback((groupKey) => {
     setCollapsedGroups((previous) => {
       const next = new Set(previous);
@@ -1496,9 +1509,10 @@ export default function EventRelationTimelineCard({
                             isZoomed
                               ? `Viewing ${visibleRangeLabel} of ${fullRangeLabel}`
                               : `Showing the full range: ${fullRangeLabel}`
-                          } | ${
-                            visibleModel?.matchedRowCount || 0
-                          } relations drawn as ${visibleSpans.length} spans (relations sharing a lane and both dates merge into one)`
+                          } | ${describeRelationBars(
+                            visibleModel?.matchedRowCount || 0,
+                            visibleSpans.length
+                          )}`
                         : `${baseModel.patientId || patientId} | ${visibleSpans.length} spans from ${
                             visibleModel?.matchedRowCount || 0
                           } relations`}

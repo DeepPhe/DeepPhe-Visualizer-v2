@@ -54,3 +54,16 @@ export function describeFilterRowCount(label, total, included) {
 }
 
 export const EPISODE_KEY_LABEL = "Dot color = episode:";
+
+/**
+ * The Event Timeline's caption count, in plain words. Relations in the same row
+ * with the same two dates share one bar, so bars can be fewer than relations.
+ */
+export function describeRelationBars(relationCount, barCount) {
+  const relations = `${relationCount} ${relationCount === 1 ? "relation" : "relations"}`;
+  if (relationCount === barCount) {
+    return `${relations}, one bar each`;
+  }
+  const bars = `${barCount} ${barCount === 1 ? "bar" : "bars"}`;
+  return `${relations} on ${bars}: relations in the same row with the same start and end dates share a bar`;
+}
