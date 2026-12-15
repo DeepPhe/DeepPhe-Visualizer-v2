@@ -30,6 +30,7 @@ import {
 } from "../clients/deepphe-data-api";
 import { useBatchDataLoader } from "../hooks/useBatchDataLoader";
 import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
+import { useMeasurementConvergenceGuard } from "../hooks/useMeasurementConvergenceGuard";
 import {
   FONT_SCALE_OPTIONS,
   findClosestFontScaleIndex,
@@ -1591,9 +1592,13 @@ function FiltersViewContent() {
     return style;
   }, []);
 
+  // Safety net for the measurement effect below: it re-runs on its own output,
+  // so a card whose height flips between two readings could loop forever.
+  const measurementGuard = useMeasurementConvergenceGuard("filters card measurement");
+
   useLayoutEffect(() => {
     const entries = Object.entries(cardMeasureRefs.current);
-    if (entries.length === 0) {
+    if (entries.length === 0 || measurementGuard.isCapped()) {
       return undefined;
     }
 
@@ -1738,17 +1743,46 @@ function FiltersViewContent() {
       }
     });
 
+    // Convergence guard. Natural heights that swing A -> B -> A are settled on
+    // the larger value (the planner then reserves too much room rather than
+    // clipping a card). If the passes still keep changing state, stop
+    // committing until a frame has passed.
+    const stableHeights = measurementGuard.filterOscillating(nextHeights, cardNaturalHeightByKey);
+    const hasNewHeights = Object.keys(stableHeights).length > 0;
+    const hasNewDesired = Object.keys(nextDesiredHeights).some((key) => {
+      const previousValue = Number(cardDesiredHeightByKey[key]);
+      return !Number.isFinite(previousValue) || Math.abs(previousValue - nextDesiredHeights[key]) > 1;
+    });
+    const hasNewRowMetrics = Object.keys(nextRowMetrics).some((key) => {
+      const before = cardRowMetricsByKey[key];
+      const after = nextRowMetrics[key];
+      return !(
+        before &&
+        Math.abs(before.rowHeight - after.rowHeight) < 0.5 &&
+        Math.abs(before.firstRowOffset - after.firstRowOffset) < 0.5 &&
+        Math.abs(before.chromeHeight - after.chromeHeight) < 0.5
+      );
+    });
+    if (
+      !measurementGuard.recordPass(hasNewHeights || hasNewDesired || hasNewRowMetrics, {
+        ...stableHeights,
+        ...nextDesiredHeights,
+      })
+    ) {
+      return undefined;
+    }
+
     setCardNaturalHeightByKey((previousHeights) => {
       // Merge rather than replace: a pass that could not measure a card (not
       // laid out yet, or mid-resize) must not wipe the readings already taken,
       // or the stretch has nothing to work from until a reload.
-      const changedKeys = Object.keys(nextHeights).filter((key) => {
+      const changedKeys = Object.keys(stableHeights).filter((key) => {
         const previousValue = Number(previousHeights[key]);
-        return !Number.isFinite(previousValue) || Math.abs(previousValue - nextHeights[key]) > 1;
+        return !Number.isFinite(previousValue) || Math.abs(previousValue - stableHeights[key]) > 1;
       });
       return changedKeys.length === 0
         ? previousHeights
-        : { ...previousHeights, ...Object.fromEntries(changedKeys.map((key) => [key, nextHeights[key]])) };
+        : { ...previousHeights, ...Object.fromEntries(changedKeys.map((key) => [key, stableHeights[key]])) };
     });
 
     setCardRowMetricsByKey((previousMetrics) => {
@@ -1783,6 +1817,9 @@ function FiltersViewContent() {
     });
 
     return undefined;
+    // cardDesiredHeightByKey / cardRowMetricsByKey are read only to detect
+    // change; listing them would add two more self-feedback triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     ageAtDxDecileChartData,
     attributeConceptFilterSets,
@@ -1804,6 +1841,8 @@ function FiltersViewContent() {
     // Folding or unfolding a section (e.g. a concept group) mounts or unmounts
     // cards; the new ones need measuring and the rest need re-leveling.
     collapsedSectionIds,
+    // Stable ref object; listed for the exhaustive-deps rule only.
+    measurementGuard,
   ]);
 
   // MUI Masonry's default algorithm is greedy: every new section goes into the
