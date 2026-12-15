@@ -646,7 +646,7 @@ const govukTheme = createTheme({
     metaStripBg: STANDARD.workspaceBg,
 
     // Timeline tuning for this theme. Semantics are unchanged (green events,
-    // red negation, gold event-linked rings); only the tones are softened.
+    // red negation, gold relevant-document rings); only the tones are softened.
     timeline: Object.freeze({
       // Reference #8299AA is 2.97:1; a chart axis needs 3:1.
       baseline: "#788EA0",
@@ -661,7 +661,7 @@ const govukTheme = createTheme({
       navigatorHandle: "#377FB6",
       relation: "#45A973",
       negatedRelation: "#E45A55",
-      eventLinkedRing: STANDARD.gold,
+      relevantRing: STANDARD.gold,
       episodeColors: Object.freeze({
         "Medical Decision-making": "#6CAE8B",
         "Pre-diagnostic": "#69A4CF",

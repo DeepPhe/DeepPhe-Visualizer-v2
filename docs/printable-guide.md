@@ -44,7 +44,7 @@ Open the **Selected Patients drawer**. It loads **10 patients per page** (**40**
 Open a patient from a **dot** or from **Show in Document Viewer** in an expanded row.
 
 - **Patient Summary** items that resolve to notes are links: a single source opens directly; a multi-source item opens a **confidence-ranked** picker.
-- On the **timeline**, click a document to open it; the open note has a larger ringed marker, and fact-linked notes have dashed outlines.
+- On the **timeline**, click a document to open it; the open note has a larger ringed marker, and relevant notes (cited for the selected fact, or matching a clicked Event Timeline bar) have a gold ring.
 - In the **Document Viewer**, filter highlights with **Concept List**, **Group Filter** (CHECK ALL / UNCHECK ALL), and **Confidence Filter** (By Mention / By Concept).
 
 ## 5. Export

@@ -101,7 +101,7 @@ export function getTimelineSvgColors(theme) {
   const selectedMarkerColor = theme?.palette?.text?.primary || textColor;
   const relatedStrokeColor = theme?.palette?.primary?.main || textColor;
   const eventRelatedStrokeColor =
-    tuning.eventLinkedRing || (theme?.palette?.mode === "dark" ? "#F6C744" : "#8A6400");
+    tuning.relevantRing || (theme?.palette?.mode === "dark" ? "#F6C744" : "#8A6400");
   const episodeOverrides = tuning.episodeColors || {};
   // An episode's marker color: the theme's tone for that episode, if it sets one.
   const episodeColor = (label, fallback) => episodeOverrides[label] || fallback;
@@ -123,7 +123,6 @@ export function getTimelineSvgColors(theme) {
     episodeColor,
     eventRelatedStrokeColor,
     pointStrokeColor,
-    relatedStrokeColor,
     selectedMarkerColor,
     textColor,
   };
@@ -174,18 +173,14 @@ function computeChartLayout({ width }) {
     pointRadius: compact ? 5 : 4,
     selectedRadius: compact ? 7 : 5.5,
     selectedRingRadius: compact ? 13 : 10,
-    relatedRingRadius: compact ? 8 : 6.5,
     eventRelatedRingRadius: compact ? 11 : 8.5,
   };
 
   return { dimensions, typeScale };
 }
 
-function getPointAriaLabel(point, { isRelated = false, isEventRelated = false } = {}) {
-  const states = [
-    isRelated ? "Linked to selected cancer or tumor fact" : "",
-    isEventRelated ? "Linked to selected event timeline concept" : "",
-  ].filter(Boolean);
+function getPointAriaLabel(point, { isRelevant = false } = {}) {
+  const states = [isRelevant ? "Relevant document" : ""].filter(Boolean);
 
   return [
     `Document ${point.name || point.id}`,
@@ -296,7 +291,7 @@ function DocumentRingKey({ typeScale, colors }) {
       ),
     },
     {
-      key: "eventLinked",
+      key: "relevant",
       symbol: (
         <>
           <circle
@@ -308,23 +303,6 @@ function DocumentRingKey({ typeScale, colors }) {
             strokeWidth={2}
           />
           {dot({ stroke: colors.eventRelatedStrokeColor })}
-        </>
-      ),
-    },
-    {
-      key: "factLinked",
-      symbol: (
-        <>
-          <circle
-            cx={center}
-            cy={center}
-            r={typeScale.relatedRingRadius}
-            fill="none"
-            stroke={colors.relatedStrokeColor}
-            strokeWidth={1.4}
-            strokeDasharray="2 2"
-          />
-          {dot({ stroke: colors.relatedStrokeColor })}
         </>
       ),
     },
@@ -997,19 +975,16 @@ export default function PatientDocumentsCard({
                     <g clipPath={`url(#${clipPathId})`}>
                       {visiblePoints.map((point) => {
                         const isSelected = point.id === selectedDocumentId;
-                        const isRelated = relatedIdSet.has(point.id);
-                        const isEventRelated = eventRelatedIdSet.has(point.id);
+                        const isRelevant =
+                          relatedIdSet.has(point.id) || eventRelatedIdSet.has(point.id);
                         const pointX = transformX(point.x);
-                        const pointLabel = getPointAriaLabel(point, {
-                          isRelated,
-                          isEventRelated,
-                        });
+                        const pointLabel = getPointAriaLabel(point, { isRelevant });
 
                         return (
                           <g key={`point:${point.id}`}>
-                            {isEventRelated ? (
+                            {isRelevant ? (
                               <circle
-                                className="patient-timeline-event-related-ring"
+                                className="patient-timeline-relevant-ring"
                                 data-document-id={point.id}
                                 cx={pointX}
                                 cy={point.y}
@@ -1023,19 +998,6 @@ export default function PatientDocumentsCard({
                                 strokeWidth={2}
                                 pointerEvents="none"
                                 aria-hidden="true"
-                              />
-                            ) : null}
-
-                            {isRelated && !isSelected ? (
-                              <circle
-                                cx={pointX}
-                                cy={point.y}
-                                r={typeScale.relatedRingRadius}
-                                fill="none"
-                                stroke={timelineColors.relatedStrokeColor}
-                                strokeWidth={1.4}
-                                strokeDasharray="2 2"
-                                pointerEvents="none"
                               />
                             ) : null}
 
@@ -1070,8 +1032,7 @@ export default function PatientDocumentsCard({
                               className="patient-timeline-point"
                               data-document-id={point.id}
                               data-episode={point.episodeLabel}
-                              data-related={isRelated ? "true" : "false"}
-                              data-event-related={isEventRelated ? "true" : "false"}
+                              data-relevant={isRelevant ? "true" : "false"}
                               data-selected={isSelected ? "true" : "false"}
                               cx={pointX}
                               cy={point.y}
@@ -1081,13 +1042,11 @@ export default function PatientDocumentsCard({
                               stroke={
                                 isSelected
                                   ? selectedMarkerColor
-                                  : isEventRelated
+                                  : isRelevant
                                   ? timelineColors.eventRelatedStrokeColor
-                                  : isRelated
-                                  ? timelineColors.relatedStrokeColor
                                   : timelineColors.pointStrokeColor
                               }
-                              strokeWidth={isSelected ? 2 : isEventRelated || isRelated ? 1.4 : 1}
+                              strokeWidth={isSelected ? 2 : isRelevant ? 1.4 : 1}
                               tabIndex={0}
                               role="button"
                               aria-label={pointLabel}

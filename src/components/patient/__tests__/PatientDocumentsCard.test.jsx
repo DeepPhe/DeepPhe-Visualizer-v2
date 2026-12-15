@@ -142,9 +142,6 @@ describe("PatientDocumentsCard", () => {
       expect(getContrastRatio(colors.axisColor, background)).toBeGreaterThanOrEqual(
         WCAG_UI_CONTRAST
       );
-      expect(getContrastRatio(colors.relatedStrokeColor, background)).toBeGreaterThanOrEqual(
-        WCAG_UI_CONTRAST
-      );
       expect(getContrastRatio(colors.eventRelatedStrokeColor, background)).toBeGreaterThanOrEqual(
         WCAG_UI_CONTRAST
       );
@@ -192,44 +189,53 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
-  it("marks event-linked documents with a distinct accessible gold ring", () => {
+  it("marks relevant documents with one accessible gold ring", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentsCard
         timelineData={buildTimelineData()}
-        relatedDocumentIds={["doc-1"]}
+        relatedDocumentIds={["doc-1", "doc-2"]}
         eventRelatedDocumentIds={["doc-2"]}
       />
     );
 
-    const eventRing = container.querySelector(
-      '.patient-timeline-event-related-ring[data-document-id="doc-2"]'
-    );
-    const eventPoint = container.querySelector('circle[data-document-id="doc-2"].patient-timeline-point');
-    const factPoint = container.querySelector('circle[data-document-id="doc-1"].patient-timeline-point');
+    const point = (id) => container.querySelector(`circle[data-document-id="${id}"].patient-timeline-point`);
+    const ringsFor = (id) =>
+      container.querySelectorAll(`.patient-timeline-relevant-ring[data-document-id="${id}"]`);
 
-    expect(eventRing).not.toBeNull();
-    expect(eventPoint.dataset.eventRelated).toBe("true");
-    expect(eventPoint.getAttribute("aria-label")).toContain(
-      "Linked to selected event timeline concept"
-    );
-    expect(factPoint.dataset.related).toBe("true");
+    // Cited for the fact only, and in both lists: each gets exactly one ring.
+    expect(ringsFor("doc-1")).toHaveLength(1);
+    expect(ringsFor("doc-2")).toHaveLength(1);
+    expect(point("doc-1").dataset.relevant).toBe("true");
+    expect(point("doc-2").dataset.relevant).toBe("true");
+    expect(point("doc-1").getAttribute("aria-label")).toContain("Relevant document");
+    expect(point("doc-2").getAttribute("aria-label")).toContain("Relevant document");
+    expect(container.querySelector("circle[stroke-dasharray]:not([aria-hidden])")).toBeNull();
+
     // The ring key explains every ring, with sample rings drawn like the chart's.
     const ringKey = container.querySelector("[data-testid='document-timeline-ring-key']");
     expect(ringKey.textContent).toContain("Rings:");
     expect(ringKey.textContent).toContain("Open in viewer");
-    expect(ringKey.textContent).toContain("Event-linked");
-    expect(ringKey.textContent).toContain("Fact-linked");
+    expect(ringKey.textContent).toContain("Relevant document");
+    expect(ringKey.textContent).not.toContain("Fact-linked");
+    expect(ringKey.textContent).not.toContain("Event-linked");
     expect(
       container
-        .querySelector("[data-testid='document-timeline-ring-key-eventLinked']")
+        .querySelector("[data-testid='document-timeline-ring-key-relevant']")
         .getAttribute("aria-label")
     ).toContain("Solid gold ring");
-    expect(
-      container.querySelector(
-        "[data-testid='document-timeline-ring-key-factLinked'] circle[stroke-dasharray='2 2']"
-      )
-    ).not.toBeNull();
 
+    unmount();
+  });
+
+  it("marks a document that is only in the event list as relevant, and others not", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} eventRelatedDocumentIds={["doc-2"]} />
+    );
+    const doc2 = container.querySelector('circle[data-document-id="doc-2"].patient-timeline-point');
+    const doc1 = container.querySelector('circle[data-document-id="doc-1"].patient-timeline-point');
+    expect(doc2.dataset.relevant).toBe("true");
+    expect(doc1.dataset.relevant).toBe("false");
+    expect(doc1.getAttribute("aria-label")).not.toContain("Relevant document");
     unmount();
   });
 
@@ -276,7 +282,7 @@ describe("PatientDocumentsCard", () => {
 
     expect(readSpread()).toBeGreaterThan(baselineSpread + 1);
     expect(Number(selection().getAttribute("width"))).toBeLessThan(baselineSelectionWidth);
-    expect(container.querySelector(".patient-timeline-event-related-ring")).not.toBeNull();
+    expect(container.querySelector(".patient-timeline-relevant-ring")).not.toBeNull();
 
     act(() => {
       container
