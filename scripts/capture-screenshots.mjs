@@ -807,7 +807,7 @@ async function captureStandaloneSeries(page) {
     },
   });
 
-  // Cancer/Tumor fact selected → fact-linked timeline (dashed markers).
+  // Cancer/Tumor fact selected → timeline with the relevant-document ring.
   await withCapture(page, {
     file: "41-patient-fact-linked-timeline.png",
     route: "/patient",

@@ -62,7 +62,7 @@ A handle released within a few pixels of either end snaps to that end.
 - **Click a point** to open that document in the [Document Viewer](document-viewer.md).
 - With the keyboard, move focus to a point and press **Enter** or **Space**.
 - The **currently open** document is drawn as a larger point with a ring around it, so you can see where you are.
-- Points for documents linked to a selected [cancer or tumor fact](cancer-tumor-detail.md) or a [Patient Summary](patient-summary.md) item are drawn with **dashed outlines**.
+- Points for relevant documents get a solid gold **Relevant document** ring: documents cited for a selected [cancer or tumor fact](cancer-tumor-detail.md) or [Patient Summary](patient-summary.md) item, or mentioning a concept from a clicked Event Timeline bar.
 
 ## When dates collapse
 

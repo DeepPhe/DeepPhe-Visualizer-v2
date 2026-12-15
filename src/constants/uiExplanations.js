@@ -80,15 +80,10 @@ export const DOCUMENT_RING_EXPLANATIONS = {
     explanation:
       "Large dark ring: the document currently open in the Document viewer below. Click any dot to open that document instead; exactly one document is open at a time.",
   },
-  eventLinked: {
-    label: "Event-linked",
+  relevant: {
+    label: "Relevant document",
     explanation:
-      "Solid gold ring: this document mentions at least one concept from the Event Timeline bar(s) you clicked. Click a bar on the Event Timeline to see which documents it came from; click it again to clear. With no bar clicked, no dot has this ring.",
-  },
-  factLinked: {
-    label: "Fact-linked",
-    explanation:
-      "Dotted ring: this document is cited as evidence for the fact you selected in Cancer and Tumor Detail or the patient summary. Select a different fact to move these rings; with no fact selected, no dot has this ring.",
+      "Solid gold ring: this document is cited as evidence for the fact you selected in Cancer and Tumor Detail or the patient summary, or it mentions a concept from the Event Timeline bar(s) you clicked. Select a different fact or click a bar to move these rings; with no fact selected and no bar clicked, no dot has this ring.",
   },
 };
 

@@ -29,7 +29,7 @@ Select a fact badge to focus it. When you do:
 
 - Its detail is shown, which can include the **category**, **name**, **negated** status, and **confidence**.
 - If the fact is linked to a source note, that note opens in the [Document Viewer](document-viewer.md).
-- Notes related to the fact are marked on the [Patient Document Timeline](document-timeline.md) with **dashed outlines**, so you can see where the fact is documented.
+- Notes related to the fact are marked on the [Patient Document Timeline](document-timeline.md) with a gold **Relevant document** ring, so you can see where the fact is documented.
 
 Select the same fact again to clear it and its highlights.
 
