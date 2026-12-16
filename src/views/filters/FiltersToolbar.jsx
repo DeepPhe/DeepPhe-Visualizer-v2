@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
+import PercentIcon from "@mui/icons-material/Percent";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ContrastIcon from "@mui/icons-material/Contrast";
 import MotionPhotosOffIcon from "@mui/icons-material/MotionPhotosOff";
@@ -53,6 +54,8 @@ export default function FiltersToolbar({
   onToggleReducedMotion = undefined,
   showBarBehindDots = false,
   onToggleShowBarBehindDots = undefined,
+  barLengthMode = "scaled",
+  onToggleBarLengthMode = undefined,
   onResetAllFilters = undefined,
   canResetAllFilters = false,
   filterPanelDensityMode = FILTER_PANEL_DENSITY_MODE.STANDARD,
@@ -329,6 +332,23 @@ export default function FiltersToolbar({
                     <AlignHorizontalLeftIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
+                <Tooltip
+                  title={
+                    barLengthMode === "absolute"
+                      ? "Bar length: Absolute (share of all patients)"
+                      : "Bar length: Scaled to largest value"
+                  }
+                >
+                  <IconButton
+                    size="small"
+                    onClick={onToggleBarLengthMode}
+                    aria-label="Absolute bar lengths"
+                    aria-pressed={barLengthMode === "absolute"}
+                    sx={getToggleButtonSx(barLengthMode === "absolute")}
+                  >
+                    <PercentIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
                 <Button
                   size="small"
                   variant="outlined"
@@ -500,6 +520,8 @@ FiltersToolbar.propTypes = {
   onToggleReducedMotion: PropTypes.func,
   showBarBehindDots: PropTypes.bool,
   onToggleShowBarBehindDots: PropTypes.func,
+  barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
+  onToggleBarLengthMode: PropTypes.func,
   onResetAllFilters: PropTypes.func,
   canResetAllFilters: PropTypes.bool,
   filterPanelDensityMode: PropTypes.string,
