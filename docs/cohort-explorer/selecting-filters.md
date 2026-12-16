@@ -28,12 +28,12 @@ The cohort must satisfy the race selection **and** the stage selection.
 
 ## Values that can't add anyone are disabled
 
-As you add criteria, some values in other cards can no longer contribute any matching patient. Those values are **dimmed and cannot be selected**, because choosing one would reduce the cohort to zero. This prevents accidental empty results.
+As you add criteria, some values match no patients under your criteria on the other cards. Those values are **dimmed and cannot be selected**, because choosing one would add no patients. This prevents accidental empty results.
 
-![A filter card with dimmed, unselectable values whose in-cohort count is zero](../assets/screenshots/end-user/filter-disabled-values.png)
+![A filter card with dimmed, unselectable values that would add no patients](../assets/screenshots/end-user/filter-disabled-values.png)
 
-- A value is disabled when its included (in-cohort) count is **0** under the current criteria.
-- A value you have **already selected** is never disabled, so you can always clear it — even if its in-cohort count has since dropped to zero.
+- A value is disabled when selecting it would add **no patients** under the criteria in your other cards. Its own numerator can be 0 without disabling it: in a card that already has a selection, an unselected value with none of the selected patients still adds patients, because values in one card combine with OR. The hover text says how many.
+- A value you have **already selected** is never disabled, so you can always clear it.
 
 ## Hierarchical values
 

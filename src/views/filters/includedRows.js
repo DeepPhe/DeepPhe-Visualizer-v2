@@ -31,7 +31,7 @@ function sameStringArrays(left, right) {
 export function createIncludedRowsBuilder() {
   const entries = new Map();
 
-  function build({ type, className, classData, hasSelections, includedCountByRowKey, includedPatientIdsByRowKey }) {
+  function build({ type, className, classData, hasSelections, includedCountByRowKey, availableCountByRowKey, includedPatientIdsByRowKey }) {
     const sourceRows = Array.isArray(classData) ? classData : [];
     const entryKey = `${type}:${className}`;
     const previous = entries.get(entryKey);
@@ -57,11 +57,14 @@ export function createIncludedRowsBuilder() {
         rowKeys[index] = rowKey;
       }
       const includedValue = hasSelections ? includedCountByRowKey[rowKey] : undefined;
+      const availableValue = hasSelections ? availableCountByRowKey?.[rowKey] : undefined;
       const rawIncludedIds = includedPatientIdsByRowKey[rowKey];
+      // Dots are the patients counted in the numerator: a numerator of 0 leaves none.
+      const hasNoIncludedPatients = hasSelections && includedValue === 0;
       rawIds[index] = rawIncludedIds;
 
       const previousRow = previousOutputRows ? previousOutputRows[index] : undefined;
-      if (previousRow && previousRow.includedValue === includedValue) {
+      if (previousRow && previousRow.includedValue === includedValue && previousRow.availableValue === availableValue) {
         // The IDs are a pure function of the source row and the included IDs. State is replaced, never
         // mutated, so the same reference means the same IDs.
         if (previousRawIds[index] === rawIncludedIds) {
@@ -69,13 +72,17 @@ export function createIncludedRowsBuilder() {
           continue;
         }
         const includedIds = normalizeInstanceValues(rawIncludedIds);
-        const nextIds = includedIds.length > 0 ? includedIds : normalizeInstanceValues(row?.patientIds);
+        const nextIds = hasNoIncludedPatients
+          ? []
+          : includedIds.length > 0
+            ? includedIds
+            : normalizeInstanceValues(row?.patientIds);
         if (sameStringArrays(previousRow.patientIds, nextIds)) {
           outputRows[index] = previousRow;
           continue;
         }
         allReused = false;
-        outputRows[index] = { ...row, includedValue, patientIds: nextIds };
+        outputRows[index] = { ...row, includedValue, availableValue, patientIds: nextIds };
         continue;
       }
 
@@ -84,7 +91,12 @@ export function createIncludedRowsBuilder() {
       outputRows[index] = {
         ...row,
         includedValue,
-        patientIds: includedIds.length > 0 ? includedIds : normalizeInstanceValues(row?.patientIds),
+        availableValue,
+        patientIds: hasNoIncludedPatients
+          ? []
+          : includedIds.length > 0
+            ? includedIds
+            : normalizeInstanceValues(row?.patientIds),
       };
     }
 

@@ -18,7 +18,7 @@ import {
   toDotPatientIds,
   truncateLabel,
 } from "./horizontalBarFilter/horizontalBarFilterModel";
-import { describeFilterRowCount } from "../constants/uiExplanations";
+import { DISABLED_FILTER_ROW_EXPLANATION, describeFilterRowCount } from "../constants/uiExplanations";
 
 const SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 const VALUE_SORT_MODES = ["value-desc", "value-asc"];
@@ -874,14 +874,17 @@ function HorizontalBarFilter({
                 const valueLabel = formatCountLabel(row.value, row.includedValue);
                 const shortLabel = truncateLabel(row.displayLabel, maxLabelCharacters);
                 const isSelected = selectedSet.has(row.label);
-                // A row whose included (numerator) count is 0 matches no patients
-                // under the current selection, so choosing it would filter the
-                // cohort down to nothing — treat it as unselectable. Rows with no
-                // data at all (value 0) are likewise disabled. An already-selected
-                // row is never disabled, so it can always be toggled back off.
-                const numericIncludedValue = Number(row.includedValue);
+                // A row is unselectable when it matches no patients under the other cards' filters. The
+                // numerator (selected patients with the value) is not the test: an
+                // unselected value often has numerator 0 but still adds patients
+                // through the card's OR. "Available" is the patients it would match
+                // with the other cards' filters applied; it falls back to the
+                // numerator where the two are the same. Rows with no data at all
+                // (value 0) are likewise disabled. An already-selected row is never
+                // disabled, so it can always be toggled back off.
+                const numericAvailableValue = Number(row.availableValue ?? row.includedValue);
                 const isExcludedByCurrentFilters =
-                  Number.isFinite(numericIncludedValue) && numericIncludedValue === 0;
+                  Number.isFinite(numericAvailableValue) && numericAvailableValue === 0;
                 const isDisabled =
                   isInteractive && !isSelected && (row.value === 0 || isExcludedByCurrentFilters);
 
@@ -897,7 +900,8 @@ function HorizontalBarFilter({
                 const countExplanation = describeFilterRowCount(
                   row.displayLabel,
                   row.value,
-                  row.includedValue
+                  row.includedValue,
+                  isSelected ? undefined : row.availableValue
                 );
                 const tooltipText = showPatientDots
                   ? `${countExplanation} Each dot is one patient: hover for a summary, click to open the patient. Click the label to filter.`
@@ -1119,8 +1123,8 @@ function HorizontalBarFilter({
                       aria-label={
                         isInteractive
                           ? isDisabled
-                            ? `${row.displayLabel}: ${valueLabel}. Unavailable — no patients match the current filters.`
-                            : `${row.displayLabel}: ${valueLabel}. ${isSelected ? "Selected" : "Not selected"}.`
+                            ? `${countExplanation} ${DISABLED_FILTER_ROW_EXPLANATION}`
+                            : `${countExplanation} ${isSelected ? "Selected" : "Not selected"}.`
                           : undefined
                       }
                       aria-pressed={isInteractive ? isSelected : undefined}
@@ -1318,6 +1322,7 @@ HorizontalBarFilter.propTypes = {
       displayLabel: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
       value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
       includedValue: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+      availableValue: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
       patientIds: PropTypes.arrayOf(PropTypes.string),
       _isRolledUp: PropTypes.bool,
       _expandable: PropTypes.bool,

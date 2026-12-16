@@ -1,5 +1,7 @@
 import {
   DEMOGRAPHIC_FIELD_EXPLANATIONS,
+  DISABLED_FILTER_ROW_EXPLANATION,
+  UNIT_OF_ANALYSIS_DESCRIPTION,
   describeCancerCount,
   describeDifferingCount,
   describeDocumentCount,
@@ -10,13 +12,36 @@ import {
 describe("uiExplanations", () => {
   it("explains a filter row's count before and after a filter is active", () => {
     expect(describeFilterRowCount("Left", 238)).toBe("Left: 238 patients with this value.");
-    expect(describeFilterRowCount("Left", 238, 237)).toBe(
-      "Left: 237 of the 238 patients with this value match the current filters."
+    expect(describeFilterRowCount("Left", 238, 18)).toBe(
+      "Left: 18 of the 238 patients with this value are in the current selection."
     );
     expect(describeFilterRowCount("Breast", 500, 500)).toBe(
-      "Breast: 500 patients with this value, all of whom match the current filters."
+      "Breast: 500 patients with this value, all of whom are in the current selection."
     );
     expect(describeFilterRowCount("Rare", 1)).toBe("Rare: 1 patient with this value.");
+    expect(describeFilterRowCount("Rare", 1, 0)).toBe(
+      "Rare: 0 of the 1 patient with this value is in the current selection."
+    );
+    expect(describeFilterRowCount("Rare", 1, 1)).toBe(
+      "Rare: 1 patient with this value, who is in the current selection."
+    );
+  });
+
+  it("says how many patients selecting an unselected row would add", () => {
+    expect(describeFilterRowCount("Hormone Therapy", 333, 18, 80)).toBe(
+      "Hormone Therapy: 18 of the 333 patients with this value are in the current selection. Also selecting it would add 62 patients."
+    );
+    expect(describeFilterRowCount("Rare", 5, 0, 1)).toContain("Also selecting it would add 1 patient.");
+    // Nothing to add, or no available count: no extra sentence.
+    expect(describeFilterRowCount("Left", 238, 18, 18)).not.toContain("Also selecting");
+    expect(describeFilterRowCount("Left", 238, 18)).not.toContain("Also selecting");
+    expect(DISABLED_FILTER_ROW_EXPLANATION).toBe("Unavailable: no patients with this value match the other filters.");
+  });
+
+  it("describes the unit of analysis", () => {
+    expect(UNIT_OF_ANALYSIS_DESCRIPTION).toBe(
+      "Each patient is counted once per filter value, however many times the value appears in their records."
+    );
   });
 
   it("pluralizes the panel badges", () => {

@@ -1,0 +1,66 @@
+/* eslint-disable testing-library/no-unnecessary-act */
+/* eslint-disable testing-library/no-container */
+/* eslint-disable testing-library/no-node-access */
+import React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
+import FiltersToolbar from "../FiltersToolbar";
+import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../../constants/uiExplanations";
+
+function render(element) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => {
+    root.render(<MemoryRouter>{element}</MemoryRouter>);
+  });
+  return {
+    container,
+    unmount: () => {
+      act(() => root.unmount());
+      container.remove();
+    },
+  };
+}
+
+describe("FiltersToolbar unit of analysis label", () => {
+  [
+    ["without active filters", { hasActiveFilters: false, totalPatientCount: 500, selectedPatientCount: 500 }],
+    ["with active filters", { hasActiveFilters: true, totalPatientCount: 500, selectedPatientCount: 24 }],
+    ["before the total is known", { hasActiveFilters: false, totalPatientCount: null }],
+  ].forEach(([name, props]) => {
+    it(`shows the exact label ${name}`, () => {
+      const { container, unmount } = render(<FiltersToolbar {...props} />);
+      const label = container.querySelector('[data-testid="unit-of-analysis-label"]');
+      expect(label).not.toBeNull();
+      expect(label.textContent).toBe("Unit of analysis: Patient");
+      unmount();
+    });
+  });
+
+  it("is focusable, described by the explanation, and keeps its visible words as its name", () => {
+    const { container, unmount } = render(<FiltersToolbar hasActiveFilters totalPatientCount={500} selectedPatientCount={24} />);
+    const label = container.querySelector('[data-testid="unit-of-analysis-label"]');
+    expect(label.getAttribute("tabindex")).toBe("0");
+    expect(label.hasAttribute("aria-label")).toBe(false);
+    const description = container.ownerDocument.getElementById(label.getAttribute("aria-describedby"));
+    expect(description).not.toBeNull();
+    expect(description.textContent).toBe(UNIT_OF_ANALYSIS_DESCRIPTION);
+    expect(description.textContent).toBe(
+      "Each patient is counted once per filter value, however many times the value appears in their records."
+    );
+    unmount();
+  });
+
+  it("sits outside the live patient-count status region", () => {
+    const { container, unmount } = render(<FiltersToolbar hasActiveFilters totalPatientCount={500} selectedPatientCount={24} />);
+    const label = container.querySelector('[data-testid="unit-of-analysis-label"]');
+    const description = container.querySelector("#unit-of-analysis-description");
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
+    expect(label.closest('[role="status"]')).toBeNull();
+    expect(description.closest('[role="status"]')).toBeNull();
+    expect(container.querySelector('[role="status"]').textContent).not.toContain("Unit of analysis");
+    unmount();
+  });
+});

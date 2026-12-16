@@ -459,4 +459,38 @@ describe("HorizontalBarFilter patient dots", () => {
 
     unmount();
   });
+
+  it("disables a row by its available count, not its numerator", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter
+        title="Test"
+        selectedValues={["Female"]}
+        onSelectionChange={() => {}}
+        data={[
+          { label: "Female", displayLabel: "Female", value: 10, includedValue: 4 },
+          // Numerator 0, but selecting it would add 3 patients: not disabled.
+          { label: "Male", displayLabel: "Male", value: 5, includedValue: 0, availableValue: 3 },
+          // Selecting it would add nobody: disabled.
+          { label: "Other", displayLabel: "Other", value: 2, includedValue: 0, availableValue: 0 },
+          // No available count: falls back to the numerator.
+          { label: "Unknown", displayLabel: "Unknown", value: 2, includedValue: 0 },
+        ]}
+      />
+    );
+
+    const overlayFor = (name) =>
+      Array.from(container.querySelectorAll("rect.horizontal-bar-filter-row-overlay")).find((node) =>
+        String(node.getAttribute("aria-label") || "").startsWith(`${name}:`)
+      );
+    expect(overlayFor("Male").getAttribute("aria-disabled")).toBeNull();
+    expect(overlayFor("Male").getAttribute("aria-label")).toBe(
+      "Male: 0 of the 5 patients with this value are in the current selection. Also selecting it would add 3 patients. Not selected."
+    );
+    expect(overlayFor("Other").getAttribute("aria-disabled")).toBe("true");
+    expect(overlayFor("Other").getAttribute("aria-label")).toContain("no patients with this value match the other filters");
+    expect(overlayFor("Unknown").getAttribute("aria-disabled")).toBe("true");
+    expect(overlayFor("Female").getAttribute("aria-disabled")).toBeNull();
+
+    unmount();
+  });
 });

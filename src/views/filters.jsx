@@ -150,6 +150,9 @@ const EMPTY_SELECTION = Object.freeze([]);
 const PATIENT_GRID_DEFAULT_PAGE_SIZE = 10;
 const PATIENT_GRID_MAXIMIZED_PAGE_SIZE = 40;
 const INLINE_PATIENT_IDS_THRESHOLD = 20;
+// "Available" counts (how many patients a row would bring in if it were also selected) share the
+// included-count maps and the request pipeline; this prefix keeps their keys apart.
+const AVAILABLE_COUNT_KEY_PREFIX = "available::";
 // Large enough to hold every row of the page (about 12,000 on the 4906 corpus), so a rerun with the
 // same filters is answered from the cache instead of the network.
 const ROW_COUNT_CACHE_MAX_ENTRIES = 40000;
@@ -1047,7 +1050,9 @@ function FiltersViewContent() {
     visibleChartClassRows.forEach(({ type, className, data }) => {
       const classData = Array.isArray(data) ? data : [];
       const filtersExcludingClass = activeFilters.filter((filter) => !isSameFilterClass(filter, type, className));
-      const shouldQueryIncludedCounts = hasSelections && filtersExcludingClass.length > 0;
+      const cardFilter = activeFilters.find((filter) => isSameFilterClass(filter, type, className));
+      const cardHasSelection = Boolean(cardFilter);
+      const cardSelectedInstances = new Set(normalizeInstanceValues(cardFilter?.instances));
 
       classData.forEach((row, rowIndex) => {
         const rowLabel = String(row?.label || "").trim();
@@ -1070,7 +1075,9 @@ function FiltersViewContent() {
           staticPatientIdsByRowKey[rowKey] = effectiveRowPatientIds;
         }
 
-        const shouldQueueCountRequest = shouldQueryIncludedCounts || shouldRequestPatientIdsForDots;
+        // With any selection, every row's numerator is the number of selected patients (all active
+        // filters, this row's own card included) who have the value.
+        const shouldQueueCountRequest = hasSelections || shouldRequestPatientIdsForDots;
 
         if (!shouldQueueCountRequest) {
           staticCountsByRowKey[rowKey] = fallbackCount;
@@ -1091,8 +1098,38 @@ function FiltersViewContent() {
           return;
         }
 
+        // "Available": what the row would bring in if it were also selected. Only unselected rows on
+        // a card that has a selection need it. With no other card selected it is the row's total.
+        const isRowSelected =
+          cardHasSelection &&
+          rowFilter.instances.length > 0 &&
+          rowFilter.instances.every((instance) => cardSelectedInstances.has(instance));
+        if (hasSelections && cardHasSelection && !isRowSelected) {
+          if (filtersExcludingClass.length === 0) {
+            staticCountsByRowKey[`${AVAILABLE_COUNT_KEY_PREFIX}${rowKey}`] = fallbackCount;
+          } else {
+            const availableRequestFilters = resolveRequestFilters({
+              filters: [...filtersExcludingClass, rowFilter],
+              ageAtDxSelectionMode,
+              ageDecileInstanceMap,
+              rollupInstanceMapByClass,
+            });
+            if (availableRequestFilters.length > 0) {
+              countRequests.push({
+                kind: "available",
+                rowKey: `${AVAILABLE_COUNT_KEY_PREFIX}${rowKey}`,
+                cardKey: `${type}:${className}`,
+                rowIndex,
+                rowRequestFilters: availableRequestFilters,
+                fallbackCount,
+                includePatientIds: false,
+              });
+            }
+          }
+        }
+
         const rowRequestFilters = resolveRequestFilters({
-          filters: [...filtersExcludingClass, rowFilter],
+          filters: hasSelections ? [...activeFilters, rowFilter] : [rowFilter],
           ageAtDxSelectionMode,
           ageDecileInstanceMap,
           rollupInstanceMapByClass,
@@ -1103,6 +1140,7 @@ function FiltersViewContent() {
         }
 
         countRequests.push({
+          kind: "included",
           rowKey,
           cardKey: `${type}:${className}`,
           rowIndex,
@@ -1255,11 +1293,11 @@ function FiltersViewContent() {
       const cachedCountsByRowKey = {};
       const cachedPatientIdsByRowKey = {};
       for (const { request, payload } of cachedResults) {
-        const { rowKey, fallbackCount, includePatientIds } = request;
+        const { rowKey, includePatientIds } = request;
         const resolvedCount = payload.count;
         nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
           ? Math.max(0, Math.round(resolvedCount))
-          : fallbackCount;
+          : undefined;
         cachedCountsByRowKey[rowKey] = nextCountsByRowKey[rowKey];
         if (includePatientIds) {
           const resolvedPatientIds = normalizeInstanceValues(payload.patientIds);
@@ -1287,7 +1325,7 @@ function FiltersViewContent() {
         // Records one batch result: caches it and writes the row's count and dots.
         const applyBatchResult = (index, result) => {
           const { request, cacheKey } = uncachedRequests[index];
-          const { rowKey, fallbackCount, includePatientIds } = request;
+          const { rowKey, includePatientIds } = request;
           try {
             const normalizedCountPayload = normalizeCountResponse(result);
             if (rowCountResultCacheRef.current.size >= ROW_COUNT_CACHE_MAX_ENTRIES) {
@@ -1297,7 +1335,7 @@ function FiltersViewContent() {
             const resolvedCount = normalizedCountPayload.count;
             nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
               ? Math.max(0, Math.round(resolvedCount))
-              : fallbackCount;
+              : undefined;
             if (includePatientIds) {
               const resolvedPatientIds = normalizeInstanceValues(normalizedCountPayload.patientIds);
               if (resolvedPatientIds.length > 0) {
@@ -1305,7 +1343,7 @@ function FiltersViewContent() {
               }
             }
           } catch {
-            nextCountsByRowKey[rowKey] = fallbackCount;
+            nextCountsByRowKey[rowKey] = undefined;
           }
         };
 
@@ -1414,7 +1452,7 @@ function FiltersViewContent() {
             while (index < uncachedRequests.length) {
               const current = uncachedRequests[index++];
               const { request, cacheKey } = current;
-              const { rowKey, rowRequestFilters, fallbackCount, includePatientIds } = request;
+              const { rowKey, rowRequestFilters, includePatientIds } = request;
               try {
                 const normalizedCountPayload = normalizeCountResponse(
                   await fetchDeepPheFilterCount({ filters: rowRequestFilters, includePatientIds })
@@ -1426,7 +1464,7 @@ function FiltersViewContent() {
                 const resolvedCount = normalizedCountPayload.count;
                 nextCountsByRowKey[rowKey] = Number.isFinite(resolvedCount)
                   ? Math.max(0, Math.round(resolvedCount))
-                  : fallbackCount;
+                  : undefined;
                 if (includePatientIds) {
                   const resolvedPatientIds = normalizeInstanceValues(normalizedCountPayload.patientIds);
                   if (resolvedPatientIds.length > 0) {
@@ -1434,7 +1472,7 @@ function FiltersViewContent() {
                   }
                 }
               } catch {
-                nextCountsByRowKey[rowKey] = fallbackCount;
+                nextCountsByRowKey[rowKey] = undefined;
               }
             }
           };
@@ -2590,6 +2628,18 @@ function FiltersViewContent() {
     ? deferredIncludedPatientIdsByRowKey
     : includedPatientIdsByRowKey;
 
+  // The "available" counts ride in the same maps as the included counts under a prefixed key (see
+  // AVAILABLE_COUNT_KEY_PREFIX). Split them out here so rows get their own lookup.
+  const availableCountByRowKey = useMemo(() => {
+    const next = {};
+    Object.keys(rowsIncludedCountByRowKey).forEach((key) => {
+      if (key.startsWith(AVAILABLE_COUNT_KEY_PREFIX)) {
+        next[key.slice(AVAILABLE_COUNT_KEY_PREFIX.length)] = rowsIncludedCountByRowKey[key];
+      }
+    });
+    return next;
+  }, [rowsIncludedCountByRowKey]);
+
   // One builder for all three filter types. It keeps row and class-array identity between updates, so
   // a count update only re-renders the cards whose rows actually changed (see includedRows.js).
   const includedRowsBuilderRef = useRef(null);
@@ -2616,6 +2666,7 @@ function FiltersViewContent() {
         classData,
         hasSelections: rowsHasSelections,
         includedCountByRowKey: rowsIncludedCountByRowKey,
+        availableCountByRowKey,
         includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
@@ -2627,6 +2678,7 @@ function FiltersViewContent() {
     chartDataByClass,
     rowsHasSelections,
     rowsIncludedCountByRowKey,
+    availableCountByRowKey,
     rowsIncludedPatientIdsByRowKey,
     orderedOmopClasses,
   ]);
@@ -2640,6 +2692,7 @@ function FiltersViewContent() {
         classData: attributeDisplayChartDataByClass[className] || [],
         hasSelections: rowsHasSelections,
         includedCountByRowKey: rowsIncludedCountByRowKey,
+        availableCountByRowKey,
         includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
@@ -2649,6 +2702,7 @@ function FiltersViewContent() {
     attributeDisplayChartDataByClass,
     rowsHasSelections,
     rowsIncludedCountByRowKey,
+    availableCountByRowKey,
     rowsIncludedPatientIdsByRowKey,
     orderedAttributeFilterClasses,
   ]);
@@ -2662,6 +2716,7 @@ function FiltersViewContent() {
         classData: conceptDisplayChartDataByClass[className] || [],
         hasSelections: rowsHasSelections,
         includedCountByRowKey: rowsIncludedCountByRowKey,
+        availableCountByRowKey,
         includedPatientIdsByRowKey: rowsIncludedPatientIdsByRowKey,
       });
     });
@@ -2671,6 +2726,7 @@ function FiltersViewContent() {
     conceptDisplayChartDataByClass,
     rowsHasSelections,
     rowsIncludedCountByRowKey,
+    availableCountByRowKey,
     rowsIncludedPatientIdsByRowKey,
     orderedConceptClasses,
   ]);

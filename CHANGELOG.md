@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Filter page**: a "Unit of analysis: Patient" label beside the patient count, with an
+  explanation on hover and focus and for screen readers
 - **Document Viewer**: selecting a concept outlines its mentions and chip in black
   instead of filtering (nothing is selected when a document opens); mentions below the
   confidence threshold stay in the text in grey and clickable; the viewer starts at 0%
@@ -131,6 +133,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gave 33. Totals now count distinct patients, from the data API's new `value_num_patients`
   (older APIs keep the old sum), and rolled-up parents (T1, N0, …) take their total from the
   same count a selection runs
+- **Filter page**: a value's `included/total` numerator now counts the currently selected
+  patients who have the value (each patient once), on every card including the card that
+  holds the selection, so it never exceeds the number of selected patients; a value is
+  disabled only when it matches no patients under the other cards' filters; a failed count leaves the numerator
+  blank instead of showing the full total; value hover text and accessible names spell out
+  the count and how many patients selecting the value would add
 - **Document Viewer**: concepts that share mentions are counted in the By Concept histogram and
   show their mention confidence; a picked fact no longer replaces a later selection when the next
   document opens; the concept tooltip no longer covers neighbouring concepts; concept and

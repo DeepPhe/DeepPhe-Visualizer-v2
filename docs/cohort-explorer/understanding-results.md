@@ -16,11 +16,13 @@ The count beside the title is the size of your cohort:
 
 While a new result is being calculated the count **dims**, then brightens when it is ready.
 
+Next to the count, **Unit of analysis: Patient** says what every number on the page counts: patients. A patient is counted once per filter value, however many times the value appears in their records. Hover or focus the label for the explanation.
+
 ![The toolbar showing an active "N of total patients selected" count](../assets/screenshots/end-user/identified-patients-summary.png)
 
 ## Counts inside filter cards
 
-When no filters are active, a value shows its total patient count. Once other filters are active, a value can show two numbers:
+When no filters are active, a value shows its total patient count. Once filters are active, a value can show two numbers:
 
 ```text
 included / total
@@ -28,10 +30,12 @@ included / total
 
 For example `12/40` means:
 
-- **40** patients have that value in the broader data (the denominator), and
-- **12** of those also satisfy your current criteria from other cards (the numerator).
+- **40** patients in the whole dataset have that value (the denominator), and
+- **12** of your currently selected patients have it (the numerator).
 
-This previews how a value relates to your current cohort *before* you select it. A value whose numerator is **0** is [disabled](selecting-filters.md#values-that-cant-add-anyone-are-disabled).
+Both numbers count patients, each patient once. The numerator therefore never exceeds the number of selected patients or the denominator. This holds on every card, including the card where you made a selection.
+
+Hover a value for the same figures in words. On an unselected value in a card that already has a selection, the hover text also says how many patients selecting it as well would add, because values in one card combine with OR. A value that matches no patients under the other cards' filters is [disabled](selecting-filters.md#values-that-cant-add-anyone-are-disabled).
 
 ## In the Selected Patients drawer
 
