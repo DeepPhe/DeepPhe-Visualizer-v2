@@ -19,10 +19,6 @@ export function describeDocumentCount(count) {
   return `${plural(count, "document")} for this patient. Each dot is one document, placed on its date; its color is the document's episode (key below the chart).`;
 }
 
-export function describeRelationCount(label) {
-  return `${label}. Each relation places one event relative to two dates (before, on, overlapping or after each), read from this patient's event-timeline file.`;
-}
-
 export const DEMOGRAPHIC_FIELD_EXPLANATIONS = Object.freeze({
   "First Encounter": "Date of the patient's earliest document, not an OMOP visit date.",
   "Last Encounter": "Date of the patient's latest document, not an OMOP visit date.",
@@ -74,9 +70,13 @@ export const EPISODE_KEY_LABEL = "Dot color = episode:";
 /**
  * The Event Timeline's caption count, in plain words. Relations in the same row
  * with the same two dates share one bar, so bars can be fewer than relations.
+ * totalCount, when given, is the patient's total while the list shows fewer ("1 of 3 relations").
  */
-export function describeRelationBars(relationCount, barCount) {
-  const relations = `${relationCount} ${relationCount === 1 ? "relation" : "relations"}`;
+export function describeRelationBars(relationCount, barCount, totalCount) {
+  const relations =
+    totalCount === undefined
+      ? `${relationCount} ${relationCount === 1 ? "relation" : "relations"}`
+      : `${relationCount} of ${totalCount} ${totalCount === 1 ? "relation" : "relations"}`;
   if (relationCount === barCount) {
     return `${relations}, one bar each`;
   }

@@ -209,7 +209,8 @@ describe("EventRelationTimelineCard", () => {
       });
 
       expect(container.querySelectorAll("[data-event-relation-id]")).toHaveLength(1);
-      expect(container.textContent).toContain("1 of 3 relations");
+      // The header tag is gone (#27); the caption carries the total instead.
+      expect(container.querySelector("[role='status']").textContent).toContain("1 of 3 relations");
       expect(container.querySelector("[data-concept-ids='c-treatment']")).not.toBeNull();
       expect(container.querySelector("[data-concept-ids='c-treatment'] .relation-icon")
         .getAttribute("x1")).toBe(originalX);
