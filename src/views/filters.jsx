@@ -3414,7 +3414,7 @@ function FiltersViewContent() {
   };
   // Helper: render the inner attribute cards (the children of the
   // .filter-section-grid Box) for a given attribute filter-set. Used both by
-  // renderAttributeFilterSet (which wraps these in a Stack with its own
+  // renderAttributeFilterSet (which wraps these in a Box with its own
   // header) and by the omop renderer when injecting cohort-overview attribute
   // filters inline into a sibling omop section's grid.
   // The rows an attribute or concept filter card charts.
@@ -3694,14 +3694,14 @@ function FiltersViewContent() {
     const sectionHeader = renderSectionHeader(filterSet, allSectionFilters, drawState);
     if (drawState.isSetCollapsed) {
       return (
-        <Stack
+        <Box
           key={`${keyPrefix}:${filterSet.id}`}
           className="filter-set"
           data-collapsed="true"
           sx={{ minWidth: 0 }}
         >
           {sectionHeader}
-        </Stack>
+        </Box>
       );
     }
     const inlineAttributeFilterSets = drawState.isConceptGroupCollapsed
@@ -3949,13 +3949,18 @@ function FiltersViewContent() {
         ))
       : null;
 
+    // A plain Box, as in renderAttributeFilterSet: the heading-to-cards gap
+    // comes only from the .filter-set-header margin in getFilterSetLaneSx, so
+    // every section's first row of cards lines up.
     return (
-      <Stack
+      <Box
         key={`${keyPrefix}:${filterSet.id}`}
-        spacing={FILTER_PANEL_SPACING_UNITS}
         className="filter-set"
         data-section-height-cap={sectionHeightCap}
-        sx={getFilterSetSx(sectionHeight, sectionHeightCap)}
+        sx={{
+          ...getFilterSetSx(sectionHeight, sectionHeightCap),
+          minWidth: 0,
+        }}
       >
         {sectionHeader}
         <Masonry
@@ -3993,7 +3998,7 @@ function FiltersViewContent() {
                   })
                 )}
         </Masonry>
-      </Stack>
+      </Box>
     );
   };
 
