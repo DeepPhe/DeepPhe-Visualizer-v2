@@ -35,10 +35,9 @@ export const valueButtonSx = (isActive) => ({
 /**
  * One value in a cancer comparison: its facts as clickable buttons (selecting
  * one links it to the documents that mention it), a muted dash when nothing is
- * documented, or a note that a tumor just repeats its cancer. `compact` shortens
- * that note for tables where the column is only as wide as its content.
+ * documented.
  */
-export default function CancerFactCell({ cell, activeFactId, onFactSelect, compact = false }) {
+export default function CancerFactCell({ cell, activeFactId, onFactSelect }) {
   if (cell.isUnknown) {
     return (
       <Typography
@@ -50,20 +49,6 @@ export default function CancerFactCell({ cell, activeFactId, onFactSelect, compa
         sx={PATIENT_VIEW_TYPE.value}
       >
         —
-      </Typography>
-    );
-  }
-
-  if (cell.matchesCancer) {
-    return (
-      <Typography
-        component="span"
-        variant="body2"
-        color="text.secondary"
-        title={compact ? "Same as the cancer" : undefined}
-        sx={{ ...PATIENT_VIEW_TYPE.value, fontStyle: "italic" }}
-      >
-        {compact ? "same" : "Same as cancer"}
       </Typography>
     );
   }
@@ -92,11 +77,9 @@ export default function CancerFactCell({ cell, activeFactId, onFactSelect, compa
 CancerFactCell.propTypes = {
   cell: PropTypes.shape({
     isUnknown: PropTypes.bool,
-    matchesCancer: PropTypes.bool,
     facts: PropTypes.array,
   }).isRequired,
   activeFactId: PropTypes.string,
   onFactSelect: PropTypes.func,
-  compact: PropTypes.bool,
 };
 

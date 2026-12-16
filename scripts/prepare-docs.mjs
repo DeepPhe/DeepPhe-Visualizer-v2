@@ -58,7 +58,7 @@ const SCREENSHOT_MAP = [
   ["62-exercise-cancer-tumor-detail.png", "exercise-cancer-tumor-detail.png", false],
   ["63-exercise-relapse-timeline.png", "exercise-relapse-timeline.png", false],
   ["64-exercise-source-pathology.png", "exercise-source-pathology.png", false],
-  ["65-exercise-conflicted-summary.png", "exercise-conflicted-summary.png", false],
+  ["65-exercise-negated-summary.png", "exercise-negated-summary.png", false],
   ["66-exercise-negated-concepts.png", "exercise-negated-concepts.png", false],
   ["70-therapy-treatment-search.png", "therapy-treatment-search.png", false],
   ["71-therapy-gene-repaint.png", "therapy-gene-repaint.png", false],

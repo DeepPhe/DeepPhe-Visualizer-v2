@@ -61,7 +61,6 @@ Items carry small indicators when they apply:
 | **Negated** | The record states the finding is **absent** (for example, "no metastasis"). |
 | **Historic** | The finding refers to the patient's history, not the current episode. |
 | **Uncertain** | The record expresses uncertainty about the finding. |
-| **Conflicted** | Sources disagree about the finding. |
 | **source** | Notes where the value came from (for example, *via tumor*). |
 
 ## Open the full patient view

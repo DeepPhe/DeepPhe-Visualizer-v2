@@ -92,7 +92,7 @@ function orderCategories(presentCategories) {
   return [...ordered, ...extras];
 }
 
-function buildRow({ key, label, factsByColumn, columns, cancerValueKeys }) {
+function buildRow({ key, label, factsByColumn, columns }) {
   const cells = columns.map((column) => {
     const facts = factsByColumn.get(column.key) || [];
     const valueKey = toValueKey(facts);
@@ -100,19 +100,12 @@ function buildRow({ key, label, factsByColumn, columns, cancerValueKeys }) {
       columnKey: column.key,
       facts,
       isUnknown: facts.length === 0,
-      // A tumor repeating its cancer's value is noise; the matrix says so once
-      // instead of printing the same long location six times.
-      matchesCancer: Boolean(valueKey) && cancerValueKeys?.get(column.key) === valueKey,
       valueKey,
     };
   });
 
   const documentedCount = cells.filter((cell) => !cell.isUnknown).length;
   const allUnknown = documentedCount === 0;
-  // A tumor row that only repeats its cancer adds nothing to the comparison.
-  const repeatsCancer =
-    !allUnknown && cells.every((cell) => cell.matchesCancer || cell.isUnknown);
-
   return {
     key,
     label,
@@ -121,9 +114,9 @@ function buildRow({ key, label, factsByColumn, columns, cancerValueKeys }) {
     differs: new Set(cells.map((cell) => cell.valueKey)).size > 1,
     documentedCount,
     allUnknown,
-    repeatsCancer,
     // Nothing to compare: folded away behind a count rather than taking a line.
-    isFoldable: allUnknown || repeatsCancer,
+    // A tumor's values are always shown, even when they read like its cancer's.
+    isFoldable: allUnknown,
   };
 }
 
@@ -133,8 +126,7 @@ function buildRow({ key, label, factsByColumn, columns, cancerValueKeys }) {
  * identical cards hide their differences; a matrix puts them in one column.
  *
  * Returns `{ columns, sections, hasData }`, with each cell carrying its facts
- * (so they stay clickable), whether it is undocumented, and whether a tumor
- * value simply repeats its cancer's.
+ * (so they stay clickable) and whether it is undocumented.
  */
 export function buildCancerComparisonMatrix(cancers = []) {
   const normalizedCancers = (Array.isArray(cancers) ? cancers : []).filter(Boolean);
@@ -186,12 +178,6 @@ export function buildCancerComparisonMatrix(cancers = []) {
     }
 
     const rows = orderCategories(categories).map((category) => {
-      const cancerValueKeys = new Map(
-        columns.map((column, index) => [
-          column.key,
-          toValueKey(cancerFacts[index].get(category) || []),
-        ])
-      );
       return buildRow({
         key: `tumor-${tumorIndex + 1}:${category}`,
         label: category === "Genes" ? "Gene(s)" : category,
@@ -199,7 +185,6 @@ export function buildCancerComparisonMatrix(cancers = []) {
         factsByColumn: new Map(
           columns.map((column, index) => [column.key, tumorFacts[index].get(category) || []])
         ),
-        cancerValueKeys,
       });
     });
 
@@ -232,8 +217,7 @@ export function buildCancerComparisonMatrix(cancers = []) {
  * and each column is only as wide as its values.
  *
  * Derived from buildCancerComparisonMatrix, so the fold rules match: a column
- * with nothing documented for any cancer, or a tumor column that only repeats
- * its cancer, is `isFoldable`.
+ * with nothing documented for any cancer is `isFoldable`.
  *
  * Returns `{ rows, columns, hasData }`. Each row is a cancer (with its
  * completeness) and holds one cell per column, in column order.
@@ -248,7 +232,6 @@ export function buildCancerComparisonTable(cancers = []) {
       label: row.label,
       differs: row.differs,
       allUnknown: row.allUnknown,
-      repeatsCancer: row.repeatsCancer,
       isFoldable: row.isFoldable,
     }))
   );
@@ -277,6 +260,5 @@ export function describeDocumentedCount({ label = "This cancer", documentedCount
   return [
     `${label}: ${documentedCount} of the ${fieldCount} ${rows} in this table have a value for this cancer (its own cancer rows and its own tumors' rows); ${missing} ${missing === 1 ? "shows" : "show"} "—".`,
     "A row is in the table when at least one of this patient's cancers has a value for it.",
-    "A tumor value marked \"Same as cancer\" counts as a value.",
   ].join(" ");
 }

@@ -7,7 +7,40 @@ import {
   flattenMentionRanges,
 } from "../patientView/documentMentions";
 
-const FIXTURE = path.resolve(__dirname, "../../../mock-api/fixtures/fake_patient1.json");
+// Tests run against the 500-patient dataset (see AGENTS.md, "Test data"). Where that folder
+// isn't present, as in GitHub CI, they fall back to the vendored copy of the same patient:
+// its documents and concepts are identical, only the ids carry a different run timestamp.
+const DATASET_DIR =
+  process.env.DEEPPHE_TEST_DATA_DIR || "/Volumes/Samsung-Ext/dev/deep/dphe-2/dphe_output_500/json";
+const VENDORED_FIXTURE = path.resolve(__dirname, "../../../mock-api/fixtures/fake_patient1.json");
+const PATIENT_ID = "fake_patient1";
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+// Same assembly as mock-api/server.js loadDirectoryPatient.
+function loadTestPatient(patientId) {
+  const patientDir = path.join(DATASET_DIR, patientId);
+  if (!fs.existsSync(path.join(patientDir, `${patientId}.json`))) {
+    return readJson(VENDORED_FIXTURE);
+  }
+  const documents = fs
+    .readdirSync(patientDir)
+    .filter((fileName) => /_Doc\.json$/.test(fileName))
+    .map((fileName) => readJson(path.join(patientDir, fileName)));
+  const { concepts } = readJson(path.join(patientDir, `${patientId}_Concepts.json`));
+  return { ...readJson(path.join(patientDir, `${patientId}.json`)), documents, concepts };
+}
+
+// The two sources list documents in different orders, so pick them by name.
+function documentNamed(patient, name) {
+  const document = patient.documents.find((candidate) => candidate.name === name);
+  if (!document) {
+    throw new Error(`${name} not found in the test patient`);
+  }
+  return document;
+}
 
 function rec(mentionId, begin, end, confidence = 0.5, extra = {}) {
   return {
@@ -66,7 +99,8 @@ describe("flattenMentionRanges", () => {
 });
 
 describe("fixture patient", () => {
-  const patient = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
+  const patient = loadTestPatient(PATIENT_ID);
+  const note = documentNamed(patient, "fake_patient1_doc10_NOTE");
 
   test("all 828 mentions are represented and every document's text is preserved", () => {
     expect(patient.documents).toHaveLength(10);
@@ -86,7 +120,7 @@ describe("fixture patient", () => {
   });
 
   test("a switched-off group stays in the text, greyed; an enabled mention wins an overlap", () => {
-    const document = patient.documents[0];
+    const document = note;
     const concepts = patient.concepts;
     const all = buildMentionHighlightModel({ document, concepts });
     const mentionSegments = (model) => model.segments.filter((segment) => segment.type === "mention");
@@ -108,7 +142,7 @@ describe("fixture patient", () => {
   });
 
   test("concepts are listed by family, alphabetically, and in data order inside a family", () => {
-    const rows = buildConceptRows(patient.documents[0], patient.concepts);
+    const rows = buildConceptRows(note, patient.concepts);
     const order = patient.concepts.map((concept) => concept.id);
     const families = [...new Set(rows.map((row) => row.family))];
     expect(families).toEqual([
@@ -128,18 +162,18 @@ describe("fixture patient", () => {
   });
 
   test("a concept is negated when the concept itself is, whatever its mentions belong to", () => {
-    const negated = (index) =>
-      buildConceptRows(patient.documents[index], patient.concepts)
+    const negated = (name) =>
+      buildConceptRows(documentNamed(patient, name), patient.concepts)
         .filter((row) => row.negated)
         .map((row) => row.label);
-    expect(negated(0)).toHaveLength(12);
-    expect(negated(0)).toContain("Mass");
-    expect(negated(8)).toContain("Lymph Node");
-    expect(negated(9)).toContain("Lymph Node");
+    expect(negated("fake_patient1_doc10_NOTE")).toHaveLength(12);
+    expect(negated("fake_patient1_doc10_NOTE")).toContain("Mass");
+    expect(negated("fake_patient1_doc8_SP")).toContain("Lymph Node");
+    expect(negated("fake_patient1_doc9_SP")).toContain("Lymph Node");
   });
 
   test("the By Concept histogram counts every concept of the note", () => {
-    const document = patient.documents[0];
+    const document = note;
     const { mentionRecords, conceptRows } = buildMentionHighlightModel({
       document,
       concepts: patient.concepts,
@@ -152,7 +186,7 @@ describe("fixture patient", () => {
   });
 
   test("selection does not filter", () => {
-    const document = patient.documents[0];
+    const document = note;
     const all = buildMentionHighlightModel({ document, concepts: patient.concepts });
     const selected = buildMentionHighlightModel({
       document,

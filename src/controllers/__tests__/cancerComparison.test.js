@@ -113,23 +113,23 @@ describe("cancer comparison matrix", () => {
     // Nothing staged at all: the TNM row has nothing to say.
     expect(rowByLabel(matrix, "cancer", "TNM").allUnknown).toBe(true);
     expect(rowByLabel(matrix, "cancer", "TNM").isFoldable).toBe(true);
-    // The tumor only repeats its cancer's grade.
+    // A tumor value that reads like its cancer's is still the tumor's own value.
     const tumorGrade = rowByLabel(matrix, "tumor-1", "Grade");
-    expect(tumorGrade.repeatsCancer).toBe(true);
-    expect(tumorGrade.isFoldable).toBe(true);
+    expect(tumorGrade.cells[0].facts.map((f) => f.id)).toEqual(["tg"]);
+    expect(tumorGrade.isFoldable).toBe(false);
     // A row that says something stays.
     expect(rowByLabel(matrix, "cancer", "Grade").isFoldable).toBe(false);
   });
 
-  it("nests tumors and says when a tumor just repeats its cancer", () => {
+  it("nests tumors and keeps each tumor's own values, without comparing them to the cancer", () => {
     const matrix = buildCancerComparisonMatrix(CANCERS);
     const tumorSection = matrix.sections.find((section) => section.key === "tumor-1");
 
     expect(tumorSection.label).toBe("Tumor 1");
     const location = tumorSection.rows.find((row) => row.label === "Location");
-    // Cancer 1's tumor repeats the cancer's location; cancer 2's differs.
-    expect(location.cells[0].matchesCancer).toBe(true);
-    expect(location.cells[1].matchesCancer).toBe(false);
+    expect(location.cells[0].facts.map((f) => f.id)).toEqual(["t1-loc"]);
+    expect(location.cells[1].facts.map((f) => f.id)).toEqual(["t2-loc"]);
+    location.cells.forEach((cell) => expect(cell).not.toHaveProperty("matchesCancer"));
     expect(location.differs).toBe(true);
   });
 
@@ -190,7 +190,7 @@ describe("describeDocumentedCount", () => {
     expect(text).toContain(
       "Cancer 1: 7 of the 8 rows in this table have a value for this cancer (its own cancer rows and its own tumors' rows); 1 shows \"—\"."
     );
-    expect(text).toContain('"Same as cancer" counts as a value.');
+    expect(text).not.toMatch(/same as/i);
     expect(describeDocumentedCount({ label: "Cancer 2", documentedCount: 6, fieldCount: 8 })).toContain(
       '2 show "—"'
     );

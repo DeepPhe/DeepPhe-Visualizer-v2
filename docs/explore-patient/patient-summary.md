@@ -29,8 +29,8 @@ Use the collapse/expand control in the card header to fold the card to a slim st
 Items are styled to convey clinical meaning:
 
 - **Negated** items (findings recorded as absent) are struck through and dimmed, and read as "No …".
-- **Historic** items appear muted.
-- **Uncertain** and **Conflicted** items carry a small labeled chip.
+- **Historic** items appear muted and carry a small labeled chip.
+- **Uncertain** items carry a small labeled chip.
 - A **source** label notes where a value came from.
 
 ## Filter by confidence

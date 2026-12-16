@@ -27,7 +27,6 @@ const FLAG_CHIP_DEFINITIONS = [
   { key: "negated", label: "Negated", color: "error" },
   { key: "historic", label: "Historic", color: "default" },
   { key: "uncertain", label: "Uncertain", color: "warning" },
-  { key: "conflicted", label: "Conflicted", color: "info" },
 ];
 
 function toArray(value) {
