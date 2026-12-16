@@ -153,3 +153,31 @@ describe("useFilterPagePreferences — mutations", () => {
     unmount();
   });
 });
+
+describe("useFilterPagePreferences — bar length mode", () => {
+  it("defaults to scaled", () => {
+    const { result, unmount } = renderHook(useFilterPagePreferences);
+    expect(result.current.barLengthMode).toBe("scaled");
+    unmount();
+  });
+
+  it("falls back to scaled for an unknown stored value", () => {
+    localStorage.setItem("filterPageBarLengthMode", "logarithmic");
+    const { result, unmount } = renderHook(useFilterPagePreferences);
+    expect(result.current.barLengthMode).toBe("scaled");
+    unmount();
+  });
+
+  it("toggles, and remembers the choice for the next visit", () => {
+    const first = renderHook(useFilterPagePreferences);
+    act(() => first.result.current.toggleBarLengthMode());
+    expect(first.result.current.barLengthMode).toBe("absolute");
+    first.unmount();
+
+    const second = renderHook(useFilterPagePreferences);
+    expect(second.result.current.barLengthMode).toBe("absolute");
+    act(() => second.result.current.toggleBarLengthMode());
+    expect(localStorage.getItem("filterPageBarLengthMode")).toBe("scaled");
+    second.unmount();
+  });
+});

@@ -26,6 +26,8 @@ function FilterSectionCard({
   customSortOrder = [],
   inlinePatientIdsThreshold = 20,
   showBarBehindDots = false,
+  barLengthMode = "scaled",
+  barLengthTotal = null,
   getPatientSummary = undefined,
   onOpenPatientDocumentView = undefined,
   onOpenFilterModal = undefined,
@@ -126,6 +128,8 @@ function FilterSectionCard({
             customSortOrder={customSortOrder}
             inlinePatientIdsThreshold={inlinePatientIdsThreshold}
             showBarBehindDots={showBarBehindDots}
+            barLengthMode={barLengthMode}
+            barLengthTotal={barLengthTotal}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={onOpenPatientDocumentView}
           />
@@ -153,6 +157,8 @@ FilterSectionCard.propTypes = {
   customSortOrder: PropTypes.array,
   inlinePatientIdsThreshold: PropTypes.number,
   showBarBehindDots: PropTypes.bool,
+  barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
+  barLengthTotal: PropTypes.number,
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   onOpenFilterModal: PropTypes.func,

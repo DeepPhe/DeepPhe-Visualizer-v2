@@ -51,6 +51,8 @@ export default function FilterDetailModal({
   getPatientSummary,
   inlinePatientIdsThreshold,
   showBarBehindDots,
+  barLengthMode = "scaled",
+  barLengthTotal = null,
 }) {
   const title = activeFilterDetail?.classDisplayName || "Filter details";
   const isAscending = sortDirection === FILTER_SORT_DIRECTION.ASC;
@@ -122,6 +124,8 @@ export default function FilterDetailModal({
               customSortOrder={customSortOrder}
               inlinePatientIdsThreshold={inlinePatientIdsThreshold}
               showBarBehindDots={showBarBehindDots}
+              barLengthMode={barLengthMode}
+              barLengthTotal={barLengthTotal}
               getPatientSummary={getPatientSummary}
             />
           ) : (
@@ -156,4 +160,6 @@ FilterDetailModal.propTypes = {
   getPatientSummary: PropTypes.func,
   inlinePatientIdsThreshold: PropTypes.number,
   showBarBehindDots: PropTypes.bool,
+  barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
+  barLengthTotal: PropTypes.number,
 };

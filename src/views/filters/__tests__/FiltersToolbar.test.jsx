@@ -64,3 +64,22 @@ describe("FiltersToolbar unit of analysis label", () => {
     unmount();
   });
 });
+
+describe("FiltersToolbar bar length toggle", () => {
+  ["scaled", "absolute"].forEach((mode) => {
+    it(`has a stable name, reports its state and calls its handler in ${mode} mode`, () => {
+      const onToggle = jest.fn();
+      const { container, unmount } = render(
+        <FiltersToolbar barLengthMode={mode} onToggleBarLengthMode={onToggle} />
+      );
+      const button = container.querySelector('button[aria-label="Absolute bar lengths"]');
+      expect(button).not.toBeNull();
+      expect(button.getAttribute("aria-pressed")).toBe(String(mode === "absolute"));
+      act(() => {
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      unmount();
+    });
+  });
+});

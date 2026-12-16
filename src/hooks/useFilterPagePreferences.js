@@ -8,6 +8,14 @@ const COMPACT_MODE_STORAGE_KEY = "filterPageCompactMode";
 const STACK_GAP_STORAGE_KEY = "filterPageStackGapPx";
 const SLACK_MODE_STORAGE_KEY = "filterPageSlackMode";
 const SHOW_BAR_BEHIND_DOTS_STORAGE_KEY = "filterPageShowBarBehindDots";
+const BAR_LENGTH_MODE_STORAGE_KEY = "filterPageBarLengthMode";
+
+// Scaled: the largest value in a card fills the track. Absolute: a bar is the
+// value's share of all patients in the dataset.
+export const BAR_LENGTH_MODE = {
+  SCALED: "scaled",
+  ABSOLUTE: "absolute",
+};
 
 export const FONT_SCALE_OPTIONS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 export const STACK_GAP_OPTIONS = [2, 4, 6, 8, 12, 16];
@@ -113,6 +121,18 @@ function getInitialSlackDistributionMode() {
   return SLACK_DISTRIBUTION_MODE.PROPORTIONAL;
 }
 
+function getInitialBarLengthMode() {
+  try {
+    const stored = localStorage.getItem(BAR_LENGTH_MODE_STORAGE_KEY);
+    if (Object.values(BAR_LENGTH_MODE).includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return BAR_LENGTH_MODE.SCALED;
+}
+
 function getInitialFilterPanelDensityMode() {
   try {
     const stored = localStorage.getItem(COMPACT_MODE_STORAGE_KEY);
@@ -155,6 +175,8 @@ export function useFilterPagePreferences() {
     () => getInitialBooleanPref(SHOW_BAR_BEHIND_DOTS_STORAGE_KEY, true)
   );
 
+  const [barLengthMode, setBarLengthMode] = useState(getInitialBarLengthMode);
+
   const changeTheme = useCallback((nextKey) => {
     if (!THEME_OPTIONS.some((option) => option.key === nextKey)) return;
     setThemeKey(nextKey);
@@ -192,6 +214,15 @@ export function useFilterPagePreferences() {
     setShowBarBehindDots((prev) => {
       const next = !prev;
       tryLocalStorage(() => localStorage.setItem(SHOW_BAR_BEHIND_DOTS_STORAGE_KEY, String(next)));
+      return next;
+    });
+  }, []);
+
+  const toggleBarLengthMode = useCallback(() => {
+    setBarLengthMode((prev) => {
+      const next =
+        prev === BAR_LENGTH_MODE.ABSOLUTE ? BAR_LENGTH_MODE.SCALED : BAR_LENGTH_MODE.ABSOLUTE;
+      tryLocalStorage(() => localStorage.setItem(BAR_LENGTH_MODE_STORAGE_KEY, next));
       return next;
     });
   }, []);
@@ -237,6 +268,8 @@ export function useFilterPagePreferences() {
     stackGapPx,
     slackDistributionMode,
     showBarBehindDots,
+    barLengthMode,
+    toggleBarLengthMode,
     changeTheme,
     changeFontScale,
     toggleHighContrast,

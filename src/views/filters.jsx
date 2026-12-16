@@ -292,6 +292,8 @@ function FiltersViewContent() {
     stackGapPx,
     slackDistributionMode,
     showBarBehindDots,
+    barLengthMode,
+    toggleBarLengthMode,
     changeTheme,
     changeFontScale,
     toggleHighContrast,
@@ -3647,6 +3649,8 @@ function FiltersViewContent() {
             customSortOrder={customSortOrder}
             inlinePatientIdsThreshold={INLINE_PATIENT_IDS_THRESHOLD}
             showBarBehindDots={showBarBehindDots}
+            barLengthMode={barLengthMode}
+            barLengthTotal={totalPatientCount}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={handleOpenPatientTab}
             onOpenFilterModal={handleOpenFilterModal}
@@ -3917,6 +3921,8 @@ function FiltersViewContent() {
           customSortOrder={customSortOrder}
           inlinePatientIdsThreshold={INLINE_PATIENT_IDS_THRESHOLD}
           showBarBehindDots={showBarBehindDots}
+          barLengthMode={barLengthMode}
+          barLengthTotal={totalPatientCount}
           getPatientSummary={getPatientSummary}
           onOpenPatientDocumentView={handleOpenPatientTab}
           onOpenFilterModal={handleOpenFilterModal}
@@ -4143,6 +4149,8 @@ function FiltersViewContent() {
               onToggleReducedMotion={handleReducedMotionToggle}
               showBarBehindDots={showBarBehindDots}
               onToggleShowBarBehindDots={handleShowBarBehindDotsToggle}
+              barLengthMode={barLengthMode}
+              onToggleBarLengthMode={toggleBarLengthMode}
               onResetAllFilters={handleResetAllFilters}
               canResetAllFilters={canResetAllFilters}
               filterPanelDensityMode={filterPanelDensityMode}
@@ -4359,6 +4367,8 @@ function FiltersViewContent() {
               getPatientSummary={getPatientSummary}
               inlinePatientIdsThreshold={INLINE_PATIENT_IDS_THRESHOLD}
               showBarBehindDots={showBarBehindDots}
+              barLengthMode={barLengthMode}
+              barLengthTotal={totalPatientCount}
             />
           </Stack>
         </Box>

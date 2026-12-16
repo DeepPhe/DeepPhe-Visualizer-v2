@@ -152,6 +152,8 @@ function HorizontalBarFilter({
   customSortOrder = [],
   inlinePatientIdsThreshold = 0,
   showBarBehindDots = false,
+  barLengthMode = "scaled",
+  barLengthTotal = null,
   getPatientSummary,
   onOpenPatientDocumentView,
   barRegionScale = 1,
@@ -350,6 +352,11 @@ function HorizontalBarFilter({
     () => sortedData.reduce((currentMax, row) => Math.max(currentMax, row.value), 0),
     [sortedData]
   );
+  // Absolute bars need the dataset total; until it has loaded they stay scaled.
+  const barLengthDenominator =
+    barLengthMode === "absolute" && Number.isFinite(barLengthTotal) && barLengthTotal > 0
+      ? barLengthTotal
+      : maxValue;
   const maxLabelLength = useMemo(
     () => sortedData.reduce((currentMax, row) => Math.max(currentMax, row.displayLabel.length), 0),
     [sortedData]
@@ -1090,8 +1097,12 @@ function HorizontalBarFilter({
                 // the boundary between the two is drawn.
                 const isFirstOtherRow = pinsSelectedRows && row.label === firstOtherLabel;
                 const barY = rowCenterY - barHeight / 2;
-                const rawBarWidth = maxValue > 0 ? (row.value / maxValue) * barMaxWidth : 0;
-                const barWidth = row.value > 0 ? Math.max(barMinWidth, rawBarWidth) : 0;
+                const rawBarWidth =
+                  barLengthDenominator > 0
+                    ? Math.min(1, row.value / barLengthDenominator) * barMaxWidth
+                    : 0;
+                const barWidth =
+                  row.value > 0 ? Math.min(barMaxWidth, Math.max(barMinWidth, rawBarWidth)) : 0;
                 const valueLabel = formatCountLabel(row.value, row.includedValue);
                 const shortLabel = truncateLabel(row.displayLabel, maxLabelCharacters);
                 const isSelected = selectedSet.has(row.label);
@@ -1588,6 +1599,8 @@ HorizontalBarFilter.propTypes = {
   customSortOrder: PropTypes.arrayOf(PropTypes.string),
   inlinePatientIdsThreshold: PropTypes.number,
   showBarBehindDots: PropTypes.bool,
+  barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
+  barLengthTotal: PropTypes.number,
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   barRegionScale: PropTypes.number,
