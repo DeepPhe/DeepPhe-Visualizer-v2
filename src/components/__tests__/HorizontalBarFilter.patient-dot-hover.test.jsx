@@ -112,6 +112,12 @@ describe("HorizontalBarFilter unselected patient dot hover", () => {
     await advanceTimersAsync(1000);
     expect(document.body.textContent).toContain("Patient PATIENT_BRAVO · 2 notes");
 
+    // The card is portaled to <body>; it must paint above the Details dialog
+    // (MUI modal layer, 1300) and the patient drawer (1299).
+    const popper = document.body.querySelector(".MuiPopper-root");
+    expect(popper).not.toBeNull();
+    expect(Number(window.getComputedStyle(popper).zIndex)).toBeGreaterThan(1300);
+
     unmount();
   });
 
