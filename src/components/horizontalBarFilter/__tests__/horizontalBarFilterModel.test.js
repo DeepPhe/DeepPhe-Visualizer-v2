@@ -3,6 +3,8 @@ import {
   createCustomSortIndexMap,
   formatCountLabel,
   normalizeChartData,
+  applyHeldOrder,
+  partitionRowsBySelection,
   shouldShowPatientDots,
   sortChartData,
   toDotPatientIds,
@@ -74,6 +76,47 @@ describe("sortChartData (hierarchical)", () => {
     ];
     const sorted = sortChartData(rows, { sortMode: "value-desc", hasHierarchyRows: true });
     expect(sorted.map((r) => r.label)).toEqual(["P2", "P1", "C1"]);
+  });
+});
+
+describe("partitionRowsBySelection (flat)", () => {
+  const rows = [row("A", 1), row("B", 3), row("C", 2), row("D", 4)];
+
+  it("puts selected rows first and keeps the sort order within each part", () => {
+    const { selectedRows, otherRows } = partitionRowsBySelection(rows, new Set(["C", "A"]));
+
+    expect(selectedRows.map((r) => r.label)).toEqual(["A", "C"]);
+    expect(otherRows.map((r) => r.label)).toEqual(["B", "D"]);
+  });
+
+  it("returns the input itself as the rest when no row is selected", () => {
+    expect(partitionRowsBySelection(rows, new Set())).toEqual({ selectedRows: [], otherRows: rows });
+    expect(partitionRowsBySelection(rows, new Set(["Zulu"]))).toEqual({
+      selectedRows: [],
+      otherRows: rows,
+    });
+    expect(partitionRowsBySelection(rows, null)).toEqual({ selectedRows: [], otherRows: rows });
+  });
+});
+
+describe("partitionRowsBySelection (hierarchical)", () => {
+  it("moves a parent and its children up when the parent or a child is selected", () => {
+    const rows = [
+      row("P1", 5, { isChild: false }),
+      row("C1", 2, { isChild: true }),
+      row("P2", 8, { isChild: false }),
+      row("C2", 3, { isChild: true }),
+      row("C3", 1, { isChild: true }),
+    ];
+
+    // A selected child brings its whole group, keeping the children in order.
+    const childSelected = partitionRowsBySelection(rows, new Set(["C3"]));
+    expect(childSelected.selectedRows.map((r) => r.label)).toEqual(["P2", "C2", "C3"]);
+    expect(childSelected.otherRows.map((r) => r.label)).toEqual(["P1", "C1"]);
+
+    const parentSelected = partitionRowsBySelection(rows, new Set(["P1"]));
+    expect(parentSelected.selectedRows.map((r) => r.label)).toEqual(["P1", "C1"]);
+    expect(parentSelected.otherRows.map((r) => r.label)).toEqual(["P2", "C2", "C3"]);
   });
 });
 
@@ -185,5 +228,22 @@ describe("patient dot helpers", () => {
   it("caps dot ids at the row value", () => {
     expect(toDotPatientIds({ value: 2, patientIds: ["p1", "p2", "p3"] })).toEqual(["p1", "p2"]);
     expect(toDotPatientIds({ value: 5, patientIds: ["p1", "p2"] })).toEqual(["p1", "p2"]);
+  });
+});
+
+describe("applyHeldOrder", () => {
+  const rows = (labels) => labels.map((label) => ({ label }));
+  const labelsOf = (list) => list.map((row) => row.label);
+
+  it("keeps the held order whatever order the rows arrive in", () => {
+    expect(labelsOf(applyHeldOrder(rows(["A", "B", "C"]), ["C", "A", "B"]))).toEqual(["C", "A", "B"]);
+  });
+
+  it("puts rows that were not held last, in the order given", () => {
+    expect(labelsOf(applyHeldOrder(rows(["N", "A", "M", "B"]), ["B", "A"]))).toEqual(["B", "A", "N", "M"]);
+  });
+
+  it("skips held labels that no longer have a row", () => {
+    expect(labelsOf(applyHeldOrder(rows(["A", "C"]), ["C", "B", "A"]))).toEqual(["C", "A"]);
   });
 });

@@ -7,7 +7,7 @@ sidebar_label: Selecting filters
 
 ## Select a value
 
-Click a value's label or bar. Selected values are highlighted, and the card header reports how many values are selected.
+Click a value's label or bar. Selected values are highlighted, and the card header reports how many values are selected. In a card with more values than fit, the selected values sit at the top under a **Selected (n)** heading.
 
 ![The Age at Dx card with one value selected and a "1 selected" header](../assets/screenshots/end-user/active-filter-selection.png)
 
