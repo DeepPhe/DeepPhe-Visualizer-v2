@@ -60,6 +60,29 @@ describe("buildPatientIdIndex", () => {
 });
 
 describe("computeFilterPatientSet", () => {
+  it("intersects two items of the same class instead of merging them", () => {
+    const index = buildSampleIndex();
+    // The card's OR-group (white OR black) AND the row's own item (black): selected patients with black.
+    expect(
+      computeFilterPatientSet(
+        [
+          { type: "omop", class: "Race", instances: ["white", "black"] },
+          { type: "omop", class: "Race", instances: ["asian"] },
+        ],
+        index
+      )
+    ).toEqual(new Set());
+    expect(
+      computeFilterPatientSet(
+        [
+          { type: "omop", class: "Race", instances: ["white", "black"] },
+          { type: "omop", class: "Race", instances: ["black"] },
+        ],
+        index
+      )
+    ).toEqual(new Set(["p3"]));
+  });
+
   it("returns the patients of a single instance", () => {
     const index = buildSampleIndex();
     const result = computeFilterPatientSet(

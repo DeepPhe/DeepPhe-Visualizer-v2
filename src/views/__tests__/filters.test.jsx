@@ -1502,10 +1502,12 @@ describe("FiltersView", () => {
         firstFilter.instances.length === 1 &&
         firstFilter.instances[0] === "U";
 
-      if (isGenderURequest && includePatientIds) {
+      // With U selected, the row's own count query is [U, U]: still all 15 patients (the numerator
+      // counts selected patients with the value). Ids come back only when asked for.
+      if (isGenderURequest) {
         return Promise.resolve({
           count: 15,
-          patient_ids: expectedPatientIds,
+          patient_ids: includePatientIds ? expectedPatientIds : [],
           timing: {
             queryMs: 0.3,
             bitmapMs: 0.05,
@@ -1629,7 +1631,7 @@ describe("FiltersView", () => {
     //   White {p1,p2,p4} -> {p1,p2} = 2
     //   Black {p3}       -> {p3}    = 1
     //   Asian {p5}       -> {p5}    = 1
-    //   Other {p4}       -> {}      = 0  (zero numerator -> row disabled)
+    //   Other {p4}       -> {}      = 0
     await waitFor(() => {
       const raceData = getLatestChartProps("Race")?.data || [];
       const byLabel = (label) => raceData.find((row) => row.label === label);
@@ -1637,6 +1639,44 @@ describe("FiltersView", () => {
       expect(byLabel("Black")?.includedValue).toBe(1);
       expect(byLabel("Asian")?.includedValue).toBe(1);
       expect(byLabel("Other")?.includedValue).toBe(0);
+    });
+
+    // On the card that holds the selection, the numerator is still the number of SELECTED patients
+    // with the value (Female is selected, so {p1,p2,p3,p5}); Male {p4} has none of them, but
+    // selecting it would add p4 (nothing else is selected, so available is its total of 1): its
+    // numerator is 0 and the row must not be disabled (the chart disables on availableValue).
+    await waitFor(() => {
+      const genderData = getLatestChartProps("Gender")?.data || [];
+      const female = genderData.find((row) => row.label === "Female");
+      const male = genderData.find((row) => row.label === "Male");
+      expect(female?.includedValue).toBe(4);
+      expect(male?.includedValue).toBe(0);
+      expect(male?.availableValue).toBe(1);
+    });
+
+    // Add Race = Black: the selection is now {p3}.
+    await act(async () => {
+      getLatestChartProps("Race").onSelectionChange(["Black"]);
+      await Promise.resolve();
+    });
+
+    // White {p1,p2,p4} has none of the selected patients (it was 2 before the Race card's own
+    // filter was counted); Black {p3} has the one.
+    await waitFor(() => {
+      const raceData = getLatestChartProps("Race")?.data || [];
+      const byLabel = (label) => raceData.find((row) => row.label === label);
+      expect(byLabel("White")?.includedValue).toBe(0);
+      expect(byLabel("Black")?.includedValue).toBe(1);
+      // Selecting White as well would add p1 and p2 (female, with Gender=Female still applied).
+      expect(byLabel("White")?.availableValue).toBe(2);
+    });
+
+    // No row's numerator exceeds the selected count or its own total.
+    ["Gender", "Race"].forEach((title) => {
+      (getLatestChartProps(title)?.data || []).forEach((row) => {
+        expect(row.includedValue).toBeLessThanOrEqual(1);
+        expect(row.includedValue).toBeLessThanOrEqual(row.value);
+      });
     });
 
     // The drawer's patient set is resolved client-side too: the cohort for
@@ -1652,6 +1692,163 @@ describe("FiltersView", () => {
 
     // The client path never falls back to the server included-counts batch.
     expect(fetchDeepPheFilterCountBatch).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
+  it("asks the server for each row's selected-patient count and never shows a numerator above the selection", async () => {
+    // No patient ids in the summaries, so the page uses the server batch path. The mock evaluates
+    // each query the way the server does: OR within a filter item, AND across items.
+    const patientsByValue = {
+      "GENDER:Female": ["p1", "p2", "p3", "p5"],
+      "GENDER:Male": ["p4"],
+      "RACE:White": ["p1", "p2", "p4"],
+      "RACE:Black": ["p3"],
+      "RACE:Asian": ["p5"],
+    };
+    const evaluate = (filters = []) => {
+      let result = null;
+      filters.forEach((filter) => {
+        const union = new Set(
+          (filter.instances || []).flatMap((instance) => patientsByValue[`${filter.class}:${instance}`] || [])
+        );
+        result = result === null ? union : new Set([...result].filter((id) => union.has(id)));
+      });
+      return result || new Set();
+    };
+    getOmopSummary.mockResolvedValue({
+      classes: ["GENDER", "RACE"],
+      instancesByClass: {
+        GENDER: [
+          { gender: "Female", count: 4 },
+          { gender: "Male", count: 1 },
+        ],
+        RACE: [
+          { race: "White", count: 3 },
+          { race: "Black", count: 1 },
+          { race: "Asian", count: 1 },
+        ],
+      },
+      timing: { totalMs: 1 },
+    });
+    getAttributeSummary.mockResolvedValue({ classes: [], instancesByClass: {}, timing: { totalMs: 1 } });
+    getConceptsSummary.mockResolvedValue({ classes: [], instancesByClass: {}, timing: { totalMs: 1 } });
+    const toResult = (filters) => {
+      const ids = [...evaluate(filters)];
+      return { count: ids.length, patient_ids: ids, timing: { totalMs: 1, itemCounts: [] } };
+    };
+    fetchDeepPheFilterCount.mockImplementation(({ filters }) => Promise.resolve(toResult(filters)));
+    fetchDeepPheFilterCountBatch.mockImplementation(async (queries) =>
+      queries.map(({ filters }) => toResult(filters))
+    );
+
+    const { unmount } = renderComponent(<FiltersView />);
+    const getLatestChartProps = (title) =>
+      [...mockHorizontalBarFilter.mock.calls]
+        .reverse()
+        .map(([props]) => props)
+        .find((props) => props.title === title);
+    await waitFor(() => {
+      expect(getLatestChartProps("Gender")).toBeDefined();
+      expect(getLatestChartProps("Race")).toBeDefined();
+    });
+
+    await act(async () => {
+      getLatestChartProps("Gender").onSelectionChange(["Female"]);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      getLatestChartProps("Race").onSelectionChange(["White", "Black"]);
+      await Promise.resolve();
+    });
+
+    // Selection = Female AND (White OR Black) = {p1, p2, p3}.
+    await waitFor(() => {
+      const raceData = getLatestChartProps("Race")?.data || [];
+      const byLabel = (label) => raceData.find((row) => row.label === label);
+      expect(byLabel("White")?.includedValue).toBe(2);
+      expect(byLabel("Black")?.includedValue).toBe(1);
+      expect(byLabel("Asian")?.includedValue).toBe(0);
+      // Unselected Asian would add p5 (Female, Asian) through the card's OR.
+      expect(byLabel("Asian")?.availableValue).toBe(1);
+    });
+    await waitFor(() => {
+      const genderData = getLatestChartProps("Gender")?.data || [];
+      expect(genderData.find((row) => row.label === "Female")?.includedValue).toBe(3);
+      expect(genderData.find((row) => row.label === "Male")?.includedValue).toBe(0);
+    });
+
+    // A selected card's rows are asked for with that card's filter and the row's own filter as
+    // separate items, so they intersect instead of merging.
+    const sentQueries = fetchDeepPheFilterCountBatch.mock.calls.flatMap(([queries]) => queries);
+    expect(
+      sentQueries.some(
+        ({ filters }) =>
+          filters.length === 3 &&
+          filters.some((f) => f.class === "RACE" && f.instances.length === 2) &&
+          filters[2].class === "RACE" &&
+          filters[2].instances.length === 1 &&
+          filters[2].instances[0] === "White"
+      )
+    ).toBe(true);
+
+    // Every numerator is at most the selected count (3) and at most the row's total.
+    ["Gender", "Race"].forEach((title) => {
+      (getLatestChartProps(title)?.data || []).forEach((row) => {
+        expect(row.includedValue).toBeLessThanOrEqual(3);
+        expect(row.includedValue).toBeLessThanOrEqual(row.value);
+      });
+    });
+
+    unmount();
+  });
+
+  it("leaves a row's numerator unknown when its count query fails", async () => {
+    getOmopSummary.mockResolvedValue({
+      classes: ["GENDER"],
+      instancesByClass: {
+        GENDER: [
+          { gender: "Female", count: 4 },
+          { gender: "Male", count: 1 },
+        ],
+      },
+      timing: { totalMs: 1 },
+    });
+    getAttributeSummary.mockResolvedValue({ classes: [], instancesByClass: {}, timing: { totalMs: 1 } });
+    getConceptsSummary.mockResolvedValue({ classes: [], instancesByClass: {}, timing: { totalMs: 1 } });
+    const { unmount } = renderComponent(<FiltersView />);
+    const getLatestChartProps = (title) =>
+      [...mockHorizontalBarFilter.mock.calls]
+        .reverse()
+        .map(([props]) => props)
+        .find((props) => props.title === title);
+    await waitFor(() => {
+      expect(getLatestChartProps("Gender")).toBeDefined();
+    });
+
+    // From here every count query fails.
+    fetchDeepPheFilterCount.mockRejectedValue(new Error("count failed"));
+    fetchDeepPheFilterCountBatch.mockRejectedValue(new Error("batch failed"));
+    await act(async () => {
+      getLatestChartProps("Gender").onSelectionChange(["Female"]);
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(fetchDeepPheFilterCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: [
+            { type: "omop", class: "GENDER", instances: ["Female"] },
+            { type: "omop", class: "GENDER", instances: ["Male"] },
+          ],
+        })
+      );
+    });
+    await waitFor(() => {
+      const maleRow = (getLatestChartProps("Gender")?.data || []).find((row) => row.label === "Male");
+      // Never the row's full total (1) in place of the real count.
+      expect(maleRow?.includedValue).toBeUndefined();
+    });
 
     unmount();
   });

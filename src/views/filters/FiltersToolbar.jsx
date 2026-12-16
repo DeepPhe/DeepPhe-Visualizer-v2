@@ -21,7 +21,9 @@ import MotionPhotosOffIcon from "@mui/icons-material/MotionPhotosOff";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import RemoveIcon from "@mui/icons-material/Remove";
+import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
+import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
   SLACK_DISTRIBUTION_MODE,
@@ -206,6 +208,29 @@ export default function FiltersToolbar({
                     </Box>
                   </Tooltip>
                 ) : null}
+                {/* Outside the status region above, so it always renders and is not re-announced when counts change. */}
+                <Tooltip title={UNIT_OF_ANALYSIS_DESCRIPTION} describeChild>
+                  <Typography
+                    component="span"
+                    variant="body2"
+                    tabIndex={0}
+                    data-testid="unit-of-analysis-label"
+                    aria-describedby="unit-of-analysis-description"
+                    sx={{
+                      color: "text.secondary",
+                      whiteSpace: "nowrap",
+                      flexShrink: 0,
+                      cursor: "help",
+                      borderRadius: 0.5,
+                      "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+                    }}
+                  >
+                    Unit of analysis: Patient
+                  </Typography>
+                </Tooltip>
+                <Box component="span" id="unit-of-analysis-description" sx={visuallyHidden}>
+                  {UNIT_OF_ANALYSIS_DESCRIPTION}
+                </Box>
               </Box>
               <Box
                 sx={{

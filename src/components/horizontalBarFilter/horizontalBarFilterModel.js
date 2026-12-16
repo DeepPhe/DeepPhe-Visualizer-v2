@@ -226,6 +226,11 @@ export function normalizeChartData(data) {
       const value = Number.isFinite(numericValue) ? Math.max(0, numericValue) : 0;
       const numericIncludedValue = Number(item?.includedValue);
       const includedValue = Number.isFinite(numericIncludedValue) ? Math.max(0, numericIncludedValue) : undefined;
+      const numericAvailableValue = Number(item?.availableValue);
+      const availableValue =
+        item?.availableValue !== undefined && item?.availableValue !== null && Number.isFinite(numericAvailableValue)
+          ? Math.max(0, numericAvailableValue)
+          : undefined;
       const patientIds = parsePatientIds(
         item?.patientIds ?? item?.patient_ids ?? item?.patientId ?? item?.patient_id
       );
@@ -234,6 +239,7 @@ export function normalizeChartData(data) {
         displayLabel,
         value,
         includedValue,
+        availableValue,
         patientIds,
         isRolledUp: Boolean(item?._isRolledUp),
         isExpandable: Boolean(item?._expandable),

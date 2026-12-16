@@ -34,23 +34,39 @@ export const DEMOGRAPHIC_FIELD_EXPLANATIONS = Object.freeze({
   "Cancer Type(s)": "Cancer types from the patient's OMOP record.",
 });
 
+export const UNIT_OF_ANALYSIS_DESCRIPTION =
+  "Each patient is counted once per filter value, however many times the value appears in their records.";
+
+export const DISABLED_FILTER_ROW_EXPLANATION = "Unavailable: no patients with this value match the other filters.";
+
 /**
- * Hover text for one filter row. `included` is the number of patients with
- * this value who also match the current filters; it is undefined until a
- * filter is active.
+ * Hover text and accessible name for one filter row. `included` is the number
+ * of currently selected patients who have this value; it is undefined until a
+ * filter is active. `available` is how many patients selecting the row as well
+ * would match (other cards' filters applied); pass it only for an unselected
+ * row, and the text then says how many patients selecting it would add.
  */
-export function describeFilterRowCount(label, total, included) {
+export function describeFilterRowCount(label, total, included, available) {
   const safeTotal = Math.max(0, Math.round(Number(total) || 0));
   const totalText = `${safeTotal.toLocaleString()} patient${safeTotal === 1 ? "" : "s"} with this value`;
   const numericIncluded = Number(included);
-  if (!Number.isFinite(numericIncluded)) {
+  if (included === undefined || included === null || !Number.isFinite(numericIncluded)) {
     return `${label}: ${totalText}.`;
   }
   const safeIncluded = Math.max(0, Math.round(numericIncluded));
-  if (safeIncluded === safeTotal) {
-    return `${label}: ${totalText}, all of whom match the current filters.`;
+  const verb = safeTotal === 1 ? "is" : "are";
+  let text =
+    safeIncluded === safeTotal
+      ? `${label}: ${totalText}, ${safeTotal === 1 ? "who is" : "all of whom are"} in the current selection.`
+      : `${label}: ${safeIncluded.toLocaleString()} of the ${totalText} ${verb} in the current selection.`;
+  const numericAvailable = Number(available);
+  if (available !== undefined && available !== null && Number.isFinite(numericAvailable)) {
+    const added = Math.max(0, Math.round(numericAvailable)) - safeIncluded;
+    if (added > 0) {
+      text += ` Also selecting it would add ${added.toLocaleString()} patient${added === 1 ? "" : "s"}.`;
+    }
   }
-  return `${label}: ${safeIncluded.toLocaleString()} of the ${totalText} match the current filters.`;
+  return text;
 }
 
 export const EPISODE_KEY_LABEL = "Dot color = episode:";

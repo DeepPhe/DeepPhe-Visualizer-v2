@@ -4,16 +4,26 @@ import { getFilterRowKey } from "../filterRequest";
 const rowKey = (label) => getFilterRowKey("omop", "GENDER", label);
 
 // What FiltersView computed before the builder existed.
-function referenceRows(classData, { hasSelections, includedCountByRowKey, includedPatientIdsByRowKey }) {
+function referenceRows(
+  classData,
+  { hasSelections, includedCountByRowKey, availableCountByRowKey = {}, includedPatientIdsByRowKey }
+) {
   const normalize = (values) =>
     Array.isArray(values) ? [...new Set(values.map((item) => String(item || "").trim()).filter(Boolean))] : [];
   return classData.map((row) => {
     const key = rowKey(String(row?.label || "").trim());
     const includedPatientIds = normalize(includedPatientIdsByRowKey[key]);
+    const includedValue = hasSelections ? includedCountByRowKey[key] : undefined;
     return {
       ...row,
-      includedValue: hasSelections ? includedCountByRowKey[key] : undefined,
-      patientIds: includedPatientIds.length > 0 ? includedPatientIds : normalize(row?.patientIds),
+      includedValue,
+      availableValue: hasSelections ? availableCountByRowKey[key] : undefined,
+      patientIds:
+        hasSelections && includedValue === 0
+          ? []
+          : includedPatientIds.length > 0
+            ? includedPatientIds
+            : normalize(row?.patientIds),
     };
   });
 }
@@ -43,6 +53,12 @@ describe("createIncludedRowsBuilder", () => {
         hasSelections: true,
         includedCountByRowKey: { [rowKey("Female")]: 4, [rowKey("Male")]: 0 },
         includedPatientIdsByRowKey: { [rowKey("Female")]: ["a", "b"] },
+      },
+      {
+        hasSelections: true,
+        includedCountByRowKey: { [rowKey("Female")]: 4, [rowKey("Male")]: 2 },
+        availableCountByRowKey: { [rowKey("Male")]: 5 },
+        includedPatientIdsByRowKey: {},
       },
       noState,
     ];
@@ -107,5 +123,35 @@ describe("createIncludedRowsBuilder", () => {
     expect(build(builder, [], noState, "EMPTY")).toBe(first);
     const gender = build(builder, classData, noState, "GENDER");
     expect(build(builder, classData, noState, "OTHER")).not.toBe(gender);
+  });
+
+  it("passes availableValue through and rebuilds a row when it changes", () => {
+    const builder = createIncludedRowsBuilder();
+    const state = {
+      hasSelections: true,
+      includedCountByRowKey: { [rowKey("Female")]: 3, [rowKey("Male")]: 1 },
+      availableCountByRowKey: { [rowKey("Male")]: 4 },
+      includedPatientIdsByRowKey: {},
+    };
+    const first = build(builder, classData, state);
+    expect(first[1].availableValue).toBe(4);
+    expect(first[0].availableValue).toBeUndefined();
+    const next = build(builder, classData, { ...state, availableCountByRowKey: { [rowKey("Male")]: 6 } });
+    expect(next[1].availableValue).toBe(6);
+    expect(next[0]).toBe(first[0]);
+    // Without a selection there is no available count.
+    expect(build(builder, classData, { ...state, hasSelections: false })[1].availableValue).toBeUndefined();
+  });
+
+  it("shows no dots for a row whose numerator is 0", () => {
+    const builder = createIncludedRowsBuilder();
+    const rows = build(builder, classData, {
+      hasSelections: true,
+      includedCountByRowKey: { [rowKey("Male")]: 0, [rowKey("Female")]: 2 },
+      includedPatientIdsByRowKey: {},
+    });
+    expect(rows[1].patientIds).toEqual([]);
+    // Without a selection the row keeps its own patients.
+    expect(build(builder, classData, noState)[1].patientIds).toEqual(["p1", "p2"]);
   });
 });
