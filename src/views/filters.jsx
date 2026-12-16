@@ -29,6 +29,7 @@ import {
   fetchPatientDocuments,
 } from "../clients/deepphe-data-api";
 import { useBatchDataLoader } from "../hooks/useBatchDataLoader";
+import { useRollupParentTotals } from "../hooks/useRollupParentTotals";
 import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
 import { useMeasurementConvergenceGuard } from "../hooks/useMeasurementConvergenceGuard";
 import {
@@ -795,16 +796,23 @@ function FiltersViewContent() {
     });
     return next;
   }, [orderedAttributeFilterClasses, attributeData.summaryByClass]);
+  const rollupAttributeClasses = useMemo(
+    () => orderedAttributeFilterClasses.filter((className) => isAttributeRollupClass(className)),
+    [orderedAttributeFilterClasses]
+  );
+  const rollupParentTotalsByClass = useRollupParentTotals(attributeChartDataByClass, rollupAttributeClasses);
   const rolledUpChartDataByClass = useMemo(() => {
     const next = {};
 
     orderedAttributeFilterClasses.forEach((className) => {
       const classData = attributeChartDataByClass[className] || [];
-      next[className] = isAttributeRollupClass(className) ? buildRolledUpChartData(classData, className) : classData;
+      next[className] = isAttributeRollupClass(className)
+        ? buildRolledUpChartData(classData, className, rollupParentTotalsByClass[className])
+        : classData;
     });
 
     return next;
-  }, [attributeChartDataByClass, orderedAttributeFilterClasses]);
+  }, [attributeChartDataByClass, orderedAttributeFilterClasses, rollupParentTotalsByClass]);
   const rollupInstanceMapByClass = useMemo(() => {
     const next = {};
 

@@ -192,22 +192,34 @@ function buildSummary(patientId, index) {
  */
 function buildRollup(rows, { includePatientIds }) {
   const byClass = new Map();
+  // className -> value -> patients across all of the value's rows (its negated/uncertain/historic
+  // variants), like the real API's value_num_patients.
+  const patientsByValue = new Map();
   let nextId = 1;
 
-  rows.forEach(({ className, key, fields, patientId }) => {
+  rows.forEach(({ className, key, value, fields, patientId }) => {
     if (!byClass.has(className)) byClass.set(className, new Map());
     const instances = byClass.get(className);
     if (!instances.has(key)) {
-      instances.set(key, { id: nextId++, ...fields, patients: new Set() });
+      instances.set(key, { id: nextId++, ...fields, value, patients: new Set() });
     }
     instances.get(key).patients.add(patientId);
+
+    if (!patientsByValue.has(className)) patientsByValue.set(className, new Map());
+    const classValues = patientsByValue.get(className);
+    if (!classValues.has(value)) classValues.set(value, new Set());
+    classValues.get(value).add(patientId);
   });
 
   const instancesByClass = {};
   [...byClass.keys()].sort().forEach((className) => {
     instancesByClass[className] = [...byClass.get(className).values()].map((entry) => {
-      const { patients, ...rest } = entry;
-      const instance = { ...rest, num_patients: patients.size };
+      const { patients, value, ...rest } = entry;
+      const instance = {
+        ...rest,
+        num_patients: patients.size,
+        value_num_patients: patientsByValue.get(className).get(value).size,
+      };
       if (includePatientIds) instance.patient_ids = [...patients];
       return instance;
     });
@@ -240,6 +252,7 @@ function omopSummary(options) {
       rows.push({
         className,
         key: value,
+        value,
         fields: { [className.toLowerCase()]: value },
         patientId,
       });
@@ -258,6 +271,7 @@ function conceptsSummary(options) {
       rows.push({
         className,
         key: `${classUri}|${flag(concept.negated)}`,
+        value: classUri,
         fields: { dpheGroup: className, classUri, negated: flag(concept.negated) },
         patientId,
       });
@@ -275,6 +289,7 @@ function cancersSummary(options) {
       rows.push({
         className: classUri,
         key: `${classUri}|${flag(cancer.negated)}|${flag(cancer.uncertain)}|${flag(cancer.historic)}`,
+        value: classUri,
         fields: {
           classUri,
           negated: flag(cancer.negated),
@@ -307,6 +322,7 @@ function attributesSummary(options) {
           rows.push({
             className: attributeName,
             key: `${attributeName}|${classUri}|${flag(value.negated)}|${flag(value.uncertain)}|${flag(value.historic)}`,
+            value: classUri,
             fields: {
               attribute_name: attributeName,
               classUri,

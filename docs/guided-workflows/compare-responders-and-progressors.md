@@ -76,9 +76,9 @@ Look at the progressors' **Behavior** card.
 
 **Why this matters.** Every card tells the same story the stage dialog did: the group that progressed is later-stage, far more often metastatic, and higher-grade. When independent variables all move together like this, you are looking at a real signal in the cohort rather than an artifact of one facet. Reading three cards took you seconds, and you never left the screen.
 
-:::note Counts on the bar vs. the cohort
+:::note Counts on the bar and the cohort
 
-The `Pathologic Complete Response` bar reads **36** but the cohort settled at **33**; `Progressive Disease` reads **30** but gives **29**. The number on a facet bar counts extracted *mentions* of the concept, and one patient can carry a concept in more than one place. The drawer and the toolbar count **distinct patients**. When you cite a cohort size, use the toolbar's count. See [Understand cohort results](../cohort-explorer/understanding-results.md).
+The `Pathologic Complete Response` bar reads **33** and the cohort settles at **33**; `Progressive Disease` reads **29** and gives **29**. A bar counts **distinct patients**, each once, even when DeepPhe found the value in several forms for that patient (for example affirmed in one note and negated in another). So a bar's number is the cohort that selecting that value alone gives. See [Understand cohort results](../cohort-explorer/understanding-results.md).
 
 :::
 
@@ -92,7 +92,7 @@ The `Pathologic Complete Response` bar reads **36** but the cohort settled at **
 | 2 | One selection characterizes a group across every card | Compare subgroups by reading the repaint, not one cross-tab at a time |
 | 3 | The disabled value points the other way for the other group | The contrast between two cohorts is legible in a single dimmed bar |
 | 4 | Independent facets move together | Concordant shifts across cards signal a real pattern, not a facet artifact |
-| 4 | Bar count (mentions) ≠ cohort count (patients) | Cite the toolbar's distinct-patient count when you report a cohort size |
+| 4 | A bar counts distinct patients | A value's bar number is the cohort that selecting it alone gives |
 
 ---
 
@@ -122,5 +122,5 @@ The single strongest beat is opening the two Stage dialogs back to back — the 
 
 - [Build a HER2-Targeted Therapy Cohort](build-her2-targeted-therapy-cohort.md) — the companion cohort-building workflow
 - [Select and combine filters](../cohort-explorer/selecting-filters.md) — how and why values become disabled
-- [Understand cohort results](../cohort-explorer/understanding-results.md) — counts, mentions vs. patients, and empty results
+- [Understand cohort results](../cohort-explorer/understanding-results.md) — counts and empty results
 - [Filter Details dialog](../cohort-explorer/filter-details.md) — the full value list behind each card

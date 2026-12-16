@@ -126,6 +126,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept for the patient; clicking a mention or concept no longer scrolls the text
 
 ### Fixed
+- **Cohort Explorer**: a filter value's total counted a patient once for each form DeepPhe found
+  the value in (affirmed, negated, uncertain, historic), so a bar could read 36 while selecting it
+  gave 33. Totals now count distinct patients, from the data API's new `value_num_patients`
+  (older APIs keep the old sum), and rolled-up parents (T1, N0, …) take their total from the
+  same count a selection runs
 - **Document Viewer**: concepts that share mentions are counted in the By Concept histogram and
   show their mention confidence; a picked fact no longer replaces a later selection when the next
   document opens; the concept tooltip no longer covers neighbouring concepts; concept and

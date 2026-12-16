@@ -105,6 +105,33 @@ export function getCountFromRow(row) {
   return 1;
 }
 
+/**
+ * Reads the API's distinct patient count for a row's value (value_num_patients): the patients in
+ * every row of the class with that value, counted once each. It is the number that selecting the
+ * value returns. Undefined when the API did not send it (an older API, or a fixture without it).
+ * @param {Record<string, unknown>} row
+ * @returns {number|undefined}
+ */
+export function getValueNumPatientsFromRow(row) {
+  const rawCount = row?.value_num_patients ?? row?.valueNumPatients;
+  if (rawCount === undefined || rawCount === null || rawCount === "") {
+    return undefined;
+  }
+  const parsedCount = Number(rawCount);
+  return Number.isFinite(parsedCount) ? Math.max(0, parsedCount) : undefined;
+}
+
+/**
+ * A value's patient count from one summary row: value_num_patients when the API sends it, else the
+ * row's own count.
+ * @param {Record<string, unknown>} row
+ * @returns {number}
+ */
+export function getValueCountFromRow(row) {
+  const valueNumPatients = getValueNumPatientsFromRow(row);
+  return valueNumPatients !== undefined ? valueNumPatients : getCountFromRow(row);
+}
+
 function getPatientIdsFromRow(row) {
   const candidateValues = [
     row?.patient_ids,
@@ -150,6 +177,12 @@ function getPatientIdsFromRow(row) {
 
 /**
  * Aggregates instance rows into [{ value, count }] summary rows.
+ *
+ * One value can come in several rows: its negated, uncertain and historic variants. A patient can be
+ * in more than one of them, so adding up the rows' counts would count that patient once per row, and
+ * the total would exceed what selecting the value returns. A value's count is therefore its number of
+ * distinct patients: the API's value_num_patients when it sends one, else the union of the rows'
+ * patient IDs when every row lists them, else (an older API with neither) the sum of the row counts.
  * @param {string} attribute
  * @param {unknown} payload
  * @returns {Array<{value: string, count: number}>}
@@ -164,23 +197,42 @@ export function summarizeInstances(attribute, payload) {
       return;
     }
     const count = getCountFromRow(row);
+    const valueNumPatients = getValueNumPatientsFromRow(row);
     const patientIds = getPatientIdsFromRow(row);
     const existingSummary = countsByValue.get(value) || {
       count: 0,
+      valueNumPatients: undefined,
       patientIds: new Set(),
+      everyRowHasPatientIds: true,
     };
 
     existingSummary.count += count;
+    if (valueNumPatients !== undefined) {
+      existingSummary.valueNumPatients = Math.max(existingSummary.valueNumPatients ?? 0, valueNumPatients);
+    }
+    if (patientIds.length === 0) {
+      existingSummary.everyRowHasPatientIds = false;
+    }
     patientIds.forEach((patientId) => existingSummary.patientIds.add(patientId));
 
     countsByValue.set(value, existingSummary);
   });
 
+  const getDistinctCount = (summary) => {
+    if (summary.valueNumPatients !== undefined) {
+      return summary.valueNumPatients;
+    }
+    if (summary.everyRowHasPatientIds && summary.patientIds.size > 0) {
+      return summary.patientIds.size;
+    }
+    return summary.count;
+  };
+
   return [...countsByValue.entries()]
     .map(([value, summary]) => {
       const nextSummary = {
         value,
-        count: summary.count,
+        count: getDistinctCount(summary),
       };
 
       const patientIds = [...summary.patientIds].sort((leftId, rightId) =>
