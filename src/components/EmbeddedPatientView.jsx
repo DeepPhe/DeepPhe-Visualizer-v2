@@ -65,10 +65,6 @@ function toUniqueKnownValues(values = []) {
   ];
 }
 
-function toArray(value) {
-  return Array.isArray(value) ? value : [];
-}
-
 function parseSummaryJsonObject(value) {
   let nextValue = value;
   for (let parsePass = 0; parsePass < 3; parsePass += 1) {
