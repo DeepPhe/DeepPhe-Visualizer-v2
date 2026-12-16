@@ -7,10 +7,15 @@ name: Release
 #   DEEPPHE_DIST_RELEASE_TOKEN - token with contents:write on DeepPhe/DeepPhe-Dist
 #
 # Binary signing is disabled for now; this workflow publishes unsigned binaries.
+# Runs only when started by hand (Actions > Release > Run workflow). It builds
+# the executables every time, and publishes them only if "publish" is ticked.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to DeepPhe-Dist, replacing the files of the DPHE_VERSION release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -98,6 +103,7 @@ jobs:
     name: Publish DeepPhe-Dist release
     runs-on: ubuntu-latest
     needs: package
+    if: ${{ inputs.publish }}
     environment: DPHE 7.1
     env:
       GH_TOKEN: ${{ secrets.DEEPPHE_DIST_RELEASE_TOKEN }}
