@@ -12,7 +12,7 @@
  *   toDisplayName('StageIIA')                             // → "Stage IIA"
  *   toDisplayName('N1aStageFinding')                      // → "N1a"
  *   toDisplayName('n_2_dot_30O_qt_clockPosition')         // → "2:30 o'clock"
- *   toDisplayName('EstrogenReceptorPositive')             // → "ER+"
+ *   toDisplayName('ERBB2Gene')                            // → "ERBB2 Gene"
  *   toDisplayName('F', 'gender')                          // → "Female"
  *   toDisplayName('B', 'cancer')                          // → "Breast"
  *
@@ -23,6 +23,9 @@
 // ──────────────────────────────────────────────────────────────────────
 // 1. EXPLICIT OVERRIDES — highest priority, exact match
 //    Add entries here for values where algorithmic transforms fail.
+//    Entries may only decode or space out DeepPhe's own text; never swap
+//    in a name DeepPhe does not use (no clinical shorthand such as "ER+").
+//    The short codes under Demographics are OMOP values, not DeepPhe output.
 // ──────────────────────────────────────────────────────────────────────
 
 const EXPLICIT = {
@@ -32,27 +35,6 @@ const EXPLICIT = {
   'U':       { gender: 'Unknown' },
   'B':       { cancer: 'Breast' },
   'O':       { cancer: 'Ovarian Cancer' },
-
-  // --- Receptor shorthand (clinician-standard) ---
-  'EstrogenReceptorPositive':      'ER+',
-  'EstrogenReceptorNegative':      'ER−',
-  'EstrogenReceptorStatus':        'ER Status',
-  'ProgesteroneReceptorPositive':  'PR+',
-  'ProgesteroneReceptorNegative':  'PR−',
-  'ProgesteroneReceptorStatus':    'PR Status',
-  'HER2_sl_NeuPositive':           'HER2+',
-  'HER2_sl_NeuNegative':           'HER2−',
-  'HER2_sl_NeuStatus':             'HER2 Status',
-  'HER2_sl_NeuPositiveByFISH':     'HER2+ (FISH)',
-  'HER2_sl_NeuNegativeByFISH':     'HER2− (FISH)',
-  'ERBB2Overexpression':           'HER2/ERBB2 Overexpression',
-  'HER2_sl_NeuExpressionByImmunohistochemistry1_add_': 'HER2 IHC 1+',
-  'HER2_sl_NeuExpressionByImmunohistochemistry2_add_': 'HER2 IHC 2+',
-  'BreastCancerType1SusceptibilityProtein': 'BRCA1',
-  'BreastCancerType2SusceptibilityProtein': 'BRCA2',
-  'MicrosatelliteStable':          'MSS',
-  'MicrosatelliteInstabilityLow':  'MSI-Low',
-  'MicrosatelliteInstabilityHigh': 'MSI-High',
 
   // --- Behavior ---
   'Metastatic_sl_Recurrent':       'Metastatic/Recurrent',
@@ -198,8 +180,10 @@ function splitCamelCase(str) {
     // Insert space before uppercase letter followed by lowercase, when preceded by uppercase
     // e.g. "ABVDRegimen" → "ABVD Regimen"
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    // Insert space between letter and digit
-    .replace(/([a-zA-Z])(\d)/g, '$1 $2')
+    // Insert space between a lowercase letter and a digit ("Type1" → "Type 1").
+    // An uppercase letter before a digit is part of a symbol (HER2, ERBB2,
+    // BRCA1, CD6), so it stays whole.
+    .replace(/([a-z])(\d)/g, '$1 $2')
     // Insert space between digit and uppercase letter
     .replace(/(\d)([A-Z])/g, '$1 $2');
 }

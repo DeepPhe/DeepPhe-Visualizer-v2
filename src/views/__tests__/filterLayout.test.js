@@ -482,19 +482,19 @@ describe("filterLayout helpers", () => {
       classNames: [
         "Grade",
         "Disease Grade Qualifier",
-        "Histologic Features",
+        "Test Results",
         "Pathologic Process",
       ],
       measuredCardHeightByClass: {
         Grade: 228,
         "Disease Grade Qualifier": 228,
-        "Histologic Features": 300,
+        "Test Results": 300,
         "Pathologic Process": 241,
       },
       rowCountByClass: {
         Grade: 7,
         "Disease Grade Qualifier": 7,
-        "Histologic Features": 24,
+        "Test Results": 24,
         "Pathologic Process": 9,
       },
       naturalGapPx: 8,
@@ -506,11 +506,11 @@ describe("filterLayout helpers", () => {
 
     expect(layout.columnGroups).toEqual([
       ["Grade", "Disease Grade Qualifier"],
-      ["Histologic Features"],
+      ["Test Results"],
       ["Pathologic Process"],
     ]);
     expect(layout.cardHeightOverrideByClass).toEqual({});
-    expect(layout.scrollableCardStretchByClass["Histologic Features"]).toBe(464);
+    expect(layout.scrollableCardStretchByClass["Test Results"]).toBe(464);
     expect(layout.scrollableCardStretchByClass["Pathologic Process"]).toBe(444);
   });
 
@@ -574,7 +574,7 @@ describe("planning the Masonry's real columns", () => {
     "Lymph Involvement",
     "Lymph Node",
     "Metastatic Site",
-    "Metastatic Behavior",
+    "Behavior",
     "Finding",
   ];
   const NATURAL = {
@@ -587,7 +587,7 @@ describe("planning the Masonry's real columns", () => {
     "Lymph Involvement": 153,
     "Lymph Node": 153,
     "Metastatic Site": 93,
-    "Metastatic Behavior": 123,
+    "Behavior": 123,
     Finding: 212,
   };
   // What each card would be with no cap: content that scrolls has more to show.
@@ -599,7 +599,7 @@ describe("planning the Masonry's real columns", () => {
 
     // The grouping the running app shows.
     expect(columns).toEqual([
-      ["Stage", "M Stage", "Pathologic TNM Finding", "Lymph Node", "Metastatic Behavior"],
+      ["Stage", "M Stage", "Pathologic TNM Finding", "Lymph Node", "Behavior"],
       [
         "T Stage",
         "N Stage",

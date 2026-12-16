@@ -243,7 +243,6 @@ const FILTER_SET_CONFIG = [
       {
         key: "Behavior",
         type: "attributes",
-        displayName: "Metastatic Behavior",
         displayMode: "compact",
         defaultSortMode: "value-desc",
         customSortOrder: [
@@ -273,7 +272,7 @@ const FILTER_SET_CONFIG = [
       { key: "Grade_Tiered", type: "attributes" },
       { key: "Grade_Gleason", type: "attributes" },
       { key: "Disease Grade Qualifier", type: "concepts", enabled: true },
-      { key: "Test Results", type: "attributes", displayName: "Histologic Features", enabled: true },
+      { key: "Test Results", type: "attributes", enabled: true },
       { key: "Pathologic Process", type: "concepts", enabled: true },
     ],
   },
@@ -291,21 +290,22 @@ const FILTER_SET_CONFIG = [
       {
         key: "Microsatellite Stable",
         type: "attributes",
-        displayName: "Microsatellite Status",
         enabled: true,
         defaultSortMode: "alpha-asc",
-        customSortOrder: ["MSI-High", "MSI-Low", "MSS"],
+        customSortOrder: [
+          "Microsatellite Instability High",
+          "Microsatellite Instability Low",
+          "Microsatellite Stable",
+        ],
       },
       {
         key: "Breast Cancer Type 1 Susceptibility Protein",
         type: "attributes",
-        displayName: "BRCA1",
         enabled: true,
       },
       {
         key: "Breast Cancer Type 2 Susceptibility Protein",
         type: "attributes",
-        displayName: "BRCA2",
         enabled: true,
       },
       { key: "Genes", type: "attributes", enabled: true },
@@ -323,7 +323,7 @@ const FILTER_SET_CONFIG = [
     defaultExpanded: true,
     filters: [
       { key: "Performance Status", type: "attributes", enabled: true },
-      { key: "Course", type: "attributes", displayName: "Disease Course/Response", enabled: true },
+      { key: "Course", type: "attributes", enabled: true },
       { key: "Comorbidities", type: "attributes", enabled: true },
       { key: "Clinical Course of Disease", type: "concepts", enabled: true },
       { key: "Disease Qualifier", type: "concepts", enabled: true },

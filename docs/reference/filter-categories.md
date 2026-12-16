@@ -12,7 +12,7 @@ The filters shown depend on the available dataset. The Visualizer organizes reco
 | Cancer Type & Primary Site | Cancer type, location, topography, histology |
 | Tumor Anatomy | Tissue, mass, quadrant, laterality, body part |
 | Staging & Disease Extent | Overall stage, TNM stage, lymph involvement, metastatic site and behavior |
-| Pathology & Grade | Grade systems, differentiation, Gleason grade, histologic features |
+| Pathology & Grade | Grade systems, differentiation, Gleason grade, test results |
 | Molecular Markers & Biomarkers | Receptor status, microsatellite status, BRCA, genes and test results |
 | Clinical Status | Performance status, disease course, comorbidities and qualifiers |
 | Treatment & Interventions | Treatments, procedures, surgery, drug concepts and imaging devices |

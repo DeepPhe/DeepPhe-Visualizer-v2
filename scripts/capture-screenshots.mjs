@@ -934,15 +934,15 @@ async function captureGuidedExerciseSeries(page) {
   await withCapture(page, {
     file: "61-exercise-cross-filter-counts.png",
     route: "/",
-    target: "Metastatic Behavior card showing in-cohort counts",
+    target: "Behavior card showing in-cohort counts",
     optional: true,
     run: async () => {
       if (!stageCard) {
         throw new Error(`"${EXERCISE_STAGE_VALUE}" could not be selected: ${stageSelectionError}`);
       }
-      const card = filterCardLocator(page, "Metastatic Behavior");
+      const card = filterCardLocator(page, "Behavior");
       if (!(await waitForLocator(card, 8000))) {
-        throw new Error("Metastatic Behavior card not found");
+        throw new Error("Behavior card not found");
       }
       await scrollElementClearOfDrawer(page, card);
       await captureLocatorOrFallback(page, card, "61-exercise-cross-filter-counts.png", false);
@@ -1251,7 +1251,7 @@ async function captureTargetedTherapySeries(page) {
         throw new Error(`"${THERAPY_DRUG}" could not be selected: ${therapyError}`);
       }
       const genesDialog = await openFilterDialogAndSearch(page, "Genes", "ERBB");
-      const erbbRow = genesDialog.locator('[aria-label^="ERBB 2 Gene:"]').first();
+      const erbbRow = genesDialog.locator('[aria-label^="ERBB2 Gene:"]').first();
       if (!(await waitForLocator(erbbRow, 5000))) {
         throw new Error("ERBB2 row not found in the Genes dialog");
       }
@@ -1344,15 +1344,15 @@ async function captureOutcomeComparisonSeries(page) {
   await withCapture(page, {
     file: "81-outcome-responders-behavior.png",
     route: "/",
-    target: `Metastatic Behavior card for ${OUTCOME_RESPONDER_VALUE}`,
+    target: `Behavior card for ${OUTCOME_RESPONDER_VALUE}`,
     optional: true,
     run: async () => {
       if (!responderSelected) {
         throw new Error(responderError);
       }
-      const card = filterCardLocator(page, "Metastatic Behavior");
+      const card = filterCardLocator(page, "Behavior");
       if (!(await waitForLocator(card, 8000))) {
-        throw new Error("Metastatic Behavior card not found");
+        throw new Error("Behavior card not found");
       }
       await scrollElementClearOfDrawer(page, card);
       await captureLocatorOrFallback(page, card, "81-outcome-responders-behavior.png", false);
@@ -1388,15 +1388,15 @@ async function captureOutcomeComparisonSeries(page) {
   await withCapture(page, {
     file: "83-outcome-progressors-behavior.png",
     route: "/",
-    target: `Metastatic Behavior card for ${OUTCOME_PROGRESSOR_VALUE}`,
+    target: `Behavior card for ${OUTCOME_PROGRESSOR_VALUE}`,
     optional: true,
     run: async () => {
       if (!progressorSelected) {
         throw new Error(progressorError);
       }
-      const card = filterCardLocator(page, "Metastatic Behavior");
+      const card = filterCardLocator(page, "Behavior");
       if (!(await waitForLocator(card, 8000))) {
-        throw new Error("Metastatic Behavior card not found");
+        throw new Error("Behavior card not found");
       }
       await scrollElementClearOfDrawer(page, card);
       await captureLocatorOrFallback(page, card, "83-outcome-progressors-behavior.png", false);

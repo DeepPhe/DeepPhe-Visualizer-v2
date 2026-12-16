@@ -42,9 +42,9 @@ The cohort settles at **33 patients**. Open the **Stage** card's Details dialog.
 
 ## Step 2 — Read the rest of the responders' profile
 
-Without changing the selection, look at the **Metastatic Behavior** card.
+Without changing the selection, look at the **Behavior** card.
 
-![The Metastatic Behavior card for complete responders, with Metastatic at 1 of 30](../assets/screenshots/end-user/outcome-responders-behavior.png)
+![The Behavior card for complete responders, with Metastatic at 1 of 30](../assets/screenshots/end-user/outcome-responders-behavior.png)
 
 **What you see.** `Metastatic` reads **1/30** — a single responder shows metastatic behavior. The Grade card, meanwhile, is spread evenly across `G1` (6), `G2` (8), and `G3` (8).
 
@@ -68,9 +68,9 @@ This cohort settles at **29 patients**. Open the **Stage** dialog again.
 
 ## Step 4 — Confirm the pattern holds
 
-Look at the progressors' **Metastatic Behavior** card.
+Look at the progressors' **Behavior** card.
 
-![The Metastatic Behavior card for progressors, with Metastatic at 10 of 30](../assets/screenshots/end-user/outcome-progressors-behavior.png)
+![The Behavior card for progressors, with Metastatic at 10 of 30](../assets/screenshots/end-user/outcome-progressors-behavior.png)
 
 **What you see.** `Metastatic` reads **10/30**, against the responders' `1/30`. And the Grade card has shifted toward the high end — `G3` (12) now outweighs `G1` (3).
 
