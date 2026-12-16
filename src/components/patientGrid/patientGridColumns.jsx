@@ -1,3 +1,4 @@
+import { GRID_ATTRIBUTE_COLUMNS } from "../../views/filters/patientSummaryNormalization";
 import React from "react";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
@@ -90,6 +91,10 @@ function renderSummaryCell(summary) {
       </Box>
     </Tooltip>
   );
+}
+
+export function attributeColumnId(attributeName) {
+  return `attribute:${attributeName}`;
 }
 
 export function createColumns({ onToggleRow }) {
@@ -293,60 +298,16 @@ export function createColumns({ onToggleRow }) {
           muted: Boolean(row.original?.activeDxMeta?.historic),
         }),
     },
-    {
-      accessorFn: (row) => row?.diagnosesSummary?.full || "",
-      id: "diagnosesSummary",
-      header: "Diagnoses",
-      size: 200,
+    ...GRID_ATTRIBUTE_COLUMNS.map((attributeName) => ({
+      accessorFn: (row) => row?.attributeSummaries?.[attributeName]?.full || "",
+      id: attributeColumnId(attributeName),
+      header: attributeName,
+      size: 190,
       minSize: 150,
       meta: {
-        exportValue: (row) => row?.original?.diagnosesSummary?.full || "",
+        exportValue: (row) => row?.original?.attributeSummaries?.[attributeName]?.full || "",
       },
-      cell: ({ row }) => renderSummaryCell(row.original?.diagnosesSummary),
-    },
-    {
-      accessorFn: (row) => row?.biomarkersSummary?.full || "",
-      id: "biomarkersSummary",
-      header: "Biomarkers",
-      size: 200,
-      minSize: 150,
-      meta: {
-        exportValue: (row) => row?.original?.biomarkersSummary?.full || "",
-      },
-      cell: ({ row }) => renderSummaryCell(row.original?.biomarkersSummary),
-    },
-    {
-      accessorFn: (row) => row?.treatmentsSummary?.full || "",
-      id: "treatmentsSummary",
-      header: "Treatments",
-      size: 180,
-      minSize: 150,
-      meta: {
-        exportValue: (row) => row?.original?.treatmentsSummary?.full || "",
-      },
-      cell: ({ row }) => renderSummaryCell(row.original?.treatmentsSummary),
-    },
-    {
-      accessorFn: (row) => row?.proceduresSummary?.full || "",
-      id: "proceduresSummary",
-      header: "Procedures",
-      size: 180,
-      minSize: 150,
-      meta: {
-        exportValue: (row) => row?.original?.proceduresSummary?.full || "",
-      },
-      cell: ({ row }) => renderSummaryCell(row.original?.proceduresSummary),
-    },
-    {
-      accessorFn: (row) => row?.findingsSummary?.full || "",
-      id: "findingsSummary",
-      header: "Key Findings",
-      size: 180,
-      minSize: 150,
-      meta: {
-        exportValue: (row) => row?.original?.findingsSummary?.full || "",
-      },
-      cell: ({ row }) => renderSummaryCell(row.original?.findingsSummary),
-    },
+      cell: ({ row }) => renderSummaryCell(row.original?.attributeSummaries?.[attributeName]),
+    })),
   ];
 }

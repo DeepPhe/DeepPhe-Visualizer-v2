@@ -64,7 +64,6 @@ function SummaryItem({
   const isNegated = Boolean(item?.negated);
   const isHistoric = Boolean(item?.historic);
   const isUncertain = Boolean(item?.uncertain);
-  const source = item?.source ? String(item.source).trim() : null;
 
   const selection = item?.selection || null;
   const documentIds = Array.isArray(item?.documentIds)
@@ -229,15 +228,6 @@ function SummaryItem({
         />
       ) : null}
 
-      {source ? (
-        <Typography
-          variant="caption"
-          component="span"
-          sx={{ color: "text.disabled", fontSize: "0.65rem" }}
-        >
-          via {source}
-        </Typography>
-      ) : null}
     </Box>
   );
 }
@@ -249,7 +239,6 @@ SummaryItem.propTypes = {
     negated: PropTypes.bool,
     historic: PropTypes.bool,
     uncertain: PropTypes.bool,
-    source: PropTypes.string,
     documentIds: PropTypes.arrayOf(PropTypes.string),
     selection: PropTypes.shape({
       factId: PropTypes.string,
@@ -263,9 +252,8 @@ SummaryItem.propTypes = {
 };
 
 /**
- * PatientSummaryCard — displays DIAGNOSES, STAGING, GRADING, BIOMARKERS,
- * PROCEDURES, FINDINGS, and BEHAVIOR as a readable card alongside the
- * Cancer and Tumor Detail panel.
+ * PatientSummaryCard — displays DeepPhe's cancers, their tumors and attributes, and
+ * the patient's concepts grouped by dpheGroup, alongside the Cancer and Tumor Detail panel.
  */
 export default function PatientSummaryCard({
   sections = [],
@@ -708,7 +696,6 @@ PatientSummaryCard.propTypes = {
           negated: PropTypes.bool,
           historic: PropTypes.bool,
           uncertain: PropTypes.bool,
-          source: PropTypes.string,
           documentIds: PropTypes.arrayOf(PropTypes.string),
           selection: PropTypes.object,
         })

@@ -122,27 +122,6 @@ function loadPatient(patientId) {
   return fixtureCache.get(patientId);
 }
 
-// dpheGroup -> the filter/summary bucket the cohort explorer reads.
-const SUMMARY_BUCKETS = [
-  ["diagnoses", ["disease or disorder", "neoplasm", "mass"]],
-  ["staging", ["disease stage qualifier", "generic tnm finding", "pathologic tnm finding"]],
-  ["grading", ["disease grade qualifier"]],
-  ["biomarkers", ["gene", "gene product", "clinical test result"]],
-  ["procedures", ["intervention or procedure", "imaging device"]],
-  ["treatments", ["pharmacologic substance", "chemo/immuno/hormone therapy regimen"]],
-  ["findings", ["finding"]],
-  ["behavior", ["behavior"]],
-  ["anatomy", ["body part", "lymph node", "side", "spatial qualifier", "body fluid or substance"]],
-  ["clinical_course", ["clinical course", "temporal qualifier"]],
-  ["qualifiers", ["general qualifier", "property or attribute", "severity", "quantitative concept"]],
-];
-
-function bucketFor(dpheGroup) {
-  const group = String(dpheGroup || "").toLowerCase();
-  const match = SUMMARY_BUCKETS.find(([, groups]) => groups.includes(group));
-  return match ? match[0] : "other_concepts";
-}
-
 function buildSummary(patientId, index) {
   const patient = loadPatient(patientId);
   if (!patient) return null;
@@ -161,26 +140,10 @@ function buildSummary(patientId, index) {
     },
   };
 
-  SUMMARY_BUCKETS.forEach(([bucket]) => {
-    summary[bucket] = [];
-  });
-  summary.other_concepts = [];
-
-  const seen = new Set();
-  (patient.concepts || []).forEach((concept) => {
-    const name = String(concept?.preferredText || "").trim();
-    if (!name) return;
-    const bucket = bucketFor(concept?.dpheGroup);
-    const key = `${bucket}|${name}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-
-    const entry = { name };
-    if (concept?.negated) entry.negated = true;
-    if (concept?.uncertain) entry.uncertain = true;
-    if (concept?.historic) entry.historic = true;
-    summary[bucket].push(entry);
-  });
+  // Same shape as dphe-db-pipeline: DeepPhe's cancers as they are, and its concepts
+  // without mentionIds.
+  summary.cancers = patient.cancers || [];
+  summary.concepts = (patient.concepts || []).map(({ mentionIds, ...concept }) => concept);
 
   return summary;
 }

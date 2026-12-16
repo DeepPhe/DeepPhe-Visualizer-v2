@@ -35,7 +35,7 @@ Open the **Selected Patients drawer**. It loads **10 patients per page** (**40**
 
 - **Search** and **sort** apply to the **loaded page** only.
 - Click a row to **expand** it; only one row is expanded at a time.
-- Indicators: **negated**, **historic**, **uncertain**, and **source**.
+- Indicators: **negated**, **historic**, and **uncertain**.
 
 ![The Selected Patients drawer](assets/screenshots/end-user/selected-patients-drawer.png)
 
