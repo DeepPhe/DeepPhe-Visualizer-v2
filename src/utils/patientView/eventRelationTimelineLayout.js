@@ -7,7 +7,6 @@ import {
   HEATMAP_RANGE,
   LANE,
   LANE_GROUP_ORDER,
-  LEGEND,
   MARGINS,
   NEGATED_RELATION_COLOR,
   OVERVIEW_TOP_GAP,
@@ -160,13 +159,13 @@ export function computeEventRelationTimelineLayout({
   });
 
   const totalContentHeight = yGroupOffset;
-  const mainTop = MARGINS.top + LEGEND.height + GAPS.legendToMain;
+  const mainTop = MARGINS.top + GAPS.legendToMain;
   const ageTop = mainTop + totalContentHeight + GAPS.pad;
   const ageBandHeight = showAgeAxis ? AGE_AREA.height + AGE_AREA.bottomPad : 0;
   const overviewTop = ageTop + ageBandHeight + OVERVIEW_TOP_GAP;
   // The overview strip has one mini-row per drawn lane group.
   const overview = computeOverviewStripLayout({ rowCount: groups.length });
-  // The viewBox starts VIEWBOX_TOP down (the legend is HTML above the SVG), so
+  // The viewBox starts VIEWBOX_TOP down (the legend is HTML, in the card header), so
   // the drawable height runs from there to the bottom of the overview strip.
   const svgTotalHeight = overviewTop + overview.height + MARGINS.bottom - VIEWBOX_TOP;
 

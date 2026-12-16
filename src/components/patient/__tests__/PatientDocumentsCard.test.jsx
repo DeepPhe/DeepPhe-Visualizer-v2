@@ -213,6 +213,13 @@ describe("PatientDocumentsCard", () => {
 
     // The ring key explains every ring, with sample rings drawn like the chart's.
     const ringKey = container.querySelector("[data-testid='document-timeline-ring-key']");
+    // Both keys sit in the header, beside the title, and not under the chart (#26).
+    const header = container.querySelector(".MuiCardHeader-content");
+    expect(header.contains(ringKey)).toBe(true);
+    expect(header.querySelector("[data-testid='document-timeline-episode-key']")).not.toBeNull();
+    expect(
+      container.querySelector(".MuiCardContent-root [data-testid='document-timeline-ring-key']")
+    ).toBeNull();
     expect(ringKey.textContent).toContain("Rings:");
     expect(ringKey.textContent).toContain("Open in viewer");
     expect(ringKey.textContent).toContain("Relevant document");

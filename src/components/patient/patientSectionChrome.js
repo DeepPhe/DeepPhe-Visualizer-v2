@@ -35,3 +35,23 @@ export const SECTION_HEADER_SX = Object.freeze({
 
 // Soft hairline for table rows inside a section. Pass as an `sx` border color.
 export const sectionRuleColor = (theme) => getPatientSectionChrome(theme).rule;
+
+// Timeline panel headers hold the title, its legend and the controls. When they
+// don't fit on one line, the legend wraps under the title and the controls wrap
+// under both; nothing is truncated or hidden.
+export const TIMELINE_HEADER_WRAP_SX = {
+  flexWrap: "wrap",
+  columnGap: 1,
+  rowGap: 0.25,
+  "& .MuiCardHeader-content": { flex: "1 1 20rem", minWidth: 0 },
+  "& .MuiCardHeader-action": { alignSelf: "center", m: 0, ml: "auto", maxWidth: "100%" },
+};
+
+export const TIMELINE_HEADER_TITLE_ROW_SX = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  columnGap: 2,
+  rowGap: 0.25,
+  minWidth: 0,
+};
