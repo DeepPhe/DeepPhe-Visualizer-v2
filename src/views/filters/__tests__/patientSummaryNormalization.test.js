@@ -1,4 +1,5 @@
 import {
+  buildPatientSummaryFromFilterSummary,
   resolveDocumentCountFromPayload,
   transformSummaryToGridRow,
 } from "../patientSummaryNormalization";
@@ -30,5 +31,59 @@ describe("resolveDocumentCountFromPayload", () => {
 
   it("falls back to nested document arrays", () => {
     expect(resolveDocumentCountFromPayload({ data: { documents: [{ id: "a" }, { id: "b" }] } })).toBe(2);
+  });
+});
+
+describe("DeepPhe summary shape", () => {
+  const value = (text, flags = {}) => ({ value: text, ...flags });
+  const summary = {
+    patient_id: "patient-3",
+    concepts: [{ id: "c1", preferredText: "Invasive Breast Carcinoma" }],
+    cancers: [
+      {
+        conceptIds: ["c1"],
+        classUri: "InvasiveBreastCarcinoma",
+        historic: true,
+        attributes: [
+          { name: "Stage", values: [value("II")] },
+          { name: "Estrogen Receptor Status", values: [value("Positive")] },
+          { name: "Procedures", values: [value("Physical Examination"), value("Mastectomy", { negated: true })] },
+        ],
+        tumors: [
+          {
+            classUri: "Mass",
+            attributes: [
+              { name: "Grade", values: [value("2"), value("2")] },
+              { name: "Stage", values: [value("IV", { negated: true })] },
+            ],
+          },
+        ],
+      },
+      { classUri: "MelanomaRuledOut", negated: true },
+    ],
+  };
+
+  it("shows DeepPhe's labels and values verbatim, with flags spelled out", () => {
+    const row = transformSummaryToGridRow(summary);
+
+    expect(row.activeDx).toBe("Invasive Breast Carcinoma (historic)");
+    expect(row.stage).toBe("II, IV (negated)");
+    expect(row.grade).toBe("2");
+    expect(row.attributeSummaries["Estrogen Receptor Status"].full).toBe("Positive");
+    expect(row.attributeSummaries.Procedures.full).toBe("Physical Examination, Mastectomy (negated)");
+    expect(row.attributeSummaries.Genes).toEqual({ display: "—", full: "" });
+  });
+
+  it("does not let a negated stage set the sort rank", () => {
+    expect(transformSummaryToGridRow(summary).stageSortRank).toBe(2);
+  });
+
+  it("builds the hover summary from cancers and attributes", () => {
+    const hover = buildPatientSummaryFromFilterSummary([{ json_text: JSON.stringify(summary) }], "patient-3");
+
+    expect(hover.activeDx).toEqual([{ name: "Invasive Breast Carcinoma", uncertain: false }]);
+    expect(hover.negatedDx).toEqual([{ name: "MelanomaRuledOut" }]);
+    expect(hover.biomarkers).toEqual([{ name: "Estrogen Receptor Status: Positive" }]);
+    expect(hover.procedures).toEqual([{ name: "Physical Examination" }]);
   });
 });

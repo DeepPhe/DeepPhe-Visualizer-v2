@@ -105,8 +105,18 @@ export function resolveSummarySelection(patientData, item, { sectionKey = "", se
   const documents = normalizeArray(patientData?.documents);
   const concepts = normalizeArray(patientData?.concepts);
 
+  // A summary item normally names the DeepPhe concepts it came from. When those
+  // ids are in this patient's concepts, they are the whole answer; matching on
+  // class or name as well would pull in other mentions, including a negated twin.
+  const itemConceptIds = new Set(
+    normalizeArray(item?.conceptIds)
+      .map((conceptId) => String(conceptId || "").trim())
+      .filter(Boolean)
+  );
+  const hasExactConcepts = concepts.some((concept) => itemConceptIds.has(String(concept?.id || "").trim()));
+
   const itemKeys = buildItemMatchKeys(item);
-  if (itemKeys.size === 0 || documents.length === 0) {
+  if ((itemKeys.size === 0 && !hasExactConcepts) || documents.length === 0) {
     return null;
   }
 
@@ -117,7 +127,9 @@ export function resolveSummarySelection(patientData, item, { sectionKey = "", se
 
   concepts.forEach((concept) => {
     const conceptKeys = buildConceptMatchKeys(concept);
-    const isMatch = [...conceptKeys].some((key) => itemKeys.has(key));
+    const isMatch = hasExactConcepts
+      ? itemConceptIds.has(String(concept?.id || "").trim())
+      : [...conceptKeys].some((key) => itemKeys.has(key));
     if (!isMatch) {
       return;
     }
@@ -148,7 +160,7 @@ export function resolveSummarySelection(patientData, item, { sectionKey = "", se
     normalizeArray(document?.mentions).forEach((mention) => {
       const mentionId = String(mention?.id || "").trim();
       const matchesById = Boolean(mentionId) && matchedMentionIds.has(mentionId);
-      const matchesByClass = classKeyMatches(itemKeys, lastUriSegment(mention?.classUri));
+      const matchesByClass = !hasExactConcepts && classKeyMatches(itemKeys, lastUriSegment(mention?.classUri));
       if (!matchesById && !matchesByClass) {
         return;
       }
@@ -201,7 +213,9 @@ export function resolveSummarySelection(patientData, item, { sectionKey = "", se
   const prettyName = String(item?.name ?? item?.value ?? "").trim();
 
   return {
-    factId: `summary:${sectionKey}:${normalizeMatchKey(prettyName)}`,
+    factId: `summary:${sectionKey}:${normalizeMatchKey(prettyName)}${
+      hasExactConcepts ? `:${[...itemConceptIds].join("+")}` : ""
+    }`,
     source: "summary-item",
     sectionKey,
     categoryName: sectionLabel || sectionKey,

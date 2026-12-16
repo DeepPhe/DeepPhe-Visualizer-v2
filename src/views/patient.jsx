@@ -34,18 +34,9 @@ import { resolveFactSelection } from "../utils/patientView/factLinking";
 import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import { getThemeByKey } from "../themes";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
+import { getSummaryDetailSections } from "../controllers/patientSummary";
 
 const DEFAULT_THEME_KEY = "govuk";
-const DETAIL_SECTION_DEFINITIONS = [
-  { key: "diagnoses", label: "Diagnoses" },
-  { key: "staging", label: "Staging" },
-  { key: "grading", label: "Grading" },
-  { key: "biomarkers", label: "Biomarkers" },
-  { key: "treatments", label: "Treatments" },
-  { key: "procedures", label: "Procedures" },
-  { key: "findings", label: "Findings" },
-  { key: "behavior", label: "Behavior" },
-];
 
 /**
  * @typedef {Object} SelectionContext
@@ -142,13 +133,6 @@ function resolvePatientSummaryPayload(summaryResponse, patientId) {
       matchingRow?.summaryJson ??
       matchingRow
   );
-}
-
-function getSummaryDetailSections(rawPatientSummary) {
-  return DETAIL_SECTION_DEFINITIONS.map((section) => ({
-    ...section,
-    items: toArray(rawPatientSummary?.[section.key]),
-  })).filter((section) => section.items.length > 0);
 }
 
 function normalizePatientConfidenceThreshold(value) {

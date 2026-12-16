@@ -95,7 +95,7 @@ const OPTIONAL_SCREENSHOTS = [
   "62-exercise-cancer-tumor-detail.png",
   "63-exercise-relapse-timeline.png",
   "64-exercise-source-pathology.png",
-  "65-exercise-conflicted-summary.png",
+  "65-exercise-negated-summary.png",
   "66-exercise-negated-concepts.png",
   "70-therapy-treatment-search.png",
   "71-therapy-gene-repaint.png",
@@ -390,7 +390,7 @@ async function capturePatientDetailsSeries(page) {
       }
 
       await expandButton.click();
-      await waitForLocator(page.getByText("Diagnoses", { exact: true }).first(), 5000);
+      await waitForLocator(page.getByText(/^Cancer( 1)?$/).first(), 5000);
       await captureLocatorOrFallback(page, detailsRegion, "24-patient-details-expanded-row.png", false);
     },
   });
@@ -544,7 +544,7 @@ async function captureEmbeddedPatientViewSeries(page) {
   await withCapture(page, {
     file: "33-patient-summary-card.png",
     route: "/",
-    target: "Patient Summary Card (diagnoses, staging, biomarkers)",
+    target: "Patient Summary Card (cancers, tumors, concepts by group)",
     fallbackFullPage: false,
     run: async () => {
       // The card title is a CardHeader span (not a heading). The scroll region is
@@ -970,7 +970,7 @@ async function captureGuidedExerciseSeries(page) {
         },
       });
     }
-    return captureGuidedExerciseConflicted(page);
+    return captureGuidedExerciseSecondPatient(page);
   }
 
   await withCapture(page, {
@@ -1020,7 +1020,7 @@ async function captureGuidedExerciseSeries(page) {
     },
   });
 
-  return captureGuidedExerciseConflicted(page);
+  return captureGuidedExerciseSecondPatient(page);
 }
 
 // Steps 4b–4d: the record that disagrees with itself.
@@ -1029,11 +1029,11 @@ async function captureGuidedExerciseSeries(page) {
 // not on the standalone /patient route, so this capture reaches the patient the
 // way the exercise does: narrow the cohort until the patient renders as a dot,
 // then click the dot to open their tab in the drawer.
-async function captureGuidedExerciseConflicted(page) {
+async function captureGuidedExerciseSecondPatient(page) {
   await withCapture(page, {
-    file: "65-exercise-conflicted-summary.png",
+    file: "65-exercise-negated-summary.png",
     route: "/",
-    target: "Patient Summary with conflicted and negated findings",
+    target: "Patient Summary with negated and uncertain findings",
     optional: true,
     run: async () => {
       await gotoRoute(page, "/");
@@ -1103,7 +1103,7 @@ async function captureGuidedExerciseConflicted(page) {
       }
       await card.scrollIntoViewIfNeeded().catch(() => {});
       await sleep(300);
-      await captureLocatorOrFallback(page, card, "65-exercise-conflicted-summary.png", false);
+      await captureLocatorOrFallback(page, card, "65-exercise-negated-summary.png", false);
     },
   });
 

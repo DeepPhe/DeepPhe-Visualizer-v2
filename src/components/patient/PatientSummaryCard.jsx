@@ -45,7 +45,8 @@ function getItemConfidence(item) {
 
 /**
  * A single concept item within a section. Negated items are struck through and
- * dimmed; historic items are secondary; uncertain/conflicted get small chips.
+ * dimmed; historic items are secondary. Historic and uncertain items each get a
+ * small text chip, so neither tag is conveyed by color alone.
  *
  * When the item resolves to source documents (item.documentIds) and an
  * onSelectItem handler is provided, the name renders as a keyboard-operable
@@ -63,8 +64,6 @@ function SummaryItem({
   const isNegated = Boolean(item?.negated);
   const isHistoric = Boolean(item?.historic);
   const isUncertain = Boolean(item?.uncertain);
-  const isConflicted = Boolean(item?.conflicted);
-  const source = item?.source ? String(item.source).trim() : null;
 
   const selection = item?.selection || null;
   const documentIds = Array.isArray(item?.documentIds)
@@ -197,6 +196,22 @@ function SummaryItem({
         {nameElement}
       </Tooltip>
 
+      {isHistoric ? (
+        <Chip
+          label="historic"
+          size="small"
+          sx={{
+            height: 16,
+            fontSize: "0.6rem",
+            fontWeight: 600,
+            bgcolor: alpha(theme.palette.text.secondary, 0.08),
+            color: theme.palette.text.secondary,
+            border: `1px solid ${alpha(theme.palette.text.secondary, 0.35)}`,
+            "& .MuiChip-label": { px: 0.75 },
+          }}
+        />
+      ) : null}
+
       {isUncertain ? (
         <Chip
           label="uncertain"
@@ -213,31 +228,6 @@ function SummaryItem({
         />
       ) : null}
 
-      {isConflicted ? (
-        <Chip
-          label="conflicted"
-          size="small"
-          sx={{
-            height: 16,
-            fontSize: "0.6rem",
-            fontWeight: 600,
-            bgcolor: alpha(theme.palette.info.main, 0.12),
-            color: theme.palette.info.dark,
-            border: `1px solid ${alpha(theme.palette.info.main, 0.35)}`,
-            "& .MuiChip-label": { px: 0.75 },
-          }}
-        />
-      ) : null}
-
-      {source ? (
-        <Typography
-          variant="caption"
-          component="span"
-          sx={{ color: "text.disabled", fontSize: "0.65rem" }}
-        >
-          via {source}
-        </Typography>
-      ) : null}
     </Box>
   );
 }
@@ -249,8 +239,6 @@ SummaryItem.propTypes = {
     negated: PropTypes.bool,
     historic: PropTypes.bool,
     uncertain: PropTypes.bool,
-    conflicted: PropTypes.bool,
-    source: PropTypes.string,
     documentIds: PropTypes.arrayOf(PropTypes.string),
     selection: PropTypes.shape({
       factId: PropTypes.string,
@@ -264,9 +252,8 @@ SummaryItem.propTypes = {
 };
 
 /**
- * PatientSummaryCard — displays DIAGNOSES, STAGING, GRADING, BIOMARKERS,
- * PROCEDURES, FINDINGS, and BEHAVIOR as a readable card alongside the
- * Cancer and Tumor Detail panel.
+ * PatientSummaryCard — displays DeepPhe's cancers, their tumors and attributes, and
+ * the patient's concepts grouped by dpheGroup, alongside the Cancer and Tumor Detail panel.
  */
 export default function PatientSummaryCard({
   sections = [],
@@ -709,8 +696,6 @@ PatientSummaryCard.propTypes = {
           negated: PropTypes.bool,
           historic: PropTypes.bool,
           uncertain: PropTypes.bool,
-          conflicted: PropTypes.bool,
-          source: PropTypes.string,
           documentIds: PropTypes.arrayOf(PropTypes.string),
           selection: PropTypes.object,
         })

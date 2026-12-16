@@ -9,6 +9,7 @@ import EventRelationTimelineCard from "./patient/EventRelationTimelineCard";
 import TimelineLinkProvider from "./patient/timeline/TimelineLinkProvider";
 import PatientViewPresentationToggle from "./patient/PatientViewPresentationToggle";
 import PatientSummaryCard from "./patient/PatientSummaryCard";
+import { getSummaryDetailSections } from "../controllers/patientSummary";
 import { getInstances } from "../controllers/omap";
 import { loadPatientFilterSummary } from "../controllers/patient";
 import { shouldShowEventRelationTimeline } from "../controllers/eventRelationTimeline";
@@ -36,22 +37,11 @@ import { formatDisplayDate } from "../utils/patientView/displayDate";
  * @property {number}      [documentCount]  - number of source documents for a summary item
  */
 
-const DETAIL_SECTION_DEFINITIONS = [
-  { key: "diagnoses", label: "Diagnoses" },
-  { key: "staging", label: "Staging" },
-  { key: "grading", label: "Grading" },
-  { key: "biomarkers", label: "Biomarkers" },
-  { key: "treatments", label: "Treatments" },
-  { key: "procedures", label: "Procedures" },
-  { key: "findings", label: "Findings" },
-  { key: "behavior", label: "Behavior" },
-];
 
 const DETAIL_FLAG_DEFINITIONS = [
   { key: "negated", label: "Negated", color: "error" },
   { key: "historic", label: "Historic", color: "default" },
   { key: "uncertain", label: "Uncertain", color: "warning" },
-  { key: "conflicted", label: "Conflicted", color: "info" },
 ];
 
 function getKnownValue(value) {
@@ -149,13 +139,6 @@ function resolvePatientSummaryPayload(summaryResponse, patientId) {
       matchingRow?.summaryJson ??
       matchingRow
   );
-}
-
-function getSummaryDetailSections(rawPatientSummary) {
-  return DETAIL_SECTION_DEFINITIONS.map((section) => ({
-    ...section,
-    items: toArray(rawPatientSummary?.[section.key]),
-  })).filter((section) => section.items.length > 0);
 }
 
 function toCancerTypeDisplayValue(value) {
