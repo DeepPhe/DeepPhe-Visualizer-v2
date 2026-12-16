@@ -191,10 +191,6 @@ function findPatientGridDrawerToggle(container) {
   return container.querySelector('[data-testid="patient-grid-drawer-minimize"]');
 }
 
-function findFilterLayoutModeToggle(container) {
-  return container.querySelector('[data-testid="filter-layout-mode-toggle"]');
-}
-
 function findResetAllFiltersButton(container) {
   return container.querySelector('[data-testid="reset-all-filters-button"]');
 }
@@ -388,10 +384,7 @@ describe("FiltersView", () => {
     try {
       await waitFor(() => {
         expect(container.querySelectorAll(".filter-section-grid").length).toBeGreaterThan(1);
-        expect(findFilterLayoutModeToggle(container)).not.toBeNull();
       });
-
-      await clickAsync(findFilterLayoutModeToggle(container));
 
       await waitFor(() => {
         const sectionGrids = Array.from(container.querySelectorAll(".filter-section-grid"));
@@ -545,7 +538,7 @@ describe("FiltersView", () => {
     }
   });
 
-  it("keeps Age at Dx in the first Patient-section column in one-card-per-column layout", async () => {
+  it("keeps Age at Dx in the first Patient-section column", async () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
@@ -672,7 +665,7 @@ describe("FiltersView", () => {
     }
   });
 
-  it("toggles between stacked layout and one-card-per-column layout", async () => {
+  it("keeps the page heading and Reset filters in the identified-patients panel", async () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
@@ -687,33 +680,19 @@ describe("FiltersView", () => {
         const patientSection = findSectionContainerByHeading(container, "Patient");
         expect(patientSection).not.toBeNull();
         expect(patientSection.querySelector(".filter-section-grid")).not.toBeNull();
-        expect(findFilterLayoutModeToggle(container)).not.toBeNull();
       });
 
       const patientSection = findSectionContainerByHeading(container, "Patient");
       const patientGrid = patientSection.querySelector(".filter-section-grid");
-      const toggle = findFilterLayoutModeToggle(container);
       const resetButton = findResetAllFiltersButton(container);
       const pageHeading = container.querySelector('[data-testid="filters-page-heading"]');
-      expect(toggle?.closest('[data-testid="identified-patients-panel"]')).not.toBeNull();
       expect(resetButton?.closest('[data-testid="identified-patients-panel"]')).not.toBeNull();
       expect(pageHeading?.closest('[data-testid="identified-patients-panel"]')).not.toBeNull();
       expect(pageHeading?.tagName).toBe("H1");
 
       expect(patientGrid.getAttribute("data-column-cap")).toBe("3");
       expect(patientGrid.querySelectorAll(".filter-section-column").length).toBe(3);
-      expect(toggle?.getAttribute("aria-label")).toBe("Switch to stacked layout");
       expect(resetButton?.disabled).toBe(true);
-
-      await clickAsync(toggle);
-
-      // The column cap is configured per filter-set and no longer changes with
-      // the layout mode; the toggle only switches stacking behavior.
-      await waitFor(() => {
-        expect(toggle?.getAttribute("aria-label")).toBe("Switch to one-card-per-column layout");
-      });
-      expect(patientGrid.getAttribute("data-column-cap")).toBe("3");
-      expect(patientGrid.querySelectorAll(".filter-section-column").length).toBe(3);
     } finally {
       unmount();
       Object.defineProperty(window, "matchMedia", {

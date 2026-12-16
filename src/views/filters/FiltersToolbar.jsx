@@ -21,8 +21,6 @@ import MotionPhotosOffIcon from "@mui/icons-material/MotionPhotosOff";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import RemoveIcon from "@mui/icons-material/Remove";
-import ViewColumnIcon from "@mui/icons-material/ViewColumn";
-import ViewStreamIcon from "@mui/icons-material/ViewStream";
 import { Link as RouterLink } from "react-router-dom";
 import {
   FILTER_PANEL_DENSITY_MODE,
@@ -55,9 +53,6 @@ export default function FiltersToolbar({
   onToggleShowBarBehindDots = undefined,
   onResetAllFilters = undefined,
   canResetAllFilters = false,
-  filterLayoutToggleTooltip = "",
-  isPerCardColumnLayout = false,
-  onToggleFilterLayout = undefined,
   filterPanelDensityMode = FILTER_PANEL_DENSITY_MODE.STANDARD,
   onChangeFilterPanelDensityMode = undefined,
   isCompactPlusDensity = false,
@@ -324,17 +319,6 @@ export default function FiltersToolbar({
                 >
                   Reset filters
                 </Button>
-                <Tooltip title={filterLayoutToggleTooltip}>
-                  <IconButton
-                    size="small"
-                    aria-label={filterLayoutToggleTooltip}
-                    data-testid="filter-layout-mode-toggle"
-                    onClick={onToggleFilterLayout}
-                    sx={{ border: 1, borderColor: "divider", bgcolor: "background.paper" }}
-                  >
-                    {isPerCardColumnLayout ? <ViewColumnIcon fontSize="small" /> : <ViewStreamIcon fontSize="small" />}
-                  </IconButton>
-                </Tooltip>
                 {DENSITY_CONTROLS_VISIBLE ? (
                   <>
                 <FormControl
@@ -493,9 +477,6 @@ FiltersToolbar.propTypes = {
   onToggleShowBarBehindDots: PropTypes.func,
   onResetAllFilters: PropTypes.func,
   canResetAllFilters: PropTypes.bool,
-  filterLayoutToggleTooltip: PropTypes.string,
-  isPerCardColumnLayout: PropTypes.bool,
-  onToggleFilterLayout: PropTypes.func,
   filterPanelDensityMode: PropTypes.string,
   onChangeFilterPanelDensityMode: PropTypes.func,
   isCompactPlusDensity: PropTypes.bool,

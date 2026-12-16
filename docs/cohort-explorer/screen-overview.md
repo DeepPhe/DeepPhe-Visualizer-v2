@@ -29,14 +29,13 @@ Beside the title, a running count tells you the size of your cohort:
 | **Reduced motion** | Minimizes animation and transitions. | No |
 | **Bars behind dots** | Adds a faint proportional bar behind [patient dots](patient-dots.md) while keeping the dots dominant. | No |
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
-| **Layout toggle** | Switches between one card per column and a stacked flow layout. | No |
 | **Theme** | Chooses a supplied theme (**Standard**, **Obsidian**, **Vapor**) or opens the **Theme Builder**. See [Theme and Theme Builder](../customization/theme-builder.md). | No |
 
 Only **Reset filters** affects your cohort. Everything else changes appearance or accessibility.
 
 :::note What is remembered
 
-Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **font size**, **high contrast**, **reduced motion**, and the **bars-behind-dots** setting. The **layout toggle** is not stored — it returns to its default when you reload the page.
+Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **font size**, **high contrast**, **reduced motion**, and the **bars-behind-dots** setting.
 
 :::
 
