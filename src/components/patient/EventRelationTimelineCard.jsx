@@ -14,12 +14,10 @@ import {
   Card,
   CardContent,
   CardHeader,
-  Chip,
   CircularProgress,
   Divider,
   Select,
   Stack,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import { alpha, styled, useTheme } from "@mui/material/styles";
@@ -80,7 +78,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
-import { describeRelationBars, describeRelationCount } from "../../constants/uiExplanations";
+import { describeRelationBars } from "../../constants/uiExplanations";
 
 const DEFAULT_CONTAINER_WIDTH = 1040;
 const AXIS_FONT_SIZE = 10;
@@ -868,10 +866,11 @@ export default function EventRelationTimelineCard({
   const visibleSpans = visibleModel?.spans || [];
   const hasNegatedSpan = visibleSpans.some((span) => span.negated);
   const presentRelations = visibleModel?.presentRelations || [];
-  const relationChipLabel =
+  // With the list narrowed to the current report, the caption gives the patient's total too.
+  const relationTotal =
     effectiveViewMode === EVENT_RELATION_TIMELINE_SCOPE_CURRENT_REPORT
-      ? `${visibleModel?.matchedRowCount || 0} of ${baseModel?.matchedRowCount || 0} relations`
-      : `${baseModel?.matchedRowCount || baseModel?.sourceRowCount || 0} relations`;
+      ? baseModel?.matchedRowCount || 0
+      : undefined;
 
   const selectedSpanCount = visibleSpans.filter((span) =>
     (span.conceptIds || []).some((id) => activeSelectionSet.has(id))
@@ -1005,17 +1004,6 @@ export default function EventRelationTimelineCard({
         action={
           <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" flexWrap="wrap" useFlexGap>
             {headerControls}
-            {baseModel ? (
-              <Tooltip title={describeRelationCount(relationChipLabel)}>
-                <Chip
-                  size="small"
-                  tabIndex={0}
-                  variant={isImproved ? "outlined" : "filled"}
-                  label={relationChipLabel}
-                  sx={{ height: 24, fontWeight: 600 }}
-                />
-              </Tooltip>
-            ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle
                 expanded={expanded}
@@ -1498,11 +1486,12 @@ export default function EventRelationTimelineCard({
                               : `Showing the full range: ${fullRangeLabel}`
                           } | ${describeRelationBars(
                             visibleModel?.matchedRowCount || 0,
-                            visibleSpans.length
+                            visibleSpans.length,
+                            relationTotal
                           )}`
                         : `${baseModel.patientId || patientId} | ${visibleSpans.length} spans from ${
                             visibleModel?.matchedRowCount || 0
-                          } relations`}
+                          }${relationTotal === undefined ? "" : ` of ${relationTotal}`} relations`}
                       {selectedSpanCount > 0 ? ` | ${selectedSpanCount} selected` : ""}
                     </Typography>
                       </>

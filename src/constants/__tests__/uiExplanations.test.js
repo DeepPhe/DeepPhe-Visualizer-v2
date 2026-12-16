@@ -65,4 +65,8 @@ describe("describeRelationBars", () => {
     expect(describeRelationBars(3, 3)).toBe("3 relations, one bar each");
     expect(describeRelationBars(1, 1)).toBe("1 relation, one bar each");
   });
+
+  it("gives the patient's total when the list is narrowed", () => {
+    expect(describeRelationBars(1, 1, 3)).toBe("1 of 3 relations, one bar each");
+  });
 });

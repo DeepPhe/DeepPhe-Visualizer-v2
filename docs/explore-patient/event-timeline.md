@@ -93,7 +93,7 @@ The **Showing** control above the chart filters the timeline:
 - **All Patient Events** — every temporal relation for the patient.
 - **Filtered Patient Events** — only relations whose concepts appear in the report currently open in the Document Viewer.
 
-The count beside the panel title tells you how many relations are in view. Below the chart, the Improved view spells out the difference between the two numbers: relations that share a lane and both dates are drawn as one span.
+Below the chart, the Improved view gives the number of relations in view (with the patient's total, such as "1 of 3 relations", when the list shows only the current report) and the number of spans drawn: relations that share a lane and both dates are drawn as one span.
 The current report name appears above the chart. Filtering preserves the date
 range so that the remaining events stay in the same positions. If a report has
 no matching events, the Showing control remains available to return to all events.
