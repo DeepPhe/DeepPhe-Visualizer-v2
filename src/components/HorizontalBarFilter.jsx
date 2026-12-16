@@ -9,10 +9,12 @@ import {
   HIERARCHY_ICON_HIT_WIDTH,
   LEFT_PADDING,
   RIGHT_PADDING,
+  applyHeldOrder,
   computeChartGeometry,
   createCustomSortIndexMap,
   formatCountLabel,
   normalizeChartData,
+  partitionRowsBySelection,
   shouldShowPatientDots,
   sortChartData,
   toDotPatientIds,
@@ -117,6 +119,18 @@ function getDefaultSortModeForDimension(dimension, availableModes) {
   return nextMode || availableModes[0];
 }
 
+function selectionKey(values) {
+  return JSON.stringify([...values].sort());
+}
+
+function findRowOverlay(container, label) {
+  const overlays = container?.querySelectorAll?.(".horizontal-bar-filter-row-overlay");
+  if (!overlays) {
+    return null;
+  }
+  return Array.from(overlays).find((node) => node.getAttribute("data-row-label") === label) || null;
+}
+
 function HorizontalBarFilter({
   title = "",
   data = [],
@@ -171,6 +185,16 @@ function HorizontalBarFilter({
   const [focusedRowIndex, setFocusedRowIndex] = useState(null);
   const hoverTimerRef = useRef(null);
   const hoverRequestIdRef = useRef(0);
+  // The row whose selection was just toggled while it had focus, so focus can
+  // follow it when pinning moves it to the top of the list. The counter makes
+  // the effect below run for that toggle even when the row did not move.
+  const pendingFocusRowRef = useRef(null);
+  const [focusRestoreRequest, setFocusRestoreRequest] = useState(0);
+  // The row order as it was when a value was clicked. Pinning straight away
+  // would shift the rows under the pointer, and a quick second click would
+  // land on another value, so the order holds until the pointer leaves.
+  const [heldLayout, setHeldLayout] = useState(null);
+  const pointerInListRef = useRef(false);
   const [summaryTooltipState, setSummaryTooltipState] = useState({
     open: false,
     anchorEl: null,
@@ -377,14 +401,49 @@ function HorizontalBarFilter({
   const resolvedViewportHeight = fillContainer
     ? viewportClientHeight || Math.min(calculatedHeight, 420)
     : viewportHeight;
+  // Selected values go to the top of a filter long enough to scroll, under a
+  // "Selected" header that takes one row. A list that fits keeps its order, so
+  // nothing moves when every selected row is already on screen. The test is on
+  // the rows alone: adding the header must not be what makes a list "long".
+  const { selectedRows, otherRows } = useMemo(
+    () => partitionRowsBySelection(sortedData, selectedSet),
+    [selectedSet, sortedData]
+  );
+  // A hold only survives the selection changes made by clicks in this list;
+  // a Reset or any other outside change drops it.
+  const currentSelectionKey = selectionKey(selectedSet);
+  const activeHold =
+    heldLayout &&
+    heldLayout.sortMode === sortMode &&
+    heldLayout.selectionKeys.includes(currentSelectionKey)
+      ? heldLayout
+      : null;
+  useEffect(() => {
+    if (heldLayout && !activeHold) {
+      setHeldLayout(null);
+    }
+  }, [activeHold, heldLayout]);
+  const pinsSelectedRows = activeHold
+    ? activeHold.showsHeader
+    : selectedRows.length > 0 && calculatedHeight > resolvedViewportHeight;
+  const selectedHeaderRowCount = pinsSelectedRows ? 1 : 0;
+  const displayData = useMemo(() => {
+    if (activeHold) {
+      return applyHeldOrder(sortedData, activeHold.labels);
+    }
+    return pinsSelectedRows ? [...selectedRows, ...otherRows] : sortedData;
+  }, [activeHold, otherRows, pinsSelectedRows, selectedRows, sortedData]);
+  const firstOtherLabel = activeHold ? activeHold.firstOtherLabel : otherRows[0]?.label;
+  const chartHeight = calculatedHeight + selectedHeaderRowCount * rowHeight;
+  const gridRowCount = displayData.length + selectedHeaderRowCount;
   const shouldVirtualizeRows =
     sortedData.length > 30 &&
     Number.isFinite(resolvedViewportHeight) &&
     resolvedViewportHeight > 0 &&
-    calculatedHeight > resolvedViewportHeight;
+    chartHeight > resolvedViewportHeight;
   const visibleRowRange = useMemo(() => {
     if (!shouldVirtualizeRows) {
-      return { start: 0, end: sortedData.length };
+      return { start: 0, end: gridRowCount };
     }
 
     const overscanRows = 4;
@@ -393,24 +452,28 @@ function HorizontalBarFilter({
     );
     const visibleRowCount = Math.ceil(resolvedViewportHeight / Math.max(1, rowHeight));
     const start = Math.max(0, firstVisibleRow - overscanRows);
-    const end = Math.min(sortedData.length, firstVisibleRow + visibleRowCount + overscanRows);
+    const end = Math.min(gridRowCount, firstVisibleRow + visibleRowCount + overscanRows);
 
     return { start, end };
   }, [
+    gridRowCount,
     resolvedViewportHeight,
     rowHeight,
     scrollTop,
     shouldVirtualizeRows,
-    sortedData.length,
     verticalPaddingTop,
   ]);
+  // Grid slot 0 is the "Selected" header when there is one; every other slot
+  // is a data row.
   const visibleRows = useMemo(
     () =>
-      sortedData.slice(visibleRowRange.start, visibleRowRange.end).map((row, offset) => ({
-        row,
-        index: visibleRowRange.start + offset,
-      })),
-    [sortedData, visibleRowRange.end, visibleRowRange.start]
+      Array.from({ length: visibleRowRange.end - visibleRowRange.start }, (_, offset) => {
+        const index = visibleRowRange.start + offset;
+        return index === 0 && selectedHeaderRowCount > 0
+          ? { row: null, index }
+          : { row: displayData[index - selectedHeaderRowCount], index };
+      }),
+    [displayData, selectedHeaderRowCount, visibleRowRange.end, visibleRowRange.start]
   );
 
   // Theme custom tokens
@@ -436,6 +499,9 @@ function HorizontalBarFilter({
   const selectedRowFill = custom.rowHoverBg || (
     theme.palette.mode === "dark" ? "rgba(144, 202, 249, 0.16)" : "rgba(25, 118, 210, 0.14)"
   );
+  const selectedHeaderFill = theme.palette.action.hover;
+  const selectedHeaderTextColor = theme.palette.text.secondary;
+  const selectedDividerColor = theme.palette.divider;
   const currentSortLabel = SORT_MODE_LABELS[sortMode];
   const nextSortMode = getNextSortMode(sortMode, sortModesForCurrentDimension);
   const nextSortLabel = SORT_MODE_LABELS[nextSortMode];
@@ -513,23 +579,145 @@ function HorizontalBarFilter({
     });
   };
 
-  const handleToggleSelection = (label) => {
+  const handleToggleSelection = (label, { isKeyboard = false, hadFocus = isKeyboard } = {}) => {
     if (!isInteractive) {
       return;
     }
 
-    if (selectedSet.has(label)) {
-      onSelectionChange(safeSelectedValues.filter((value) => value !== label));
+    if (hadFocus) {
+      pendingFocusRowRef.current = { label, isKeyboard };
+      setFocusRestoreRequest((request) => request + 1);
+    }
+
+    const nextValues = selectedSet.has(label)
+      ? safeSelectedValues.filter((value) => value !== label)
+      : [...new Set([...safeSelectedValues, label])];
+
+    if (isKeyboard || !pointerInListRef.current) {
+      setHeldLayout(null);
+    } else {
+      setHeldLayout({
+        labels: displayData.map((row) => row.label),
+        showsHeader: pinsSelectedRows,
+        firstOtherLabel,
+        sortMode,
+        // The parent may not have applied the new selection by the next render.
+        selectionKeys: [currentSelectionKey, selectionKey(nextValues)],
+      });
+    }
+
+    onSelectionChange(nextValues);
+  };
+
+  const handleViewportPointerDown = () => {
+    pointerInListRef.current = true;
+  };
+  const handleViewportPointerLeave = (event) => {
+    // A touch pointer "leaves" whenever the finger lifts, ahead of its click.
+    if (event.pointerType === "touch") {
+      return;
+    }
+    pointerInListRef.current = false;
+    setHeldLayout(null);
+  };
+  const isHoldingOrder = Boolean(heldLayout);
+  useEffect(() => {
+    if (!isHoldingOrder) {
+      return undefined;
+    }
+    // Touch has no useful pointerleave: a press outside the list ends the hold.
+    const handleDocumentPointerDown = (event) => {
+      if (chartContainerRef.current?.contains(event.target)) {
+        return;
+      }
+      pointerInListRef.current = false;
+      setHeldLayout(null);
+    };
+    document.addEventListener("pointerdown", handleDocumentPointerDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handleDocumentPointerDown, true);
+    };
+  }, [isHoldingOrder]);
+
+  // Selecting a row in a filter that pins selected values moves it to the top
+  // of the list, which can drop focus or leave the focused row scrolled out of
+  // view. Put focus back on the row the user just acted on. It is only restored
+  // when focus was lost, never taken back from somewhere the user moved to, and
+  // a pointer toggle leaves the scroll position alone.
+  useLayoutEffect(() => {
+    const pendingFocusRow = pendingFocusRowRef.current;
+    if (!pendingFocusRow) {
+      return;
+    }
+    pendingFocusRowRef.current = null;
+
+    const { label, isKeyboard } = pendingFocusRow;
+    const rowIndex = displayData.findIndex((row) => row.label === label);
+    if (rowIndex < 0) {
       return;
     }
 
-    onSelectionChange([...new Set([...safeSelectedValues, label])]);
-  };
+    const viewport = chartContainerRef.current;
+    if (!viewport) {
+      return;
+    }
+    const gridIndex = rowIndex + selectedHeaderRowCount;
+    const rowTop = verticalPaddingTop + gridIndex * rowHeight;
+    const currentScrollTop = Number(viewport.scrollTop) || 0;
+    const isOffScreen =
+      rowTop < currentScrollTop || rowTop + rowHeight > currentScrollTop + resolvedViewportHeight;
+    const overlay = findRowOverlay(viewport, label);
+    // After the old element is removed, the browser reports focus on it or on
+    // <body> until its next update. Either means focus was lost.
+    const activeElement = document.activeElement;
+    const focusWasLost =
+      Boolean(overlay) &&
+      (!activeElement ||
+        activeElement === overlay ||
+        activeElement === document.body ||
+        !activeElement.isConnected);
+
+    if (isKeyboard && isOffScreen) {
+      // A pinned row brings the "Selected" header back into view with it.
+      const nextScrollTop =
+        pinsSelectedRows && gridIndex <= selectedRows.length
+          ? 0
+          : Math.max(
+              0,
+              rowTop < currentScrollTop
+                ? rowTop - verticalPaddingTop
+                : rowTop + rowHeight - resolvedViewportHeight
+            );
+      viewport.scrollTop = nextScrollTop;
+      setScrollTop(nextScrollTop);
+      // Virtualized rows render after the scroll state updates; try again then.
+      if (!overlay) {
+        pendingFocusRowRef.current = pendingFocusRow;
+        return;
+      }
+    }
+
+    if (focusWasLost) {
+      overlay.focus({ preventScroll: true });
+    }
+  }, [
+    displayData,
+    focusRestoreRequest,
+    pinsSelectedRows,
+    resolvedViewportHeight,
+    rowHeight,
+    scrollTop,
+    selectedHeaderRowCount,
+    selectedRows.length,
+    verticalPaddingTop,
+  ]);
   const handleToggleExpandedRow = (row) => {
     if (!row?.isExpandable || typeof onRowToggleExpand !== "function") {
       return;
     }
 
+    // Children that appear belong under their parent, not after a held order.
+    setHeldLayout(null);
     onRowToggleExpand(row.label, !row.isExpandedParent, row);
   };
   const openPatientSummary = (anchorNode, patientId, delayMs = 0, pinned = false) => {
@@ -839,6 +1027,8 @@ function HorizontalBarFilter({
             className="horizontal-bar-filter-chart-viewport"
             ref={chartContainerRef}
             onScroll={handleViewportScroll}
+            onPointerDownCapture={handleViewportPointerDown}
+            onPointerLeave={handleViewportPointerLeave}
             sx={{
               width: "100%",
               border: `1px solid ${theme.palette.divider}`,
@@ -852,7 +1042,7 @@ function HorizontalBarFilter({
                   }
                 : {
                     maxHeight: viewportHeight,
-                    overflowY: calculatedHeight > viewportHeight ? "auto" : "hidden",
+                    overflowY: chartHeight > viewportHeight ? "auto" : "hidden",
                     overflowX: "hidden",
                   }),
             }}
@@ -862,12 +1052,43 @@ function HorizontalBarFilter({
               role="group"
               aria-label={chartAriaLabel}
               width={chartWidth}
-              height={calculatedHeight}
-              viewBox={`0 0 ${chartWidth} ${calculatedHeight}`}
+              height={chartHeight}
+              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
             >
               {visibleRows.map(({ row, index }) => {
                 const rowTop = verticalPaddingTop + index * rowHeight;
                 const rowCenterY = rowTop + rowHeight / 2;
+
+                if (!row) {
+                  return (
+                    <g key="selected-header" className="horizontal-bar-filter-selected-header">
+                      <rect
+                        className="horizontal-bar-filter-selected-header-bg"
+                        x={0}
+                        y={rowTop}
+                        width={chartWidth}
+                        height={rowHeight}
+                        fill={selectedHeaderFill}
+                      />
+                      <text
+                        className="horizontal-bar-filter-selected-header-label"
+                        x={LEFT_PADDING}
+                        y={rowCenterY}
+                        dominantBaseline="middle"
+                        textAnchor="start"
+                        fontSize={textFontSize}
+                        fontWeight={600}
+                        fill={selectedHeaderTextColor}
+                      >
+                        {`Selected (${selectedRows.length})`}
+                      </text>
+                    </g>
+                  );
+                }
+
+                // The rows below the selected ones restart the sort order, so
+                // the boundary between the two is drawn.
+                const isFirstOtherRow = pinsSelectedRows && row.label === firstOtherLabel;
                 const barY = rowCenterY - barHeight / 2;
                 const rawBarWidth = maxValue > 0 ? (row.value / maxValue) * barMaxWidth : 0;
                 const barWidth = row.value > 0 ? Math.max(barMinWidth, rawBarWidth) : 0;
@@ -1001,6 +1222,17 @@ function HorizontalBarFilter({
                         fill={barActiveColor}
                       />
                     ) : null}
+                    {isFirstOtherRow ? (
+                      <line
+                        className="horizontal-bar-filter-selected-divider"
+                        x1={0}
+                        x2={chartWidth}
+                        y1={rowTop}
+                        y2={rowTop}
+                        stroke={selectedDividerColor}
+                        strokeWidth={2}
+                      />
+                    ) : null}
                     {isFocused ? (
                       <rect
                         className="horizontal-bar-filter-row-focus-ring"
@@ -1119,6 +1351,7 @@ function HorizontalBarFilter({
                       width={chartWidth}
                       height={rowHeight}
                       fill="transparent"
+                      data-row-label={row.label}
                       role={isInteractive && !isDisabled ? "button" : undefined}
                       aria-label={
                         isInteractive
@@ -1143,13 +1376,20 @@ function HorizontalBarFilter({
                           previousIndex === index ? null : previousIndex
                         );
                       }}
-                      onClick={isInteractive && !isDisabled ? () => handleToggleSelection(row.label) : undefined}
+                      onClick={
+                        isInteractive && !isDisabled
+                          ? (event) =>
+                              handleToggleSelection(row.label, {
+                                hadFocus: document.activeElement === event.currentTarget,
+                              })
+                          : undefined
+                      }
                       onKeyDown={
                         isInteractive && !isDisabled
                           ? (event) => {
                               if (event.key === "Enter" || event.key === " ") {
                                 event.preventDefault();
-                                handleToggleSelection(row.label);
+                                handleToggleSelection(row.label, { isKeyboard: true });
                               }
                             }
                           : undefined

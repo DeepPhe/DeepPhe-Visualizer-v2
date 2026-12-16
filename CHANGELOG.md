@@ -73,6 +73,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- **Selected values come first in a long filter.** On a filter card and in its
+  **Details** dialog, a list long enough to scroll puts the selected values at
+  the top under a **Selected (n)** heading, with each part in the chosen sort
+  order, so a selection can be seen without scrolling. After a click, the list
+  reorders once the pointer leaves it. A list that fits keeps its order.
+  Selecting a value from the keyboard keeps focus on it and brings it back into
+  view
 - All confidence sliders start at 0%, showing every finding: **Patient Summary** (was
   100%) and the patient table's detail panel (was 50%), like the Document Viewer
 - **Standard theme is now "pearl-gray clinical light mode".** Still light, but

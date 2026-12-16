@@ -207,6 +207,58 @@ export function sortHierarchicalRows(rows, sortMode, customSortIndexMap = null) 
 }
 
 /**
+ * Splits already-sorted rows into the ones the user has selected and the rest,
+ * so a selection stays findable in a filter long enough to scroll. Each part
+ * keeps the sort order. Hierarchical rows move as whole groups: a parent goes
+ * to the top when it or any of its children is selected. Nothing selected
+ * returns the input itself as the rest, so an unchanged list stays referentially
+ * stable.
+ */
+export function partitionRowsBySelection(rows, selectedSet) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  if (!selectedSet || selectedSet.size === 0) {
+    return { selectedRows: [], otherRows: safeRows };
+  }
+
+  const groups = [];
+  safeRows.forEach((row) => {
+    const lastGroup = groups[groups.length - 1];
+    if (row.isChild && lastGroup) {
+      lastGroup.rows.push(row);
+      lastGroup.isSelected = lastGroup.isSelected || selectedSet.has(row.label);
+      return;
+    }
+
+    groups.push({ rows: [row], isSelected: selectedSet.has(row.label) });
+  });
+
+  const selectedGroups = groups.filter((group) => group.isSelected);
+  if (selectedGroups.length === 0) {
+    return { selectedRows: [], otherRows: safeRows };
+  }
+
+  const selectedRows = [];
+  const otherRows = [];
+  groups.forEach((group) => {
+    (group.isSelected ? selectedRows : otherRows).push(...group.rows);
+  });
+
+  return { selectedRows, otherRows };
+}
+
+/**
+ * Arranges rows in a previously shown order, so a list can hold still under
+ * the pointer while its selection changes. Rows that were not shown then go
+ * last, in the order given; labels that no longer have a row are skipped.
+ */
+export function applyHeldOrder(rows, heldLabels) {
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const heldIndex = new Map((heldLabels || []).map((label, index) => [label, index]));
+  const rank = (row) => (heldIndex.has(row.label) ? heldIndex.get(row.label) : heldIndex.size);
+  return [...safeRows].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
  * Reshape raw chart rows into the normalized shape the chart renders. Drops
  * rows with an empty label; coerces numeric/patient-id fields defensively.
  */
