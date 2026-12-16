@@ -5,18 +5,18 @@ This repository has two workflows in [`.github/workflows/`](.github/workflows/):
 | Workflow | File | Triggers |
 |----------|------|----------|
 | **CI** | [`ci.yml`](.github/workflows/ci.yml) | push & pull requests to `main` / `develop` |
-| **Release** | [`release.yml`](.github/workflows/release.yml) | push to `main` |
+| **Release** | [`release.yml`](.github/workflows/release.yml) | manual only (`workflow_dispatch`) |
 
 ## What happens on push
 
 | You do this | What runs |
 |-------------|-----------|
-| Push commits to `main` | **CI** plus **Release** (builds the four binaries and updates the `deepphe-visualizer-v2.0.0` release in `DeepPhe/DeepPhe-Dist`) |
+| Push commits to `main` | **CI** (lint, tests, app build, docs build) |
 | Push commits to `develop` | **CI** (lint, tests, app build, docs build) |
 | Open or update a pull request targeting `main` / `develop` | **CI** |
 
-Pushing to any branch other than `main` or `develop`, or pushing tags, runs no
-release publishing workflow.
+No push or tag runs **Release**. Start it by hand when you want binaries (see
+below).
 
 ## CI — `ci.yml`
 
@@ -45,7 +45,18 @@ Runs on `ubuntu-latest` with Node `24.x`. Builds the Docusaurus user guide:
 
 ## Release — `release.yml`
 
-Triggered only by pushing commits to `main`.
+Runs only when started by hand. Either open **Actions → Release → Run workflow**
+on GitHub, pick the branch (normally `main`) and choose whether to tick
+**publish**, or run:
+
+```bash
+gh workflow run release.yml --ref main                    # build only
+gh workflow run release.yml --ref main -f publish=true    # build and publish
+```
+
+**publish** is off by default. With it off, the run builds the four binaries and
+keeps them only as run artifacts, downloadable from the run's page. With it on,
+the run also publishes them as described below.
 
 The workflow publishes release assets to
 [`DeepPhe/DeepPhe-Dist`](https://github.com/DeepPhe/DeepPhe-Dist/releases), not
@@ -76,9 +87,9 @@ Each package job:
    into `dist/`.
 5. Uploads the binary as a run artifact (`actions/upload-artifact`).
 
-After all package jobs finish, the `publish` job downloads the four artifacts
-and uploads them to `DeepPhe/DeepPhe-Dist` with `gh release upload --clobber`.
-Every successful run creates or updates the
+When **publish** is ticked, after all package jobs finish, the `publish` job
+downloads the four artifacts and uploads them to `DeepPhe/DeepPhe-Dist` with
+`gh release upload --clobber`. Every such run creates or updates the
 `deepphe-visualizer-v2-<DPHE_VERSION>` release in `DeepPhe/DeepPhe-Dist`
 (for example, `deepphe-visualizer-v2-7.1`), then
 overwrites the four binary assets there. See
