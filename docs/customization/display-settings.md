@@ -29,10 +29,6 @@ Select **Bars behind dots** to draw a faint proportional bar behind [patient dot
 
 ![A filter card with faint proportional bars drawn behind the patient dots](../assets/screenshots/end-user/patient-dots-bars-behind.png)
 
-## Layout
-
-Use the **layout toggle** to switch between one card per column and a stacked flow layout. Use whichever reads better on your screen.
-
 ## Theme
 
 Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open the **Theme Builder** to customize colors. See [Theme and Theme Builder](theme-builder.md).
@@ -40,5 +36,3 @@ Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open
 ## What is remembered
 
 Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **font size**, **high contrast**, **reduced motion**, and **bars behind dots**.
-
-The **layout toggle** is **not** stored — it returns to its default when you reload the page.

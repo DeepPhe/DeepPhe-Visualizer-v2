@@ -175,10 +175,6 @@ function getClientFilterIndexId(index) {
 // selection. Above it, the per-instance patient-id payload gets large, so we
 // keep the server-side included-counts batch.
 const CLIENT_FILTER_MATH_MAX_PATIENTS = 300;
-const FILTER_LAYOUT_MODE = {
-  STACKED: "stacked",
-  PER_CARD_COLUMN: "per-card-column",
-};
 const OPEN_DYSLEXIC_FONT_LINK_ID = "open-dyslexic-font-link";
 const OPEN_DYSLEXIC_FONT_LINK_HREF = "https://fonts.cdnfonts.com/css/opendyslexic";
 const SHOULD_LOG_FILTERS_PERF = process.env.NODE_ENV !== "production";
@@ -518,8 +514,6 @@ function FiltersViewContent() {
   const [patientGridPageRetryToken, setPatientGridPageRetryToken] = useState(0);
   const [isPatientGridDockExpanded, setIsPatientGridDockExpanded] = useState(true);
   const [isPatientGridDockMaximized, setIsPatientGridDockMaximized] = useState(false);
-  const [filterLayoutMode, setFilterLayoutMode] = useState(FILTER_LAYOUT_MODE.PER_CARD_COLUMN);
-  const isPerCardColumnLayout = filterLayoutMode === FILTER_LAYOUT_MODE.PER_CARD_COLUMN;
   const [cardNaturalHeightByKey, setCardNaturalHeightByKey] = useState({});
   // Unbounded natural content height per card — the chart's actual desired
   // height before the per-card height cap is applied. Used by the compact-plus
@@ -1722,18 +1716,16 @@ function FiltersViewContent() {
         return;
       }
 
-      if (isPerCardColumnLayout) {
-        const cardHeightCap = Number(node?.getAttribute?.("data-card-height-cap"));
-        const boundedContentHeight =
-          Number.isFinite(adjustedContentHeight) && adjustedContentHeight > 0
-            ? Number.isFinite(cardHeightCap) && cardHeightCap > 0
-              ? Math.min(adjustedContentHeight, cardHeightCap)
-              : adjustedContentHeight
-            : 0;
-        if (boundedContentHeight > 0) {
-          nextHeights[key] = boundedContentHeight;
-          return;
-        }
+      const cardHeightCap = Number(node?.getAttribute?.("data-card-height-cap"));
+      const boundedContentHeight =
+        Number.isFinite(adjustedContentHeight) && adjustedContentHeight > 0
+          ? Number.isFinite(cardHeightCap) && cardHeightCap > 0
+            ? Math.min(adjustedContentHeight, cardHeightCap)
+            : adjustedContentHeight
+          : 0;
+      if (boundedContentHeight > 0) {
+        nextHeights[key] = boundedContentHeight;
+        return;
       }
 
       const rect = node?.getBoundingClientRect?.();
@@ -1827,7 +1819,6 @@ function FiltersViewContent() {
     cardNaturalHeightByKey,
     chartDataByClass,
     conceptDisplayChartDataByClass,
-    isPerCardColumnLayout,
     omopFilterSets,
     // The cards mount one render AFTER their data arrives (see
     // canRenderFilterSections), so without these the effect only ran while no
@@ -2929,16 +2920,6 @@ function FiltersViewContent() {
     setActiveFilterModal(null);
     setActiveFilterSearchQuery("");
   }, [orderedAttributeFilterClasses, orderedConceptClasses, orderedOmopClasses, rolledUpChartDataByClass]);
-  const toggleFilterLayoutMode = () => {
-    setFilterLayoutMode((previousMode) =>
-      previousMode === FILTER_LAYOUT_MODE.PER_CARD_COLUMN
-        ? FILTER_LAYOUT_MODE.STACKED
-        : FILTER_LAYOUT_MODE.PER_CARD_COLUMN
-    );
-  };
-  const filterLayoutToggleTooltip = isPerCardColumnLayout
-    ? "Switch to stacked layout"
-    : "Switch to one-card-per-column layout";
   const hasExpandedParentFilters = useMemo(
     () =>
       Object.values(expandedParentsByClass).some(
@@ -2998,7 +2979,7 @@ function FiltersViewContent() {
       FILTER_CARD_HEIGHT_TOLERANCE_PX;
   const FILTER_SECTION_HEIGHT_CAP_PX = 700;
   const FILTER_CARD_CHART_HEIGHT_OFFSET_PX = 150;
-  const PER_CARD_COLUMN_CHART_HEIGHT_CAP_PX = 340;
+  const CARD_CHART_HEIGHT_CAP_PX = 340;
   const CARD_BOTTOM_MARGIN = isCompactDensity ? 12 : 24;
   // A filter card with enough charted values claims its own dedicated column
   // before LPT packs the rest — the point where a value list reads as its own
@@ -3017,7 +2998,7 @@ function FiltersViewContent() {
   const resolveCardChartHeightCapPx = (sectionHeightCap = FILTER_SECTION_HEIGHT_CAP_PX) => {
     const resolvedSectionHeightCapPx = resolveSectionHeightCapPx(sectionHeightCap);
     const naturalChartCapPx = Math.max(220, resolvedSectionHeightCapPx - FILTER_CARD_CHART_HEIGHT_OFFSET_PX);
-    return isPerCardColumnLayout ? Math.min(naturalChartCapPx, PER_CARD_COLUMN_CHART_HEIGHT_CAP_PX) : naturalChartCapPx;
+    return Math.min(naturalChartCapPx, CARD_CHART_HEIGHT_CAP_PX);
   };
   const toSectionHeightPx = (sectionHeight, sectionHeightCap = FILTER_SECTION_HEIGHT_CAP_PX) => {
     const numericSectionHeight = Number(sectionHeight);
@@ -3113,7 +3094,7 @@ function FiltersViewContent() {
     );
     const resolvedSectionMaxColumns = sectionHasOversizedCards
       ? Math.max(resolvedLayoutColumnCap, classNames.length)
-      : isPerCardColumnLayout && !isCompactPlusDensity
+      : !isCompactPlusDensity
         ? Math.max(1, classNames.length)
         : resolvedLayoutColumnCap;
     const measuredCardHeightByClass = Object.fromEntries(
@@ -3192,7 +3173,7 @@ function FiltersViewContent() {
     const useColumnWrappers =
       isCompactPlusDensity || hasOversizedCards || Boolean(sectionLayout.plansMasonryColumns);
 
-    if (!isPerCardColumnLayout || useColumnWrappers) {
+    if (useColumnWrappers) {
       return {
         ...sectionLayout,
         sectionHeightCap,
@@ -3259,7 +3240,7 @@ function FiltersViewContent() {
       isXlUp,
     });
     const breakpointCap =
-      isPerCardColumnLayout && !isCompactPlusDensity
+      !isCompactPlusDensity
         ? sectionColumnCaps
         : Math.min(sectionColumnCaps, Math.max(1, Number(resolvedSectionColumnCap) || 1));
     // Each section lane gets roughly an equal slice of the filter area. MUI
@@ -4100,9 +4081,6 @@ function FiltersViewContent() {
               onToggleShowBarBehindDots={handleShowBarBehindDotsToggle}
               onResetAllFilters={handleResetAllFilters}
               canResetAllFilters={canResetAllFilters}
-              filterLayoutToggleTooltip={filterLayoutToggleTooltip}
-              isPerCardColumnLayout={isPerCardColumnLayout}
-              onToggleFilterLayout={toggleFilterLayoutMode}
               filterPanelDensityMode={filterPanelDensityMode}
               onChangeFilterPanelDensityMode={handleFilterPanelDensityModeChange}
               isCompactPlusDensity={isCompactPlusDensity}
