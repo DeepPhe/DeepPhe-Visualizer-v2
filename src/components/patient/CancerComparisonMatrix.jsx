@@ -5,7 +5,7 @@ import {
   buildCancerComparisonMatrix,
   describeDocumentedCount,
 } from "../../controllers/cancerComparison";
-import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
+import CancerFactCell from "./CancerFactCell";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";

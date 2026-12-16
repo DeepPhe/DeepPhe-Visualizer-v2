@@ -8,7 +8,7 @@ import {
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
-import CancerFactCell, { valueButtonSx } from "./CancerFactCell";
+import CancerFactCell from "./CancerFactCell";
 import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";
 
 // Room each attribute column needs, and the cancer label column, in px. Below
