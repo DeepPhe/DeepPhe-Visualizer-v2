@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { summarizeInstances } from "../utils/dataProcessing";
 import { endSpan, startSpan } from "../utils/perfTracker";
 import { logPerf, nowMs } from "../utils/perf";
+import { getAttributeBarValueField } from "../views/filters/filterDefinitions";
 
 const INSTANCE_CONTEXT_BY_SECTION = {
   OMOP: "OMOP",
@@ -65,7 +66,11 @@ export function useDataLoader(
             const instances = await getInstancesFn(className, parsedInstanceOptions);
             return {
               className,
-              summary: summarizeInstances(className, instances),
+              summary: summarizeInstances(
+                className,
+                instances,
+                errorContext === "Attributes" ? getAttributeBarValueField(className) : undefined
+              ),
             };
           })
         );

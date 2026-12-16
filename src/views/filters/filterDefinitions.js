@@ -2,6 +2,7 @@ import { getAgeDecileLabel, normalizeClassName } from "../../utils/dataProcessin
 import { toDisplayName } from "../../utils/displayNames";
 import { hasRollup } from "../rollup";
 import { FILTER_ENTRY_BY_TYPE_CLASS } from "../filterSets";
+import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../constants/attributeValues";
 
 // Stable empty array so a class with no configured custom sort order always
 // returns the same reference, keeping memoized chart props referentially stable.
@@ -197,6 +198,14 @@ export function getFilterMaxHeightPx(type, className) {
   return Math.max(1, Math.round(numericMaxHeight));
 }
 
+/**
+ * The attribute row field an attribute card draws its bars from: "value" for the cards configured
+ * with `barValueField: "value"`, "classUri" for every other attribute class.
+ */
+export function getAttributeBarValueField(className) {
+  return getFilterEntry("attributes", className)?.barValueField === "value" ? "value" : "classUri";
+}
+
 export function isAttributeRollupClass(className) {
   const configuredFilter = getFilterEntry("attributes", className);
   if (configuredFilter) {
@@ -207,13 +216,21 @@ export function isAttributeRollupClass(className) {
 
 export function toDisplayInstanceValue(type, className, value) {
   const rawValue = String(value || "").trim();
+  const normalizedType = String(type || "")
+    .trim()
+    .toLowerCase();
+  // "" is how a resolved filter carries the "No value" bar (see normalizeFilterInstances).
+  if (
+    normalizedType === "attributes" &&
+    (rawValue === ATTRIBUTE_NO_VALUE || value === "") &&
+    getAttributeBarValueField(className) === "value"
+  ) {
+    return ATTRIBUTE_NO_VALUE_DISPLAY_LABEL;
+  }
   if (!rawValue) {
     return "";
   }
 
-  const normalizedType = String(type || "")
-    .trim()
-    .toLowerCase();
   const source =
     normalizedType === "omop"
       ? String(className || "")
@@ -280,6 +297,21 @@ export function toChartData(summaryRows, type, className) {
 
 export function normalizeInstanceValues(values) {
   return Array.isArray(values) ? [...new Set(values.map((item) => String(item || "").trim()).filter(Boolean))] : [];
+}
+
+/**
+ * Normalizes a filter's instances for a request: like normalizeInstanceValues, except that the
+ * "No value" sentinel becomes the instance "" and an existing "" is kept.
+ */
+export function normalizeFilterInstances(values) {
+  if (!Array.isArray(values)) {
+    return [];
+  }
+
+  const instances = values
+    .map((item) => (item === "" || item === ATTRIBUTE_NO_VALUE ? "" : String(item || "").trim() || null))
+    .filter((item) => item !== null);
+  return [...new Set(instances)];
 }
 
 function getAgeDecileSortRank(label) {

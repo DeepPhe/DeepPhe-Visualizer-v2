@@ -4,11 +4,15 @@ import {
   AGE_AT_DX_CLASS,
   AGE_SELECTION_MODE,
   isAttributeRollupClass,
+  normalizeFilterInstances,
   normalizeInstanceValues,
 } from "./filterDefinitions";
 
 export function toFilterItem(type, className, values) {
-  const instances = normalizeInstanceValues(values);
+  // A raw "" is not a selection. The "No value" bar is selected by its sentinel, sent to the API as "".
+  const instances = normalizeFilterInstances(
+    Array.isArray(values) ? values.filter((value) => value !== "") : values
+  );
 
   if (instances.length === 0) {
     return null;
@@ -106,7 +110,7 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
         return {
           type: filter.type,
           class: filter.class,
-          instances: normalizeInstanceValues(filter.instances),
+          instances: normalizeFilterInstances(filter.instances),
         };
       }
 
@@ -114,11 +118,11 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
         return {
           type: filter.type,
           class: filter.class,
-          instances: normalizeInstanceValues(filter.instances),
+          instances: normalizeFilterInstances(filter.instances),
         };
       }
 
-      let expandedInstances = normalizeInstanceValues(filter.instances);
+      let expandedInstances = normalizeFilterInstances(filter.instances);
 
       if (isAgeAtDxFilter && ageAtDxSelectionMode === AGE_SELECTION_MODE.DECILE) {
         expandedInstances = normalizeInstanceValues(
@@ -140,7 +144,7 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
         );
       }
 
-      expandedInstances = normalizeInstanceValues(expandedInstances).sort((leftValue, rightValue) =>
+      expandedInstances = normalizeFilterInstances(expandedInstances).sort((leftValue, rightValue) =>
         leftValue.localeCompare(rightValue, undefined, {
           numeric: true,
           sensitivity: "base",

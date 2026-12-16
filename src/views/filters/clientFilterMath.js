@@ -1,5 +1,6 @@
 import { getFilterClassKey } from "./filterRequest";
-import { normalizeInstanceValues } from "./filterDefinitions";
+import { ATTRIBUTE_NO_VALUE } from "../../constants/attributeValues";
+import { normalizeFilterInstances } from "./filterDefinitions";
 
 // Client-side filter math.
 //
@@ -107,8 +108,9 @@ export function computeFilterPatientSet(resolvedFilters, index) {
     }
 
     const unionSet = new Set();
-    normalizeInstanceValues(filter?.instances).forEach((instance) => {
-      const instanceSet = classMap.get(normalizeIndexKey(instance));
+    normalizeFilterInstances(filter?.instances).forEach((instance) => {
+      // Summary rows key the "No value" bar by its sentinel; resolved filters carry it as "".
+      const instanceSet = classMap.get(instance === "" ? ATTRIBUTE_NO_VALUE : normalizeIndexKey(instance));
       if (instanceSet) {
         instanceSet.forEach((patientId) => unionSet.add(patientId));
       }

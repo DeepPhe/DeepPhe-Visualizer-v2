@@ -6,6 +6,7 @@ import {
 } from "../utils/dataProcessing";
 import { endSpan, startSpan } from "../utils/perfTracker";
 import { logPerf, nowMs } from "../utils/perf";
+import { getAttributeBarValueField } from "../views/filters/filterDefinitions";
 
 function toPatientIdArray(rawValue) {
   if (Array.isArray(rawValue)) {
@@ -27,7 +28,7 @@ function toPatientIdArray(rawValue) {
   return [];
 }
 
-function summarizeBatchInstances(attribute, payload) {
+function summarizeBatchInstances(attribute, payload, barValueField) {
   const rows = Array.isArray(payload) ? payload : [];
   if (rows.length === 0) {
     return [];
@@ -42,14 +43,14 @@ function summarizeBatchInstances(attribute, payload) {
       return;
     }
 
-    const value = getValueFromRow(attribute, row);
+    const value = getValueFromRow(attribute, row, barValueField);
     if (!value || seenValues.has(value)) {
       hasDuplicateValues = true;
       return;
     }
 
     seenValues.add(value);
-    const count = getValueCountFromRow(row);
+    const count = getValueCountFromRow(row, barValueField);
     const patientIds = toPatientIdArray(
       row?.patientIds ?? row?.patient_ids ?? row?.patientId ?? row?.patient_id
     );
@@ -66,7 +67,7 @@ function summarizeBatchInstances(attribute, payload) {
   });
 
   if (hasDuplicateValues) {
-    return summarizeInstances(attribute, rows);
+    return summarizeInstances(attribute, rows, barValueField);
   }
 
   return nextSummaryRows.sort(
@@ -138,7 +139,8 @@ export function useBatchDataLoader(getSummaryFn, errorContext) {
           totalRowsProcessed += classInstances.length;
           nextSummaryByClass[classKey] = summarizeBatchInstances(
             classKey,
-            classInstances
+            classInstances,
+            errorContext === "Attributes" ? getAttributeBarValueField(classKey) : undefined
           );
         });
         const summarizeEndTime = nowMs();

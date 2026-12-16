@@ -1,5 +1,9 @@
 import { DEEPPHE_API_LOCATION } from "../config";
 import { normalizeClassName } from "../utils/dataProcessing";
+import {
+  getAttributeBarValueField,
+  normalizeFilterInstances,
+} from "../views/filters/filterDefinitions";
 import { endSpan, startSpan } from "../utils/perfTracker";
 import { nowMs } from "../utils/perf";
 
@@ -392,9 +396,12 @@ const normalizeFilterCountFilter = (filterItem, index) => {
     .trim()
     .toLowerCase();
   const normalizedClass = String(filterItem?.class || "").trim();
-  const normalizedInstances = Array.isArray(filterItem?.instances)
-    ? [...new Set(filterItem.instances.map((value) => String(value || "").trim()).filter(Boolean))]
-    : [];
+  // An attribute instance of "" selects rows whose value is empty, so it is kept.
+  const normalizedInstances = !Array.isArray(filterItem?.instances)
+    ? []
+    : normalizedType === "attributes"
+      ? normalizeFilterInstances(filterItem.instances)
+      : [...new Set(filterItem.instances.map((value) => String(value || "").trim()).filter(Boolean))];
 
   if (!FILTER_COUNT_TYPES.includes(normalizedType)) {
     throw new Error(
@@ -454,6 +461,10 @@ const normalizeInstanceVariant = (value) =>
     .trim();
 
 const toAttributeInstanceVariants = (value) => {
+  if (value === "") {
+    return [""];
+  }
+
   const original = normalizeInstanceVariant(value);
   if (!original) {
     return [];
@@ -544,7 +555,9 @@ const getFilterValueFields = (filterItem) => {
   }
 
   if (filterItem?.type === "attributes") {
-    return ["value", "classUri", "name", "label"];
+    return getAttributeBarValueField(filterItem.class) === "value"
+      ? ["value", "classUri", "name", "label"]
+      : ["classUri", "value", "name", "label"];
   }
 
   if (filterItem?.type === "cancers") {
@@ -650,7 +663,19 @@ const resolvePatientIdsForFilter = async (filterItem) => {
   const matchKeys = getFilterInstanceMatchKeys(filterItem);
   const patientIds = new Set();
 
+  const matchesEmptyValue =
+    filterItem.type === "attributes" &&
+    getAttributeBarValueField(filterItem.class) === "value" &&
+    filterItem.instances.includes("");
+
   rows.forEach((row) => {
+    if (typeof row?.value === "string" && row.value.trim() === "") {
+      if (matchesEmptyValue) {
+        getRowPatientIds(row).forEach((id) => patientIds.add(id));
+        return;
+      }
+    }
+
     const rowValue = getRowValueForFilter(filterItem, row);
     if (!rowValue) {
       return;
