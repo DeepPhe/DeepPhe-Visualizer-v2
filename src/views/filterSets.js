@@ -9,6 +9,7 @@
  * @property {string | undefined} displayName
  * @property {boolean} enabled
  * @property {boolean} hasRollup
+ * @property {"value" | undefined} [barValueField] - attribute cards only: draw bars from DeepPhe's value instead of classUri
  * @property {string | undefined} specialBehavior
  * @property {FilterSortMode} defaultSortMode
  * @property {string[] | undefined} customSortOrder
@@ -84,6 +85,7 @@ function normalizeFilterEntry(filter) {
       filter.displayName === undefined ? undefined : String(filter.displayName || "").trim(),
     enabled: filter.enabled !== false,
     hasRollup: Boolean(filter.hasRollup),
+    ...(filter.barValueField === "value" ? { barValueField: "value" } : {}),
     specialBehavior:
       filter.specialBehavior === undefined
         ? undefined
@@ -283,9 +285,9 @@ const FILTER_SET_CONFIG = [
     display: true,
     defaultExpanded: true,
     filters: [
-      { key: "HER2/Neu Status", type: "attributes", enabled: true },
-      { key: "Estrogen Receptor Status", type: "attributes", enabled: true },
-      { key: "Progesterone Receptor Status", type: "attributes", enabled: true },
+      { key: "HER2/Neu Status", type: "attributes", enabled: true, barValueField: "value" },
+      { key: "Estrogen Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
+      { key: "Progesterone Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
       { key: "Receptor Status", type: "attributes", enabled: true },
       {
         key: "Microsatellite Stable",

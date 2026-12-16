@@ -1,3 +1,5 @@
+import { ATTRIBUTE_NO_VALUE } from "../constants/attributeValues";
+
 export const AGE_DECILE_LABELS = [
   "0-9",
   "10-19",
@@ -20,6 +22,13 @@ const VALUE_FIELDS_BY_ATTRIBUTE = {
   RACE: ["race", "value"],
   CANCER: ["cancer", "value", "classUri"],
 };
+
+// Attribute rows carry both DeepPhe's classUri and its value. A card draws its bars from one of
+// them (see getAttributeBarValueField); classUri comes first unless the card is configured for value.
+const ATTRIBUTE_CLASS_URI_FIELDS = ["classUri", "label", "name", "value"];
+
+const usesValueText = (row, barValueField) =>
+  barValueField === "value" && row?.value !== undefined && row?.value !== null;
 
 const COUNT_FIELDS = [
   "count",
@@ -51,16 +60,19 @@ export function asRowArray(payload) {
  * Resolves the value/label field for a row using attribute-specific field priority.
  * @param {string} attribute
  * @param {Record<string, unknown>} row
+ * @param {"classUri"|"value"} [barValueField] - set for attribute classes only: the field the
+ *   class's card draws its bars from. An empty value on a "value" card is ATTRIBUTE_NO_VALUE.
  * @returns {string|undefined}
  */
-export function getValueFromRow(attribute, row) {
+export function getValueFromRow(attribute, row, barValueField) {
+  if (usesValueText(row, barValueField)) {
+    return String(row.value).trim() || ATTRIBUTE_NO_VALUE;
+  }
+
   const normalizedAttribute = String(attribute || "").toUpperCase();
-  const candidateFields = VALUE_FIELDS_BY_ATTRIBUTE[normalizedAttribute] || [
-    "value",
-    "label",
-    "name",
-    "classUri",
-  ];
+  const candidateFields = barValueField
+    ? ATTRIBUTE_CLASS_URI_FIELDS
+    : VALUE_FIELDS_BY_ATTRIBUTE[normalizedAttribute] || ["value", "label", "name", "classUri"];
 
   for (const field of candidateFields) {
     const value = row?.[field];
@@ -109,11 +121,16 @@ export function getCountFromRow(row) {
  * Reads the API's distinct patient count for a row's value (value_num_patients): the patients in
  * every row of the class with that value, counted once each. It is the number that selecting the
  * value returns. Undefined when the API did not send it (an older API, or a fixture without it).
+ * On a card that draws its bars from `value`, the count is value_text_num_patients instead
+ * (value_num_patients counts the whole classUri).
  * @param {Record<string, unknown>} row
+ * @param {"classUri"|"value"} [barValueField]
  * @returns {number|undefined}
  */
-export function getValueNumPatientsFromRow(row) {
-  const rawCount = row?.value_num_patients ?? row?.valueNumPatients;
+export function getValueNumPatientsFromRow(row, barValueField) {
+  const rawCount = usesValueText(row, barValueField)
+    ? row?.value_text_num_patients
+    : row?.value_num_patients ?? row?.valueNumPatients;
   if (rawCount === undefined || rawCount === null || rawCount === "") {
     return undefined;
   }
@@ -125,10 +142,11 @@ export function getValueNumPatientsFromRow(row) {
  * A value's patient count from one summary row: value_num_patients when the API sends it, else the
  * row's own count.
  * @param {Record<string, unknown>} row
+ * @param {"classUri"|"value"} [barValueField]
  * @returns {number}
  */
-export function getValueCountFromRow(row) {
-  const valueNumPatients = getValueNumPatientsFromRow(row);
+export function getValueCountFromRow(row, barValueField) {
+  const valueNumPatients = getValueNumPatientsFromRow(row, barValueField);
   return valueNumPatients !== undefined ? valueNumPatients : getCountFromRow(row);
 }
 
@@ -185,19 +203,20 @@ function getPatientIdsFromRow(row) {
  * patient IDs when every row lists them, else (an older API with neither) the sum of the row counts.
  * @param {string} attribute
  * @param {unknown} payload
+ * @param {"classUri"|"value"} [barValueField] - attribute classes only, see getValueFromRow
  * @returns {Array<{value: string, count: number}>}
  */
-export function summarizeInstances(attribute, payload) {
+export function summarizeInstances(attribute, payload, barValueField) {
   const rows = asRowArray(payload);
   const countsByValue = new Map();
 
   rows.forEach((row) => {
-    const value = getValueFromRow(attribute, row);
+    const value = getValueFromRow(attribute, row, barValueField);
     if (!value) {
       return;
     }
     const count = getCountFromRow(row);
-    const valueNumPatients = getValueNumPatientsFromRow(row);
+    const valueNumPatients = getValueNumPatientsFromRow(row, barValueField);
     const patientIds = getPatientIdsFromRow(row);
     const existingSummary = countsByValue.get(value) || {
       count: 0,

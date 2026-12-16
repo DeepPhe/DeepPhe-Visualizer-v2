@@ -108,6 +108,8 @@ import {
   isAttributeRollupClass,
   normalizeChartSortMode,
   normalizeInstanceValues,
+  normalizeFilterInstances,
+  getAttributeBarValueField,
   toChartData,
   toDisplayInstanceValue,
   toSortMode,
@@ -1054,7 +1056,7 @@ function FiltersViewContent() {
       const filtersExcludingClass = activeFilters.filter((filter) => !isSameFilterClass(filter, type, className));
       const cardFilter = activeFilters.find((filter) => isSameFilterClass(filter, type, className));
       const cardHasSelection = Boolean(cardFilter);
-      const cardSelectedInstances = new Set(normalizeInstanceValues(cardFilter?.instances));
+      const cardSelectedInstances = new Set(normalizeFilterInstances(cardFilter?.instances));
 
       classData.forEach((row, rowIndex) => {
         const rowLabel = String(row?.label || "").trim();
@@ -2269,13 +2271,17 @@ function FiltersViewContent() {
 
     let isActive = true;
 
-    const toSummaryByClass = (summary) => {
+    const toSummaryByClass = (summary, getBarValueField = () => undefined) => {
       const classes = Array.isArray(summary?.classes) ? summary.classes : [];
       const instancesByClass = summary?.instancesByClass || {};
       const summaryByClass = {};
       classes.forEach((className) => {
         const classKey = String(className);
-        summaryByClass[classKey] = summarizeInstances(classKey, instancesByClass[classKey] || []);
+        summaryByClass[classKey] = summarizeInstances(
+          classKey,
+          instancesByClass[classKey] || [],
+          getBarValueField(classKey)
+        );
       });
       return summaryByClass;
     };
@@ -2294,7 +2300,7 @@ function FiltersViewContent() {
         }
         const index = buildPatientIdIndex([
           { type: "omop", summaryByClass: toSummaryByClass(omopSummary) },
-          { type: "attributes", summaryByClass: toSummaryByClass(attributeSummary) },
+          { type: "attributes", summaryByClass: toSummaryByClass(attributeSummary, getAttributeBarValueField) },
           { type: "concepts", summaryByClass: toSummaryByClass(conceptSummary) },
         ]);
         if (!isActive) {

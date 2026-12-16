@@ -158,13 +158,23 @@ function buildRollup(rows, { includePatientIds }) {
   // className -> value -> patients across all of the value's rows (its negated/uncertain/historic
   // variants), like the real API's value_num_patients.
   const patientsByValue = new Map();
+  // className -> an attribute's value text -> patients, like the real API's
+  // value_text_num_patients. Only attribute rows pass `valueText`.
+  const patientsByValueText = new Map();
   let nextId = 1;
 
-  rows.forEach(({ className, key, value, fields, patientId }) => {
+  rows.forEach(({ className, key, value, valueText, fields, patientId }) => {
+    if (valueText !== undefined) {
+      if (!patientsByValueText.has(className)) patientsByValueText.set(className, new Map());
+      const classTexts = patientsByValueText.get(className);
+      if (!classTexts.has(valueText)) classTexts.set(valueText, new Set());
+      classTexts.get(valueText).add(patientId);
+    }
+
     if (!byClass.has(className)) byClass.set(className, new Map());
     const instances = byClass.get(className);
     if (!instances.has(key)) {
-      instances.set(key, { id: nextId++, ...fields, value, patients: new Set() });
+      instances.set(key, { id: nextId++, ...fields, value, valueText, patients: new Set() });
     }
     instances.get(key).patients.add(patientId);
 
@@ -177,12 +187,16 @@ function buildRollup(rows, { includePatientIds }) {
   const instancesByClass = {};
   [...byClass.keys()].sort().forEach((className) => {
     instancesByClass[className] = [...byClass.get(className).values()].map((entry) => {
-      const { patients, value, ...rest } = entry;
+      const { patients, value, valueText, ...rest } = entry;
       const instance = {
         ...rest,
         num_patients: patients.size,
         value_num_patients: patientsByValue.get(className).get(value).size,
       };
+      if (valueText !== undefined) {
+        instance.value = valueText;
+        instance.value_text_num_patients = patientsByValueText.get(className).get(valueText).size;
+      }
       if (includePatientIds) instance.patient_ids = [...patients];
       return instance;
     });
@@ -284,8 +298,16 @@ function attributesSummary(options) {
           if (!classUri) return;
           rows.push({
             className: attributeName,
-            key: `${attributeName}|${classUri}|${flag(value.negated)}|${flag(value.uncertain)}|${flag(value.historic)}`,
+            key: JSON.stringify([
+              attributeName,
+              classUri,
+              String(value.value ?? ""),
+              flag(value.negated),
+              flag(value.uncertain),
+              flag(value.historic),
+            ]),
             value: classUri,
+            valueText: String(value.value ?? ""),
             fields: {
               attribute_name: attributeName,
               classUri,
