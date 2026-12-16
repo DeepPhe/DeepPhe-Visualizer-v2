@@ -126,17 +126,17 @@ Click any dot to open **`fake_patient460`**.
 
 ### 4b. Assertions and their negations, side by side
 
-**What you see.** In the Patient Summary, the diagnoses section carries `Metastatic Carcinoma` at 100% confidence **and** `No Metastatic Lesion`. Negated items are struck through and read as "No …". Several items are tagged with an **`uncertain`** or **`conflicted`** chip.
+**What you see.** In the Patient Summary, the diagnoses section carries `Metastatic Carcinoma` at 100% confidence **and** `No Metastatic Lesion`. Negated items are struck through and read as "No …". Items that DeepPhe marked as uncertain carry an **`uncertain`** chip.
 
-![The Patient Summary for the second patient, with struck-through negated findings and uncertain and conflicted chips](../assets/screenshots/end-user/exercise-conflicted-summary.png)
+![The Patient Summary for the second patient, with struck-through negated findings and uncertain chips](../assets/screenshots/end-user/exercise-negated-summary.png)
 
-**Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly, and the `conflicted` chip marks where documents disagree with each other.
+**Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly. It does not decide whether an affirmed finding and a negated one contradict each other; that judgment is yours.
 
-Treat a `conflicted` or `uncertain` chip as an instruction to open the source, not as a defect in the data.
+Treat an `uncertain` chip as an instruction to open the source, not as a defect in the data.
 
 ### 4c. The confidence threshold changes what you see
 
-**What you see.** The summary opens at 0%, showing every finding. Drag the **Confidence** slider up to 100% and a message appears just below the Patient Summary header, as in the screenshot above: *"41 findings hidden below 100% confidence."*
+**What you see.** The summary opens at 0%, showing every finding. Drag the **Confidence** slider up to 100% and a message appears just below the Patient Summary header: *"41 findings hidden below 100% confidence."*
 
 **Why this matters.** The summary opens with low-confidence extractions included, and raising the threshold removes them. A reader who forgets the slider is raised will undercount. If you are asking "does this patient have any documented X?", the answer at 100% and the answer at 60% can differ. Always know which threshold you are reading at before you draw a conclusion, and see [Patient Summary](../explore-patient/patient-summary.md) for how the threshold interacts with findings that carry no confidence score at all.
 
@@ -160,7 +160,7 @@ The `°` marker denotes a negated mention. Select `Multiple Pulmonary Nodules` a
 
 Now read the note itself. It describes multiple bilateral pulmonary nodules, qualified as *stable compared to prior imaging* while also noting *none previously noted*. Its impression states that the new nodules are **concerning for metastatic disease**, and then that there is **no evidence of visceral or osseous metastases at this time**.
 
-**Why this matters.** This is the payoff of the whole exercise. The radiologist hedged and, within a single paragraph, contradicted himself. The extraction did not resolve that hedge — it captured both the affirmed and the negated assertions and marked which was which, so the conflict survives all the way from the sentence to the patient summary to the `conflicted` chip you saw in Step 4b.
+**Why this matters.** This is the payoff of the whole exercise. The radiologist hedged and, within a single paragraph, contradicted himself. The extraction did not resolve that hedge — it captured both the affirmed and the negated assertions and marked which was which, so both assertions survive from the sentence to the patient summary you read in Step 4b.
 
 Had this been flattened into a single `metastatic: true/false` field, this patient would look unremarkable in every cohort query you could write, and no one would open her chart. The value of the display is not that it is certain. It is that it shows you precisely where the certainty runs out.
 
@@ -187,7 +187,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 The click path matters more than the specific patients. To reproduce the exercise on a different dataset:
 
 1. **For Discovery 1**, look for a patient with more than one cancer entry where the locations are anatomically inconsistent with a single primary, and whose timeline shows a gap followed by a cluster. Sort the Selected Patients table by document count and start with the richest records.
-2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for `conflicted` or `uncertain` chips in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
+2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for negated findings or `uncertain` chips in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
 3. **In either case**, keep the Confidence slider low before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
 
 ## Presenting this as a demonstration

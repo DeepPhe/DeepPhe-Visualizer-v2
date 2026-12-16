@@ -28,8 +28,7 @@ const headerCellSx = {
 /**
  * The cancers as rows and their attributes as columns: a header and a few short
  * rows, each column only as wide as its values, instead of an equal share of the
- * panel. Tumor attributes get columns only where a tumor differs from its
- * cancer, under their own heading.
+ * panel. Tumor attributes get their own columns, under their own heading.
  *
  * When the panel is too narrow for the columns it needs, it renders the vertical
  * CancerComparisonMatrix instead, so nothing is hidden off-screen.

@@ -51,7 +51,6 @@ const DETAIL_FLAG_DEFINITIONS = [
   { key: "negated", label: "Negated", color: "error" },
   { key: "historic", label: "Historic", color: "default" },
   { key: "uncertain", label: "Uncertain", color: "warning" },
-  { key: "conflicted", label: "Conflicted", color: "info" },
 ];
 
 function getKnownValue(value) {

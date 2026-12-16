@@ -145,8 +145,17 @@ describe("CancerTumorSummaryCard", () => {
         expect(matrix.textContent).toContain("—");
         expect(matrix.querySelector("[aria-label='Not documented']")).not.toBeNull();
 
-        // A tumor repeating its cancer's location says so once.
-        expect(matrix.textContent).toContain("Same as cancer");
+        // A tumor shows its own value, even when it reads like its cancer's.
+        expect(matrix.textContent).not.toMatch(/same as cancer/i);
+        const tumorLocation = [...matrix.querySelectorAll("button")].filter(
+          (button) => button.textContent === "Upper-Outer Quadrant of the Breast"
+        );
+        act(() => {
+          tumorLocation.forEach((button) =>
+            button.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+          );
+        });
+        expect(onFactSelect).toHaveBeenCalledWith("t-location");
         expect(matrix.textContent).toContain("Tumor 1");
 
         // Values stay clickable, and link to their documents.
