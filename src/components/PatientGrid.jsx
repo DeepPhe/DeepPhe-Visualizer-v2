@@ -37,19 +37,22 @@ import {
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import PropTypes from "prop-types";
-import { createColumns } from "./patientGrid/patientGridColumns";
+import { attributeColumnId, createColumns } from "./patientGrid/patientGridColumns";
+import { GRID_ATTRIBUTE_COLUMNS } from "../views/filters/patientSummaryNormalization";
+import { getSummaryCancers } from "../controllers/patientSummary";
 import PatientGridRow from "./patientGrid/PatientGridRow";
 import { exportFilteredSortedRowsToCsv } from "./patientGrid/patientGridExport";
 
-const CLINICAL_SEARCH_FIELDS = ["diagnoses", "biomarkers", "treatments", "procedures", "findings"];
+function getClinicalSearchText(summary) {
+  return getSummaryCancers(summary).flatMap((cancer) =>
+    [cancer, ...cancer.tumors].flatMap((entity) => [
+      entity.label,
+      ...entity.attributes.flatMap((attribute) => attribute.values.map((value) => value.value)),
+    ])
+  );
+}
 const DEFAULT_PAGE_SIZE = 10;
-const SUMMARY_COLUMN_IDS = [
-  "diagnosesSummary",
-  "biomarkersSummary",
-  "treatmentsSummary",
-  "proceduresSummary",
-  "findingsSummary",
-];
+const SUMMARY_COLUMN_IDS = GRID_ATTRIBUTE_COLUMNS.map(attributeColumnId);
 
 function getCoreColumnVisibility() {
   return Object.fromEntries(SUMMARY_COLUMN_IDS.map((columnId) => [columnId, false]));
@@ -61,10 +64,6 @@ function getInitialColumnVisibility() {
   }
 
   return {};
-}
-
-function toArray(value) {
-  return Array.isArray(value) ? value : [];
 }
 
 function toExpandedState(updaterResult) {
@@ -184,13 +183,7 @@ function PatientGrid({
         return true;
       }
 
-      return CLINICAL_SEARCH_FIELDS.some((field) =>
-        toArray(row?.original?._raw?.[field]).some((item) =>
-          String(item?.name ?? item?.value ?? "")
-            .toLowerCase()
-            .includes(query)
-        )
-      );
+      return getClinicalSearchText(row?.original?._raw).some((value) => value.toLowerCase().includes(query));
     },
     onGlobalFilterChange: setGlobalFilter,
     onSortingChange: setSorting,
@@ -757,11 +750,7 @@ PatientGrid.propTypes = {
         historic: PropTypes.bool,
         uncertain: PropTypes.bool,
       }),
-      diagnosesSummary: summaryValueShape,
-      biomarkersSummary: summaryValueShape,
-      treatmentsSummary: summaryValueShape,
-      proceduresSummary: summaryValueShape,
-      findingsSummary: summaryValueShape,
+      attributeSummaries: PropTypes.objectOf(summaryValueShape),
       _raw: PropTypes.object,
     })
   ),

@@ -219,7 +219,7 @@ function buildPatientData(patientId = "fake_patient1") {
       },
     ],
     rawPatient: {
-      diagnoses: [{ name: "Invasive breast carcinoma" }],
+      concepts: [{ dpheGroup: "Neoplasm", preferredText: "Invasive breast carcinoma" }],
     },
   };
 }

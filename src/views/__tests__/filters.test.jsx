@@ -1880,13 +1880,8 @@ describe("FiltersView", () => {
           ethnicity: "Not Hispanic or Latino",
           cancer_type: "Breast",
         },
-        diagnoses: [{ name: "Breast carcinoma", source: "cancer" }],
-        staging: [{ name: "Stage I" }],
-        grading: [{ name: "Grade 2" }],
-        biomarkers: [],
-        procedures: [],
-        treatments: [],
-        findings: [],
+        cancers: [{ classUri: "BreastCarcinoma", attributes: [], tumors: [] }],
+        concepts: [],
       }))
     );
 
@@ -1991,13 +1986,8 @@ describe("FiltersView", () => {
           ethnicity: "Not Hispanic or Latino",
           cancer_type: "Breast",
         },
-        diagnoses: [{ name: "Breast carcinoma", source: "cancer" }],
-        staging: [{ name: "Stage I" }],
-        grading: [{ name: "Grade 2" }],
-        biomarkers: [],
-        procedures: [],
-        treatments: [],
-        findings: [],
+        cancers: [{ classUri: "BreastCarcinoma", attributes: [], tumors: [] }],
+        concepts: [],
       }))
     );
     fetchPatientDocuments.mockImplementation(async (patientId) => {
@@ -2067,13 +2057,8 @@ describe("FiltersView", () => {
           ethnicity: "Not Hispanic or Latino",
           cancer_type: "Breast",
         },
-        diagnoses: [{ name: "Breast carcinoma", source: "cancer" }],
-        staging: [{ name: "Stage I" }],
-        grading: [{ name: "Grade 2" }],
-        biomarkers: [],
-        procedures: [],
-        treatments: [],
-        findings: [],
+        cancers: [{ classUri: "BreastCarcinoma", attributes: [], tumors: [] }],
+        concepts: [],
       }))
     );
 

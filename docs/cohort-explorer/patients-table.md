@@ -43,16 +43,7 @@ Click a row (or its chevron) to expand it and reveal that patient's grouped clin
 
 ![An expanded patient row showing grouped clinical detail and indicators](../assets/screenshots/end-user/expanded-patient-row.png)
 
-The expanded panel groups:
-
-- diagnoses;
-- staging;
-- grading;
-- biomarkers;
-- treatments;
-- procedures;
-- findings; and
-- behavior.
+The expanded panel shows DeepPhe's output as DeepPhe produced it: a section for each cancer and each tumor with its attributes, then a section for each DeepPhe concept group.
 
 Items carry small indicators when they apply:
 
@@ -61,8 +52,6 @@ Items carry small indicators when they apply:
 | **Negated** | The record states the finding is **absent** (for example, "no metastasis"). |
 | **Historic** | The finding refers to the patient's history, not the current episode. |
 | **Uncertain** | The record expresses uncertainty about the finding. |
-| **Conflicted** | Sources disagree about the finding. |
-| **source** | Notes where the value came from (for example, *via tumor*). |
 
 ## Open the full patient view
 

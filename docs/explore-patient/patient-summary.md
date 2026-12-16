@@ -11,16 +11,11 @@ The **Patient Summary** card gives a structured, at-a-glance overview of a patie
 
 ## What it groups
 
-The card organizes findings into sections, shown when data is present:
+The card shows DeepPhe's output as DeepPhe produced it, with its own names, values and grouping:
 
-- diagnoses;
-- staging;
-- grading;
-- biomarkers;
-- treatments;
-- procedures;
-- findings; and
-- behavior.
+- one section per **cancer**, listing its attributes as *name: value* (for example, `Stage: II`);
+- one section per **tumor**, with that tumor's attributes; and
+- one section per DeepPhe **concept group** (for example, *Neoplasm*, *Finding*, *Intervention or Procedure*).
 
 Use the collapse/expand control in the card header to fold the card to a slim strip and back.
 
@@ -29,9 +24,8 @@ Use the collapse/expand control in the card header to fold the card to a slim st
 Items are styled to convey clinical meaning:
 
 - **Negated** items (findings recorded as absent) are struck through and dimmed, and read as "No …".
-- **Historic** items appear muted.
-- **Uncertain** and **Conflicted** items carry a small labeled chip.
-- A **source** label notes where a value came from.
+- **Historic** items appear muted and carry a small labeled chip.
+- **Uncertain** items carry a small labeled chip.
 
 ## Filter by confidence
 

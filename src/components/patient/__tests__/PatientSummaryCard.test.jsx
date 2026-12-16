@@ -24,6 +24,46 @@ function renderComponent(element) {
 }
 
 describe("PatientSummaryCard", () => {
+  it("shows DeepPhe's own tags only, ignoring a conflicted flag in older data", () => {
+    const sections = [
+      {
+        key: "findings",
+        label: "Findings",
+        items: [
+          { name: "Lymph Node Metastasis", uncertain: true, conflicted: true },
+          { name: "Lymph Node Metastasis", negated: true },
+        ],
+      },
+    ];
+
+    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
+
+    expect(container.textContent).toContain("uncertain");
+    expect(container.textContent).toContain("No Lymph Node Metastasis");
+    expect(container.textContent).not.toMatch(/conflicted/i);
+
+    unmount();
+  });
+
+  it("labels a historic finding in text, apart from the same finding without the tag", () => {
+    const sections = [
+      {
+        key: "findings",
+        label: "Findings",
+        items: [{ name: "Nausea" }, { name: "Nausea", historic: true }],
+      },
+    ];
+
+    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
+
+    const chips = [...container.querySelectorAll(".MuiChip-label")].filter(
+      (chip) => chip.textContent === "historic"
+    );
+    expect(chips).toHaveLength(1);
+
+    unmount();
+  });
+
   it("shows the highest confidence before a multi-document source count", () => {
     const sections = [
       {

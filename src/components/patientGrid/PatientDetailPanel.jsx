@@ -5,6 +5,7 @@ import { alpha, useTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import { fadeSurface } from "../../utils/colorContrast";
+import { getSummaryDetailSections } from "../../controllers/patientSummary";
 
 // Responsive column counts for the detail Masonry. Kept as a named constant so
 // the SSR-fallback resolution below stays in sync with the `columns` prop.
@@ -12,34 +13,11 @@ const DETAIL_PANEL_COLUMNS = { xs: 1, sm: 2, md: 2, lg: 3, xl: 4 };
 // Rough per-section height used only to seed Masonry's first-paint SSR layout.
 const DETAIL_PANEL_SECTION_HEIGHT_PX = 140;
 
-const DETAIL_SECTION_DEFINITIONS = [
-  { key: "diagnoses", label: "Diagnoses" },
-  { key: "staging", label: "Staging" },
-  { key: "grading", label: "Grading" },
-  { key: "biomarkers", label: "Biomarkers" },
-  { key: "treatments", label: "Treatments" },
-  { key: "procedures", label: "Procedures" },
-  { key: "findings", label: "Findings" },
-  { key: "behavior", label: "Behavior" },
-];
-
 const FLAG_CHIP_DEFINITIONS = [
   { key: "negated", label: "Negated", color: "error" },
   { key: "historic", label: "Historic", color: "default" },
   { key: "uncertain", label: "Uncertain", color: "warning" },
-  { key: "conflicted", label: "Conflicted", color: "info" },
 ];
-
-function toArray(value) {
-  return Array.isArray(value) ? value : [];
-}
-
-function getDetailSections(rawPatientSummary) {
-  return DETAIL_SECTION_DEFINITIONS.map((section) => ({
-    ...section,
-    items: toArray(rawPatientSummary?.[section.key]),
-  })).filter((section) => section.items.length > 0);
-}
 
 function normalizeDetailConfidence(value) {
   if (value === undefined || value === null || value === "") {
@@ -88,24 +66,9 @@ function getDetailItemConfidence(item) {
 }
 
 function renderDetailItemChips(item) {
-  const chips = FLAG_CHIP_DEFINITIONS.filter((flag) => Boolean(item?.[flag.key])).map((flag) => (
+  return FLAG_CHIP_DEFINITIONS.filter((flag) => Boolean(item?.[flag.key])).map((flag) => (
     <Chip key={flag.key} label={flag.label} color={flag.color} size="small" variant="outlined" sx={{ height: 20 }} />
   ));
-
-  if (item?.source) {
-    chips.push(
-      <Chip
-        key="source"
-        label={`source: ${String(item.source)}`}
-        color="secondary"
-        size="small"
-        variant="outlined"
-        sx={{ height: 20 }}
-      />
-    );
-  }
-
-  return chips;
 }
 
 function getDetailNameStyle(item) {
@@ -149,7 +112,7 @@ function DetailPanel({ row, onPatientOpen }) {
     ? DETAIL_PANEL_COLUMNS.sm
     : DETAIL_PANEL_COLUMNS.xs;
   const rawPatientSummary = row?.original?._raw;
-  const allDetails = useMemo(() => getDetailSections(rawPatientSummary), [rawPatientSummary]);
+  const allDetails = useMemo(() => getSummaryDetailSections(rawPatientSummary), [rawPatientSummary]);
   const thresholdFraction = confidenceThreshold / 100;
   const details = useMemo(() => {
     if (thresholdFraction <= 0) {
