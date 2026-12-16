@@ -766,3 +766,90 @@ describe("HorizontalBarFilter holds its order under the pointer", () => {
     unmount();
   });
 });
+
+describe("HorizontalBarFilter bar length mode", () => {
+  const ethnicity = [
+    { label: "Not Hispanic", value: 391 },
+    { label: "Hispanic", value: 56 },
+    { label: "Unknown", value: 53 },
+  ];
+
+  // jsdom does no layout. Without a width the track is 24px, where the minimum
+  // bar width would hide the difference between small shares.
+  let clientWidth;
+  let rect;
+  beforeEach(() => {
+    clientWidth = jest.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1200);
+    rect = jest
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1200, height: 400, top: 0, left: 0, right: 1200, bottom: 400 });
+  });
+  afterEach(() => {
+    clientWidth.mockRestore();
+    rect.mockRestore();
+  });
+
+  // Each bar's width as a fraction of its track, widest first.
+  function barShares(props) {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter title="Ethnicity" data={ethnicity} {...props} />
+    );
+    const track = Number(
+      container.querySelector(".horizontal-bar-filter-row-bar-track").getAttribute("width")
+    );
+    const shares = Array.from(container.querySelectorAll(".horizontal-bar-filter-row-bar"))
+      .map((bar) => Number(bar.getAttribute("width")) / track)
+      .sort((a, b) => b - a);
+    unmount();
+    return shares;
+  }
+
+  function expectShares(actual, expected) {
+    expect(actual).toHaveLength(expected.length);
+    expected.forEach((share, index) => expect(actual[index]).toBeCloseTo(share, 3));
+  }
+
+  it("scales to the largest value by default", () => {
+    expectShares(barShares({ barLengthTotal: 500 }), [1, 56 / 391, 53 / 391]);
+  });
+
+  it("draws each bar as its share of all patients in absolute mode", () => {
+    expectShares(barShares({ barLengthMode: "absolute", barLengthTotal: 500 }), [
+      391 / 500,
+      56 / 500,
+      53 / 500,
+    ]);
+  });
+
+  it("stays scaled until the patient total has loaded", () => {
+    expectShares(barShares({ barLengthMode: "absolute", barLengthTotal: null }), [
+      1,
+      56 / 391,
+      53 / 391,
+    ]);
+  });
+
+  it("never draws a bar longer than its track", () => {
+    expect(barShares({ barLengthMode: "absolute", barLengthTotal: 100 })[0]).toBe(1);
+  });
+
+  it("uses the same length for the bar behind patient dots", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter
+        title="Ethnicity"
+        data={[{ label: "Hispanic", value: 3, patientIds: ["p1", "p2", "p3"] }]}
+        inlinePatientIdsThreshold={20}
+        showBarBehindDots
+        barLengthMode="absolute"
+        barLengthTotal={12}
+      />
+    );
+    const track = container.querySelector(".horizontal-bar-filter-row-bar-track");
+    const bar = container.querySelector(".horizontal-bar-filter-row-bar-behind-dots");
+    expect(Number(bar.getAttribute("width")) / Number(track.getAttribute("width"))).toBeCloseTo(
+      0.25,
+      3
+    );
+    unmount();
+  });
+});
