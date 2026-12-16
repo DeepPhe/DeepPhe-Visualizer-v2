@@ -65,6 +65,9 @@ export default function PatientSummaryTooltip({
       placement="bottom-start"
       onMouseLeave={onClose}
       modifiers={[{ name: "offset", options: { offset: [0, 8] } }]}
+      // Portaled to <body> with no z-index of its own, the card would sit under
+      // the Details dialog (modal, 1300), the patient drawer and the sticky toolbar.
+      sx={{ zIndex: (theme) => theme.zIndex.tooltip }}
     >
       <Paper
         elevation={8}
