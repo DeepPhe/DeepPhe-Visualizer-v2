@@ -114,3 +114,18 @@ When tracking down a bug:
 2. Check whether the issue is in the client (wrong fetch), controller (wrong transformation), or component (wrong rendering logic) before touching any code.
 3. For visual bugs, check `themes.js` and the component's `sx`/`styled` usage before assuming the bug is in component logic.
 4. For filter/grid bugs, verify that the TanStack Table state (column filters, sorting) matches what's being passed to the API or applied client-side — these are often out of sync.
+
+---
+
+## Dev server ports when fixing a GitHub issue
+
+Several sessions work on this repo at once, so the default ports (3000 for the app, 3333 for the mock API) collide. When you're fixing a GitHub issue, run the app's dev server on **6000 + the issue number**: issue #23 → `6023`, issue #7 → `6007`.
+
+- Add a `.claude/launch.json` entry for it, named `issue-<N>-dev`. Leave out `autoPort` so a clash fails instead of moving to a random port, and leave out `--prefix` so it runs in your own checkout or worktree:
+  ```json
+  { "name": "issue-23-dev", "runtimeExecutable": "/usr/bin/env",
+    "runtimeArgs": ["PORT=6023", "BROWSER=none", "npm", "start"], "port": 6023 }
+  ```
+  Take the entry out of `launch.json` before you commit.
+- Mock API: reuse the one on 3333 if it's already running (`lsof -nP -iTCP:3333 -sTCP:LISTEN`). If your fix needs its own (a different `FIXTURE_DIR`, or changes under `mock-api/`), run it on 7000 + the issue number with `PORT=7<NNN>`, and add `REACT_APP_DEEPPHE_API_LOCATION=http://localhost:7<NNN>` to your dev server's `runtimeArgs`.
+- Chrome refuses to open ports 6566, 6665–6669, 6679 and 6697. If your issue number lands on one, use the next free port that isn't on that list.
