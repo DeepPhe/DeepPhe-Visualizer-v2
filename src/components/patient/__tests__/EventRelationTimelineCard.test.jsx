@@ -158,6 +158,14 @@ describe("EventRelationTimelineCard", () => {
       expect(container.querySelector(".event-relation-legend")).not.toBeNull();
       expect(container.querySelector(".event-relation-legend svg[aria-label]")).not.toBeNull();
       expect(container.querySelector("[data-testid='event-relation-scope']")).not.toBeNull();
+      // Legend beside the title, controls in the header's action area (#26).
+      expect(
+        container.querySelector(".MuiCardHeader-content .event-relation-legend")
+      ).not.toBeNull();
+      expect(
+        container.querySelector(".MuiCardHeader-action [data-testid='event-relation-scope']")
+      ).not.toBeNull();
+      expect(container.querySelector(".MuiCardContent-root .event-relation-legend")).toBeNull();
       // Group labels count merged spans, in the alpha's "Group (n):" form.
       expect(container.textContent).toContain("Finding (2):");
       expect(container.textContent).toContain("Treatment (1):");

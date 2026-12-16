@@ -41,7 +41,11 @@ import {
 } from "../../constants/timelineFrame";
 import { getReadableTextColor } from "../../utils/colorContrast";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
-import { SECTION_HEADER_SX } from "./patientSectionChrome";
+import {
+  SECTION_HEADER_SX,
+  TIMELINE_HEADER_TITLE_ROW_SX,
+  TIMELINE_HEADER_WRAP_SX,
+} from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
@@ -678,6 +682,54 @@ export default function PatientDocumentsCard({
     />
   );
 
+  // Both keys sit beside the title, and wrap under it when the header is narrow.
+  const legends = showZoomControls ? (
+    <Stack
+      direction="row"
+      alignItems="center"
+      flexWrap="wrap"
+      useFlexGap
+      sx={{ columnGap: 3, rowGap: 0.25, minWidth: 0 }}
+      data-testid="document-timeline-legends"
+    >
+      {chartModel.episodes.length > 0 ? (
+        <Stack
+          direction="row"
+          spacing={1.25}
+          alignItems="center"
+          flexWrap="wrap"
+          useFlexGap
+          data-testid="document-timeline-episode-key"
+          aria-label="Document dot colors by episode"
+        >
+          <Typography variant="caption" color="text.secondary">
+            {EPISODE_KEY_LABEL}
+          </Typography>
+          {chartModel.episodes.map((episode) => (
+            <Stack key={episode.key} direction="row" spacing={0.5} alignItems="center">
+              <Box
+                component="span"
+                aria-hidden
+                sx={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: "50%",
+                  bgcolor: timelineColors.episodeColor(episode.label, episode.color),
+                  border: 1,
+                  borderColor: "divider",
+                }}
+              />
+              <Typography variant="caption" color="text.secondary">
+                {`${episode.label} (${episode.count})`}
+              </Typography>
+            </Stack>
+          ))}
+        </Stack>
+      ) : null}
+      <DocumentRingKey typeScale={typeScale} colors={timelineColors} />
+    </Stack>
+  ) : null;
+
   return (
     <Card
       elevation={0}
@@ -697,21 +749,29 @@ export default function PatientDocumentsCard({
       }}
     >
       <CardHeader
-        title="Patient Document Timeline"
-        titleTypographyProps={{
-          variant: "subtitle1",
-          sx: { fontWeight: 700, lineHeight: 1.25, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) },
-        }}
+        disableTypography
+        title={
+          <Box sx={TIMELINE_HEADER_TITLE_ROW_SX}>
+            <Typography
+              component="span"
+              variant="subtitle1"
+              className="MuiCardHeader-title"
+              sx={{ fontWeight: 700, lineHeight: 1.25, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) }}
+            >
+              Patient Document Timeline
+            </Typography>
+            {legends}
+          </Box>
+        }
         sx={{
           py: 0.5,
           px: 1.25,
           minHeight: 40,
-          "& .MuiCardHeader-content": { minWidth: 0 },
-          "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
+          ...TIMELINE_HEADER_WRAP_SX,
           ...(isImproved ? SECTION_HEADER_SX : {}),
         }}
         action={
-          <Stack direction="row" spacing={0.25} alignItems="center">
+          <Stack direction="row" spacing={0.25} alignItems="center" justifyContent="flex-end" flexWrap="wrap" useFlexGap>
             {showZoomControls ? zoomControls : null}
             {onResetSelection && expanded && chartModel.totalReports > 0 ? (
               <Tooltip
@@ -1067,43 +1127,6 @@ export default function PatientDocumentsCard({
                     </g>
                   </svg>
                 </Box>
-
-                {chartModel.episodes.length > 0 ? (
-                  <Stack
-                    direction="row"
-                    spacing={1.25}
-                    alignItems="center"
-                    flexWrap="wrap"
-                    useFlexGap
-                    data-testid="document-timeline-episode-key"
-                    aria-label="Document dot colors by episode"
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      {EPISODE_KEY_LABEL}
-                    </Typography>
-                    {chartModel.episodes.map((episode) => (
-                      <Stack key={episode.key} direction="row" spacing={0.5} alignItems="center">
-                        <Box
-                          component="span"
-                          aria-hidden
-                          sx={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: "50%",
-                            bgcolor: timelineColors.episodeColor(episode.label, episode.color),
-                            border: 1,
-                            borderColor: "divider",
-                          }}
-                        />
-                        <Typography variant="caption" color="text.secondary">
-                          {`${episode.label} (${episode.count})`}
-                        </Typography>
-                      </Stack>
-                    ))}
-                  </Stack>
-                ) : null}
-
-                <DocumentRingKey typeScale={typeScale} colors={timelineColors} />
 
                 {isImproved ? (
                   <Typography

@@ -63,13 +63,6 @@ export const MARGINS = Object.freeze({ top: 5, right: 20, bottom: 5, left: 200 }
 
 export const ARROW = Object.freeze({ width: 20, LabelGap: 5, labelPadding: 10 });
 
-export const LEGEND = Object.freeze({
-  height: 40,
-  spacing: 2,
-  anchorX: 40,
-  anchorY: 6,
-});
-
 export const TEXT = Object.freeze({
   widthPerLetter: 12,
   marginLeft: 10,
@@ -90,10 +83,9 @@ export const AGE_AREA = Object.freeze({ height: 10, bottomPad: 10 });
 
 export const GAPS = Object.freeze({ legendToMain: 5, pad: 25 });
 
-// Chart coordinates still reserve MARGINS.top and LEGEND.height for the alpha's
-// in-SVG legend, which is now HTML above the chart. The viewBox starts this far
-// down to trim most of that empty band.
-export const VIEWBOX_TOP = 20;
+// Top of the viewBox. The legend is HTML in the card header, so the chart
+// reserves no band for it.
+export const VIEWBOX_TOP = 0;
 
 export const TIMELINE_PADDING_DAYS = 50;
 

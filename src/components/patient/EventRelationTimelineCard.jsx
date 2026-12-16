@@ -31,8 +31,6 @@ import {
   EVENT_RELATION_TIMELINE_SCOPE_CURRENT_REPORT,
   GAPS,
   LANE,
-  LEGEND,
-  MARGINS,
   NEGATED_RELATION_COLOR,
   PADDING,
   RELATION_COLOR,
@@ -73,7 +71,11 @@ import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
 import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import { TIMELINE_CONTENT_PADDING_X, TIMELINE_PLOT_INSET } from "../../constants/timelineFrame";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
-import { SECTION_HEADER_SX } from "./patientSectionChrome";
+import {
+  SECTION_HEADER_SX,
+  TIMELINE_HEADER_TITLE_ROW_SX,
+  TIMELINE_HEADER_WRAP_SX,
+} from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
@@ -892,6 +894,81 @@ export default function EventRelationTimelineCard({
     />
   );
 
+  // The legend sits beside the title and the chart's controls at the header's
+  // right end, so no row is left between the header and the chart.
+  const showHeaderTools = expanded && !isLoading && !cardError && Boolean(baseModel);
+  const relationLegend = showHeaderTools ? (
+    <Stack
+      className="event-relation-legend"
+      direction="row"
+      alignItems="center"
+      flexWrap="wrap"
+      useFlexGap
+      sx={{ columnGap: 1.25, rowGap: 0.25, minWidth: 0 }}
+    >
+      <Typography variant="caption" color="text.secondary">
+        {isImproved
+          ? "Event occurrence, relative to the date at that end:"
+          : "Event Occurrence:"}
+      </Typography>
+      {presentRelations.map((relation) => (
+        <RelationLegendItem key={relation} relation={relation} />
+      ))}
+      {isImproved && hasNegatedSpan ? <NegatedLegendItem /> : null}
+    </Stack>
+  ) : null;
+
+  const headerControls = showHeaderTools ? (
+    <>
+      {zoomControls}
+      <Typography
+        component="label"
+        variant="caption"
+        htmlFor={`${generatedId}-scope`}
+        sx={{ whiteSpace: "nowrap" }}
+      >
+        Showing:
+      </Typography>
+      <Select
+        native
+        id={`${generatedId}-scope`}
+        size="small"
+        value={effectiveViewMode}
+        onChange={(event) => setViewMode(event.target.value)}
+        sx={{
+          fontFamily: "Arial, sans-serif",
+          fontSize: 12,
+          height: 24,
+          minWidth: 165,
+          bgcolor: "background.paper",
+          "& .MuiNativeSelect-select": {
+            py: 0,
+            height: 24,
+            lineHeight: "24px",
+          },
+          "& fieldset": { borderColor: colors.structureLine },
+        }}
+        inputProps={{
+          "aria-label": "Event relation timeline scope",
+          "data-testid": "event-relation-scope",
+        }}
+      >
+        <option value={EVENT_RELATION_TIMELINE_SCOPE_ALL}>All Patient Events</option>
+        <option
+          value={EVENT_RELATION_TIMELINE_SCOPE_CURRENT_REPORT}
+          disabled={!canFilterToCurrentReport}
+        >
+          Filtered Patient Events
+        </option>
+      </Select>
+      {selectedDocument && onOpenReport ? (
+        <Button size="small" onClick={onOpenReport} sx={{ py: 0, whiteSpace: "nowrap" }}>
+          Open report
+        </Button>
+      ) : null}
+    </>
+  ) : null;
+
   return (
     <Card
       elevation={0}
@@ -905,19 +982,29 @@ export default function EventRelationTimelineCard({
       }}
     >
       <CardHeader
-        title={sectionLabel}
-        titleTypographyProps={{
-          variant: "subtitle1",
-          sx: { fontWeight: 700, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) },
-        }}
+        disableTypography
+        title={
+          <Box sx={TIMELINE_HEADER_TITLE_ROW_SX}>
+            <Typography
+              component="span"
+              variant="subtitle1"
+              className="MuiCardHeader-title"
+              sx={{ fontWeight: 700, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) }}
+            >
+              {sectionLabel}
+            </Typography>
+            {relationLegend}
+          </Box>
+        }
         sx={{
           py: 1,
           px: 1.5,
-          "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
+          ...TIMELINE_HEADER_WRAP_SX,
           ...(isImproved ? SECTION_HEADER_SX : {}),
         }}
         action={
-          <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" flexWrap="wrap" useFlexGap>
+            {headerControls}
             {baseModel ? (
               <Tooltip title={describeRelationCount(relationChipLabel)}>
                 <Chip
@@ -1008,106 +1095,6 @@ export default function EventRelationTimelineCard({
                 ) : null}
 
                 <Box ref={setContainerNode} sx={{ width: "100%", minWidth: 0 }}>
-                    <Box
-                      className="event-relation-legend"
-                      sx={{
-                        minHeight: LEGEND.height,
-                        // Improved: the legend needs no rule; the lanes below
-                        // carry the structure.
-                        borderBottom: isImproved ? 0 : `1px solid ${colors.structureLine}`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 1,
-                        flexWrap: "wrap",
-                        px: 1.25,
-                        py: 0.5,
-                      }}
-                    >
-                      <Stack
-                        direction="row"
-                        spacing={1.25}
-                        alignItems="center"
-                        sx={{ flexWrap: "wrap", rowGap: 0.5, minWidth: 0 }}
-                      >
-                        <Typography
-                          component="span"
-                          sx={{
-                            fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-                            fontSize: 14,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {isImproved
-                            ? "Event occurrence, relative to the date at that end:"
-                            : "Event Occurrence:"}
-                        </Typography>
-                        {presentRelations.map((relation) => (
-                          <RelationLegendItem key={relation} relation={relation} />
-                        ))}
-                        {isImproved && hasNegatedSpan ? <NegatedLegendItem /> : null}
-                      </Stack>
-
-                      <Stack
-                        direction="row"
-                        spacing={0.75}
-                        alignItems="center"
-                        justifyContent="flex-end"
-                        sx={{ flexWrap: "wrap", rowGap: 0.5 }}
-                      >
-                        {zoomControls}
-                        <Typography
-                          component="label"
-                          htmlFor={`${generatedId}-scope`}
-                          sx={{
-                            fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-                            fontSize: 14,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          Showing:
-                        </Typography>
-                        <Select
-                          native
-                          id={`${generatedId}-scope`}
-                          size="small"
-                          value={effectiveViewMode}
-                          onChange={(event) => setViewMode(event.target.value)}
-                          sx={{
-                            fontFamily: "Arial, sans-serif",
-                            fontSize: 12,
-                            height: 24,
-                            minWidth: 165,
-                            bgcolor: "background.paper",
-                            "& .MuiNativeSelect-select": {
-                              py: 0,
-                              height: 24,
-                              lineHeight: "24px",
-                            },
-                            "& fieldset": { borderColor: colors.structureLine },
-                          }}
-                          inputProps={{
-                            "aria-label": "Event relation timeline scope",
-                            "data-testid": "event-relation-scope",
-                          }}
-                        >
-                          <option value={EVENT_RELATION_TIMELINE_SCOPE_ALL}>
-                            All Patient Events
-                          </option>
-                          <option
-                            value={EVENT_RELATION_TIMELINE_SCOPE_CURRENT_REPORT}
-                            disabled={!canFilterToCurrentReport}
-                          >
-                            Filtered Patient Events
-                          </option>
-                        </Select>
-                        {selectedDocument && onOpenReport ? (
-                          <Button size="small" onClick={onOpenReport}>
-                            Open report
-                          </Button>
-                        ) : null}
-                      </Stack>
-                    </Box>
                     {selectedDocument ? (
                       <Typography
                         variant="caption"
@@ -1184,7 +1171,7 @@ export default function EventRelationTimelineCard({
                         className="zoom_ER"
                         width={dimensions.svgWidth}
                         height={dimensions.totalContentHeight + GAPS.legendToMain}
-                        transform={`translate(${dimensions.marginLeft}, ${MARGINS.top + LEGEND.height})`}
+                        transform={`translate(${dimensions.marginLeft}, ${dimensions.mainTop})`}
                         fill="transparent"
                         style={{
                           cursor: isDragging ? "grabbing" : isZoomed ? "grab" : "default",
