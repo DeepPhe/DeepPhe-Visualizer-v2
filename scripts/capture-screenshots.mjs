@@ -390,7 +390,7 @@ async function capturePatientDetailsSeries(page) {
       }
 
       await expandButton.click();
-      await waitForLocator(page.getByText("Diagnoses", { exact: true }).first(), 5000);
+      await waitForLocator(page.getByText(/^Cancer( 1)?$/).first(), 5000);
       await captureLocatorOrFallback(page, detailsRegion, "24-patient-details-expanded-row.png", false);
     },
   });
@@ -544,7 +544,7 @@ async function captureEmbeddedPatientViewSeries(page) {
   await withCapture(page, {
     file: "33-patient-summary-card.png",
     route: "/",
-    target: "Patient Summary Card (diagnoses, staging, biomarkers)",
+    target: "Patient Summary Card (cancers, tumors, concepts by group)",
     fallbackFullPage: false,
     run: async () => {
       // The card title is a CardHeader span (not a heading). The scroll region is

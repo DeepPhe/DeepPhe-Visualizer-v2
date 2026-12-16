@@ -57,11 +57,12 @@ const baseRow = {
   stageSortRank: 6,
   grade: "2",
   activeDx: "Breast Lobular Carcinoma",
-  diagnosesSummary: { display: "Breast carcinoma", full: "Breast carcinoma", overflow: 0 },
-  biomarkersSummary: { display: "ERBB2 Gene", full: "ERBB2 Gene", overflow: 0 },
-  treatmentsSummary: { display: "Docetaxel", full: "Docetaxel", overflow: 0 },
-  proceduresSummary: { display: "Core biopsy", full: "Core biopsy", overflow: 0 },
-  findingsSummary: { display: "Atypia", full: "Atypia", overflow: 0 },
+  attributeSummaries: {
+    Genes: { display: "ERBB2 Gene", full: "ERBB2 Gene", overflow: 0 },
+    Treatments: { display: "Docetaxel", full: "Docetaxel", overflow: 0 },
+    Procedures: { display: "Core biopsy", full: "Core biopsy", overflow: 0 },
+    "Test Results": { display: "Atypia", full: "Atypia", overflow: 0 },
+  },
   _raw: {},
 };
 
@@ -172,9 +173,9 @@ describe("PatientGrid detail panel actions", () => {
       ...baseRow,
       patientId: "TEST-ID-CONFIDENCE",
       _raw: {
-        diagnoses: [
-          { name: "High Confidence Finding", confidence: 0.9 },
-          { name: "Low Confidence Finding", confidence: 0.2 },
+        concepts: [
+          { id: "c1", dpheGroup: "Finding", preferredText: "High Confidence Finding", confidence: 90 },
+          { id: "c2", dpheGroup: "Finding", preferredText: "Low Confidence Finding", confidence: 20 },
         ],
       },
     };
@@ -227,7 +228,7 @@ describe("PatientGrid detail panel actions", () => {
       ...baseRow,
       patientId: "TEST-ID-OPEN",
       _raw: {
-        diagnoses: [{ name: "Invasive Breast Carcinoma" }],
+        concepts: [{ id: "c1", dpheGroup: "Neoplasm", preferredText: "Invasive Breast Carcinoma" }],
       },
     };
 
