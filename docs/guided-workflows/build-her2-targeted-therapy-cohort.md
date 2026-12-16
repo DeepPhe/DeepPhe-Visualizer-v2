@@ -48,9 +48,9 @@ The cohort is now **71 patients**. Every one of them received a HER2-targeted an
 
 Open the **Genes** card's Details dialog and search for `ERBB` (the gene that encodes the HER2 receptor).
 
-![The Genes details dialog showing ERBB 2 Gene at 61 of 403](../assets/screenshots/end-user/therapy-gene-repaint.png)
+![The Genes details dialog showing ERBB2 Gene at 61 of 403](../assets/screenshots/end-user/therapy-gene-repaint.png)
 
-**What you see.** `ERBB 2 Gene` reads **61/403** — of the 403 patients in the whole dataset with that gene extracted, **61 are inside this 71-patient cohort**.
+**What you see.** `ERBB2 Gene` reads **61/403** — of the 403 patients in the whole dataset with that gene extracted, **61 are inside this 71-patient cohort**.
 
 **Why this matters.** The treatment and the biomarker corroborate each other. You did not filter on HER2 — you filtered on a drug — and the HER2 gene concentrated in the result anyway. That is the cohort-level version of the provenance check from the first exercise: an independent signal in the data agrees with the clinical action, which is exactly what should happen and a reason to trust the group you have built.
 
@@ -60,9 +60,9 @@ Open the **Genes** card's Details dialog and search for `ERBB` (the gene that en
 
 Now look at the **HER2/Neu Status** card in the same **Molecular Markers & Biomarkers** section.
 
-![The HER2/Neu Status card showing HER2 Status at 40 of 276](../assets/screenshots/end-user/therapy-her2-gap.png)
+![The HER2/Neu Status card showing HER2/Neu Status at 40 of 276](../assets/screenshots/end-user/therapy-her2-gap.png)
 
-**What you see.** `HER2 Status` reads **40/276** — a discrete HER2 status **finding** was extracted for only **40 of the 71** patients in the cohort.
+**What you see.** `HER2/Neu Status` reads **40/276** — a discrete HER2 status **finding** was extracted for only **40 of the 71** patients in the cohort.
 
 **Why this matters.** This is the payoff of the exercise, and it is easy to miss. Seventy-one patients were treated as HER2-positive. Sixty-one carry the HER2 gene. But a structured HER2 *status* result exists for only forty. The other thirty-one are not HER2-negative — the value is simply **absent** from the extracted record.
 

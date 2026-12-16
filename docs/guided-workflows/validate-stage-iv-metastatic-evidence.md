@@ -50,9 +50,9 @@ In **Staging & Disease Extent**, on the **Stage** card, select `Stage IV`.
 
 ![The Stage card with Stage IV selected and its header reading "1 selected"](../assets/screenshots/end-user/exercise-stage-filter-selected.png)
 
-The repaint is easiest to read on a card you did not touch. Metastatic Behavior now reports each value as in-cohort over total:
+The repaint is easiest to read on a card you did not touch. Behavior now reports each value as in-cohort over total:
 
-![The Metastatic Behavior card showing Invasive 21/246, Metastatic 7/30, and In Situ 0/12](../assets/screenshots/end-user/exercise-cross-filter-counts.png)
+![The Behavior card showing Invasive 21/246, Metastatic 7/30, and In Situ 0/12](../assets/screenshots/end-user/exercise-cross-filter-counts.png)
 
 **Why this matters.** That third change is the one to dwell on. Characterizing a cohort normally means running one query per variable — stage by receptor status, then stage by treatment, then stage by grade. Here, defining the cohort *is* the characterization: you can read its distribution across every extracted concept simultaneously, without leaving the screen or losing your selection.
 
@@ -74,7 +74,7 @@ Use the expand control beside `Stage III` on the same card. It opens into `Stage
 
 ## Step 3 — Discovery 1: a record that corroborates itself
 
-On the **Metastatic Behavior** card, select `Metastatic` (`7/30`). The cohort narrows from 34 to 7.
+On the **Behavior** card, select `Metastatic` (`7/30`). The cohort narrows from 34 to 7.
 
 In the Selected Patients drawer, expand the row for **`fake_patient125`** and choose **Show in Document Viewer**.
 

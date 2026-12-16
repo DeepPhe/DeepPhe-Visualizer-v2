@@ -14,10 +14,24 @@ describe("toDisplayName — explicit overrides", () => {
     expect(toDisplayName("M")).toBe("Male");
   });
 
-  it("uses clinician-standard receptor shorthand", () => {
-    expect(toDisplayName("EstrogenReceptorPositive")).toBe("ER+");
-    expect(toDisplayName("HER2_sl_NeuPositive")).toBe("HER2+");
-    expect(toDisplayName("MicrosatelliteInstabilityHigh")).toBe("MSI-High");
+  it.each([
+    ["EstrogenReceptorPositive", "Estrogen Receptor Positive"],
+    ["EstrogenReceptorStatus", "Estrogen Receptor Status"],
+    ["ProgesteroneReceptorNegative", "Progesterone Receptor Negative"],
+    ["ProgesteroneReceptorStatus", "Progesterone Receptor Status"],
+    ["HER2_sl_NeuPositive", "HER2/Neu Positive"],
+    ["HER2_sl_NeuStatus", "HER2/Neu Status"],
+    [
+      "HER2_sl_NeuExpressionByImmunohistochemistry2_add_",
+      "HER2/Neu Expression By Immunohistochemistry 2+",
+    ],
+    ["BreastCancerType1SusceptibilityProtein", "Breast Cancer Type 1 Susceptibility Protein"],
+    ["BreastCancerType2SusceptibilityProtein", "Breast Cancer Type 2 Susceptibility Protein"],
+    ["MicrosatelliteStable", "Microsatellite Stable"],
+    ["MicrosatelliteInstabilityLow", "Microsatellite Instability Low"],
+    ["MicrosatelliteInstabilityHigh", "Microsatellite Instability High"],
+  ])("shows DeepPhe's own wording for %s", (raw, expected) => {
+    expect(toDisplayName(raw)).toBe(expected);
   });
 
   it("expands behavior and grade overrides", () => {
@@ -59,6 +73,18 @@ describe("toDisplayName — camelCase / URI fallback", () => {
 
   it("keeps leading acronyms together", () => {
     expect(toDisplayName("ABVDRegimen")).toBe("ABVD Regimen");
+  });
+
+  it.each([
+    ["ERBB2Gene", "ERBB2 Gene"],
+    ["CD74Gene", "CD74 Gene"],
+    ["T_sub_CellDifferentiationAntigenCD6", "T-Cell Differentiation Antigen CD6"],
+  ])("keeps the digits of an uppercase symbol attached: %s", (raw, expected) => {
+    expect(toDisplayName(raw)).toBe(expected);
+  });
+
+  it("splits a digit that follows a lowercase letter", () => {
+    expect(toDisplayName("ReceptorType1")).toBe("Receptor Type 1");
   });
 
   it("converts leftover underscores to hyphens", () => {
