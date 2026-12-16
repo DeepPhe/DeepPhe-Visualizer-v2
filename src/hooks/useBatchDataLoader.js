@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  getCountFromRow,
+  getValueCountFromRow,
   getValueFromRow,
   summarizeInstances,
 } from "../utils/dataProcessing";
@@ -49,7 +49,7 @@ function summarizeBatchInstances(attribute, payload) {
     }
 
     seenValues.add(value);
-    const count = getCountFromRow(row);
+    const count = getValueCountFromRow(row);
     const patientIds = toPatientIdArray(
       row?.patientIds ?? row?.patient_ids ?? row?.patientId ?? row?.patient_id
     );

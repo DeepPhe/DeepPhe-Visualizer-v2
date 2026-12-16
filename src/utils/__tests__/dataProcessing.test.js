@@ -6,7 +6,9 @@ import {
   getCategoryDistribution,
   getCountFromRow,
   getSummaryTotalCount,
+  getValueCountFromRow,
   getValueFromRow,
+  getValueNumPatientsFromRow,
   sortDistributionAlphanumerically,
   summarizeInstances,
 } from "../dataProcessing";
@@ -117,6 +119,38 @@ describe("dataProcessing utilities", () => {
       ]);
     });
 
+    // A value's variant rows (negated / uncertain / historic) can share patients, so the total must
+    // count each patient once: the number selecting the value returns.
+    it("uses the API's distinct value_num_patients instead of summing variant rows", () => {
+      const payload = [
+        { classUri: "Invasive", negated: 0, historic: 0, num_patients: 30, value_num_patients: 33 },
+        { classUri: "Invasive", negated: 0, historic: 1, num_patients: 6, value_num_patients: 33 },
+        { classUri: "InSitu", negated: 0, historic: 0, num_patients: 12, value_num_patients: 12 },
+      ];
+      expect(summarizeInstances("Behavior", payload)).toEqual([
+        { value: "Invasive", count: 33 },
+        { value: "InSitu", count: 12 },
+      ]);
+    });
+
+    it("counts the union of patient IDs when every variant row lists them", () => {
+      const payload = [
+        { classUri: "Invasive", negated: 0, num_patients: 2, patient_ids: ["p1", "p2"] },
+        { classUri: "Invasive", negated: 1, num_patients: 2, patient_ids: ["p2", "p3"] },
+      ];
+      expect(summarizeInstances("Behavior", payload)).toEqual([
+        { value: "Invasive", count: 3, patientIds: ["p1", "p2", "p3"] },
+      ]);
+    });
+
+    it("falls back to the summed count when the rows carry neither distinct count nor every ID", () => {
+      const payload = [
+        { classUri: "Invasive", num_patients: 2, patient_ids: ["p1", "p2"] },
+        { classUri: "Invasive", num_patients: 4 },
+      ];
+      expect(summarizeInstances("Behavior", payload)[0].count).toBe(6);
+    });
+
     it("skips rows without valid values", () => {
       const payload = [
         { race: "", count: 2 },
@@ -137,6 +171,20 @@ describe("dataProcessing utilities", () => {
         { value: "Beta", count: 5 },
         { value: "Gamma", count: 2 },
       ]);
+    });
+  });
+
+  describe("getValueNumPatientsFromRow / getValueCountFromRow", () => {
+    it("reads value_num_patients and prefers it over the row's own count", () => {
+      const row = { num_patients: 30, value_num_patients: "33" };
+      expect(getValueNumPatientsFromRow(row)).toBe(33);
+      expect(getValueCountFromRow(row)).toBe(33);
+    });
+
+    it("falls back to the row count when value_num_patients is missing or invalid", () => {
+      expect(getValueNumPatientsFromRow({ num_patients: 4 })).toBeUndefined();
+      expect(getValueNumPatientsFromRow({ value_num_patients: "abc" })).toBeUndefined();
+      expect(getValueCountFromRow({ num_patients: 4 })).toBe(4);
     });
   });
 

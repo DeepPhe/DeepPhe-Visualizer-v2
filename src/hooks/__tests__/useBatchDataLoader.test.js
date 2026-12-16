@@ -74,6 +74,31 @@ describe("useBatchDataLoader", () => {
     unmount();
   });
 
+  it("counts a value's patients once across its variant rows (value_num_patients)", async () => {
+    const getSummaryFn = jest.fn().mockResolvedValue({
+      classes: ["Behavior"],
+      instancesByClass: {
+        Behavior: [
+          { classUri: "Invasive", negated: 0, num_patients: 30, value_num_patients: 33 },
+          { classUri: "Invasive", negated: 1, num_patients: 6, value_num_patients: 33 },
+          { classUri: "InSitu", negated: 0, num_patients: 12, value_num_patients: 12 },
+        ],
+      },
+    });
+
+    const { result, unmount } = renderHook(() => useBatchDataLoader(getSummaryFn, "Attributes"));
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.summaryByClass.Behavior).toEqual([
+        { value: "Invasive", count: 33 },
+        { value: "InSitu", count: 12 },
+      ]);
+    });
+
+    unmount();
+  });
+
   it("surfaces the error message when the summary request fails", async () => {
     const getSummaryFn = jest.fn().mockRejectedValue(new Error("batch endpoint down"));
 

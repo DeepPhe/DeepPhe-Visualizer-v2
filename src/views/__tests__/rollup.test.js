@@ -2,6 +2,7 @@ import {
   buildChildChartData,
   buildRolledUpChartData,
   buildRollupInstanceMap,
+  getRollupParentsNeedingTotals,
   hasRollup,
   isExpandable,
   parseLabel,
@@ -172,5 +173,34 @@ describe("rollup helpers", () => {
 
     expect(isExpandable(rows, "Grade", "G3")).toBe(true);
     expect(isExpandable(rows, "Grade", "G1")).toBe(false);
+  });
+});
+
+describe("rollup parent totals", () => {
+  // Without patient IDs, a parent's summed child counts count a patient with two of the children
+  // twice (T1 read 186 on the 500-patient set; selecting it gives 185).
+  const rows = [
+    { label: "T1StageFinding", displayLabel: "T1", value: 120 },
+    { label: "PT1aStageFinding", displayLabel: "pT1a", value: 66 },
+    { label: "T2StageFinding", displayLabel: "T2", value: 40 },
+  ];
+
+  it("uses the distinct parent total when one is given", () => {
+    const rolled = buildRolledUpChartData(rows, "T Stage", { T1: 185 });
+    expect(rolled.find((row) => row.label === "T1").value).toBe(185);
+    expect(rolled.find((row) => row.label === "T2").value).toBe(40);
+  });
+
+  it("keeps the summed estimate until the parent total is known", () => {
+    const rolled = buildRolledUpChartData(rows, "T Stage");
+    expect(rolled.find((row) => row.label === "T1").value).toBe(186);
+  });
+
+  it("lists only parents with more than one child, with the instances a selection sends", () => {
+    expect(getRollupParentsNeedingTotals(rows, "T Stage")).toEqual([
+      { parentKey: "T1", instances: buildRollupInstanceMap(rows, "T Stage").T1 },
+    ]);
+    expect(getRollupParentsNeedingTotals(rows, "T Stage")[0].instances).toHaveLength(2);
+    expect(getRollupParentsNeedingTotals(rows, "Not A Rollup Class")).toEqual([]);
   });
 });

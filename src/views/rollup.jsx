@@ -692,7 +692,18 @@ export function parseLabel(rawLabel, className) {
   return safeParse(ruleSet, rawLabel);
 }
 
-export function buildRolledUpChartData(rows, className) {
+/**
+ * Rolls a class's rows up into parent rows (e.g. T1a, T1b and pT1c into T1).
+ *
+ * A parent's value is its number of distinct patients, which is what selecting the parent returns:
+ * `parentTotals[parent]` when given (from useRollupParentTotals), else the union of the children's
+ * patient IDs, else the sum of the children's values. That sum is exact only when no patient has two
+ * of the children, so it stands in only until the parent totals arrive.
+ * @param {Array<object>} rows
+ * @param {string} className
+ * @param {Record<string, number>} [parentTotals]
+ */
+export function buildRolledUpChartData(rows, className, parentTotals) {
   const normalizedRows = (Array.isArray(rows) ? rows : []).map(normalizeChartRow).filter(Boolean);
   const ruleSet = getRuleSet(className);
 
@@ -747,7 +758,13 @@ export function buildRolledUpChartData(rows, className) {
         childSortToken: "",
       };
       const sortedPatientIds = [...summary.patientIds].sort(defaultStringCompare);
-      const value = sortedPatientIds.length > 0 ? sortedPatientIds.length : summary.sumValue;
+      const parentTotal = Number(parentTotals?.[summary.parentKey]);
+      let value = summary.sumValue;
+      if (Number.isFinite(parentTotal)) {
+        value = Math.max(0, parentTotal);
+      } else if (sortedPatientIds.length > 0) {
+        value = sortedPatientIds.length;
+      }
 
       return {
         label: summary.parentKey,
@@ -831,6 +848,20 @@ export function buildRollupInstanceMap(rows, className) {
   });
 
   return output;
+}
+
+/**
+ * The parents of a class whose total needs the API: those with more than one child value. A patient
+ * can have several of the children, so the parent's total is the size of the union, which only a
+ * filter count gives. A parent with one child already has that child's distinct count.
+ * @param {Array<object>} rows chart rows of the class (one per value)
+ * @param {string} className
+ * @returns {Array<{parentKey: string, instances: string[]}>}
+ */
+export function getRollupParentsNeedingTotals(rows, className) {
+  return Object.entries(buildRollupInstanceMap(rows, className))
+    .filter(([, instances]) => Array.isArray(instances) && instances.length > 1)
+    .map(([parentKey, instances]) => ({ parentKey, instances }));
 }
 
 export function resolveRollupSelections(selectedValues, className, rollupInstanceMap) {
