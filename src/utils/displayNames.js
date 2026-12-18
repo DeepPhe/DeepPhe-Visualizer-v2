@@ -132,7 +132,7 @@ function tryTNMStage(uri) {
     let stage = m[2];
     let paren = m[3]
       .replace(/_add_/g, '+')
-      .replace(/_sub_/g, '−');
+      .replace(/_sub_/g, '-');
     return `${prefix}${stage}(${paren})`;
   }
 

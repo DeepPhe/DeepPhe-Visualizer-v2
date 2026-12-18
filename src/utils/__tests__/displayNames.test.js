@@ -56,6 +56,8 @@ describe("toDisplayName — pattern handlers", () => {
     expect(toDisplayName("N1aStageFinding")).toBe("N1a");
     expect(toDisplayName("PT1aStageFinding")).toBe("pT1a");
     expect(toDisplayName("N0_lpn_i_add__rpn_StageFinding")).toBe("N0(i+)");
+    // A hyphen, as the general decoder renders _sub_, not a Unicode minus sign (#30).
+    expect(toDisplayName("N0_lpn_i_sub__rpn_StageFinding")).toBe("N0(i-)");
   });
 
   it("formats numeric grades only when the source identifies a grade facet", () => {
