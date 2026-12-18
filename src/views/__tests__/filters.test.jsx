@@ -1458,6 +1458,82 @@ describe("FiltersView", () => {
     unmount();
   }, 20000);
 
+  describe("count loading state", () => {
+    const mockSummariesForGender = () => {
+      getOmopSummary.mockResolvedValue({
+        classes: ["GENDER"],
+        instancesByClass: { GENDER: [{ gender: "F", count: 40 }] },
+        timing: { totalMs: 1 },
+      });
+      getAttributeSummary.mockResolvedValue({ classes: [], instancesByClass: {}, timing: { totalMs: 1 } });
+    };
+
+    const renderPendingCount = async () => {
+      const resolvers = [];
+      fetchDeepPheFilterCount.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve);
+          })
+      );
+      const rendered = renderComponent(<FiltersView />);
+      await waitFor(() => expect(findOpenFilterButton("Gender")).not.toBeUndefined());
+      await selectFilterValue("Gender", "Female");
+      await waitFor(() => expect(findPatientGridDrawer(rendered.container)).toBeTruthy());
+      return { ...rendered, resolveCount: (value) => resolvers.forEach((resolve) => resolve(value)) };
+    };
+
+    it("shows a counting state, never 0 or no-match, while the count is pending", async () => {
+      mockSummariesForGender();
+      const { container, unmount } = await renderPendingCount();
+
+      await waitFor(() => {
+        const drawerText = String(findPatientGridDrawer(container)?.textContent || "");
+        expect(drawerText).toContain("Counting matched patients…");
+        expect(drawerText).toContain("Selected Patients (…)");
+        expect(drawerText).not.toContain("No patients matched");
+        expect(drawerText).not.toContain("No patients match your search");
+        expect(drawerText).not.toContain("Selected Patients (0)");
+      });
+      const readout = container.querySelector('[data-testid="patient-count-readout"]');
+      expect(readout.textContent).toContain("Counting…");
+      expect(readout.textContent).not.toContain("0 of");
+
+      unmount();
+    });
+
+    it("shows the zero-result text once the count resolves to 0", async () => {
+      mockSummariesForGender();
+      const { container, resolveCount, unmount } = await renderPendingCount();
+
+      resolveCount({ count: 0, patient_ids: [], timing: { totalMs: 1, itemCounts: [0] } });
+
+      await waitFor(() => {
+        const drawerText = String(findPatientGridDrawer(container)?.textContent || "");
+        expect(drawerText).toContain("No patients matched these criteria.");
+        expect(drawerText).not.toContain("Counting matched patients…");
+      });
+
+      unmount();
+    });
+
+    it("shows the matched count once the count resolves to a positive number", async () => {
+      mockSummariesForGender();
+      const { container, resolveCount, unmount } = await renderPendingCount();
+
+      resolveCount({ count: 33, patient_ids: [], timing: { totalMs: 1, itemCounts: [33] } });
+
+      await waitFor(() => {
+        const drawerText = String(findPatientGridDrawer(container)?.textContent || "");
+        expect(drawerText).toContain("Selected Patients (33)");
+        expect(drawerText).not.toContain("Counting matched patients…");
+        expect(drawerText).not.toContain("No patients matched");
+      });
+
+      unmount();
+    });
+  });
+
   it("loads patient_ids for low-count gender rows and passes them to chart data", async () => {
     getOmopSummary.mockResolvedValue({
       classes: ["GENDER"],

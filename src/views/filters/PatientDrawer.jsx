@@ -20,6 +20,7 @@ export default function PatientDrawer({
   setActiveDrawerTab = undefined,
   openPatientIds = [],
   cohortSize = 0,
+  isCountLoading = false,
   onClosePatientTab = undefined,
   panelId = "",
   patientGridRows = [],
@@ -45,7 +46,7 @@ export default function PatientDrawer({
     return null;
   }
 
-  const cohortLabel = Math.max(0, Number(cohortSize) || 0).toLocaleString();
+  const cohortLabel = isCountLoading ? "…" : Math.max(0, Number(cohortSize) || 0).toLocaleString();
   const activePatientId = activeDrawerTab > 0 ? openPatientIds[activeDrawerTab - 1] || "" : "";
 
   return (
@@ -261,8 +262,9 @@ export default function PatientDrawer({
               ) : null}
               <PatientGrid
                 data={patientGridRows}
-                cohortSize={cohortSize}
-                totalCohortCount={cohortSize}
+                // A count for earlier filters is not this cohort's size while the new one loads.
+                cohortSize={isCountLoading ? 0 : cohortSize}
+                totalCohortCount={isCountLoading ? 0 : cohortSize}
                 totalPages={totalPatientGridPages}
                 currentPage={currentPatientGridPage}
                 pageSize={pageSize}
@@ -319,6 +321,7 @@ PatientDrawer.propTypes = {
   setActiveDrawerTab: PropTypes.func,
   openPatientIds: PropTypes.array,
   cohortSize: PropTypes.number,
+  isCountLoading: PropTypes.bool,
   onClosePatientTab: PropTypes.func,
   panelId: PropTypes.string,
   patientGridRows: PropTypes.array,
