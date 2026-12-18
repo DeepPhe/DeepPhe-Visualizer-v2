@@ -19,3 +19,14 @@ export const PATIENT_VIEW_TYPE = Object.freeze({
   // 11/400 muted — axis ticks and other chart chrome.
   axisTick: Object.freeze({ fontSize: "0.6875rem", fontWeight: 400, lineHeight: 1.2 }),
 });
+
+// Text sizes (SVG user units) shared by the Patient Document Timeline and the
+// Event Timeline, so both read at the same size. Row labels are the lane names,
+// ticks are the date axis, axis titles are the small age and year labels.
+export function getTimelineTypeScale(compact = false) {
+  return {
+    rowLabelFont: compact ? 13 : 12,
+    tickFont: 12,
+    axisTitleFont: compact ? 12 : 11,
+  };
+}

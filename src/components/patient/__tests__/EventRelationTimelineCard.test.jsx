@@ -10,6 +10,7 @@ import { THEME_OPTIONS, getThemeByKey } from "../../../themes";
 import { WCAG_AA_TEXT_CONTRAST, WCAG_UI_CONTRAST } from "../../../utils/colorContrast";
 import { resetStaticEventRelationTimelineCacheForTests } from "../../../clients/eventRelationTimeline";
 import { TIMELINE_PLOT_INSET } from "../../../constants/timelineFrame";
+import { getTimelineTypeScale } from "../../../constants/patientViewTypography";
 import PatientViewPresentationProvider from "../PatientViewPresentationProvider";
 import PatientViewPresentationToggle from "../PatientViewPresentationToggle";
 
@@ -180,6 +181,47 @@ describe("EventRelationTimelineCard", () => {
           .querySelector('[data-negated="false"] .relation-icon')
           .getAttribute("stroke")
       ).toBe("rgb(49, 163, 84)");
+    } finally {
+      unmount();
+    }
+  });
+
+  it("uses the theme typeface and the Patient Document Timeline text sizes", async () => {
+    mockTimelineFetch();
+    const { container, unmount } = renderComponent(
+      <EventRelationTimelineCard patientId="fake_patient1" concepts={CONCEPTS} />
+    );
+
+    try {
+      await waitFor(() => {
+        expect(
+          container.querySelector('svg[aria-label="Event relation timeline chart"]')
+        ).not.toBeNull();
+      });
+
+      const hardCoded = /monaco|roboto|arial/i;
+      const offenders = [...container.querySelectorAll("*")].filter((node) =>
+        [...node.attributes].some(
+          (attribute) =>
+            ["style", "font-family", "fontFamily"].includes(attribute.name) &&
+            hardCoded.test(attribute.value)
+        )
+      );
+      expect(offenders).toHaveLength(0);
+      // Emotion writes the sx rules into <style> tags, so check those too.
+      const css = [...document.querySelectorAll("style")]
+        .map((node) => node.textContent)
+        .join("\n");
+      expect(css).not.toMatch(hardCoded);
+
+      const timelineType = getTimelineTypeScale(false);
+      const svg = container.querySelector('svg[aria-label="Event relation timeline chart"]');
+      expect(
+        svg.querySelector(".report_type_label").getAttribute("font-size")
+      ).toBe(String(timelineType.rowLabelFont));
+      expect(svg.querySelector(".age_label")?.getAttribute("font-size") ?? String(timelineType.axisTitleFont)).toBe(
+        String(timelineType.axisTitleFont)
+      );
     } finally {
       unmount();
     }
