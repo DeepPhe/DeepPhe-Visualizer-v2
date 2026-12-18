@@ -68,7 +68,7 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
 import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import { TIMELINE_CONTENT_PADDING_X, TIMELINE_PLOT_INSET } from "../../constants/timelineFrame";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { PATIENT_VIEW_TYPE, getTimelineTypeScale } from "../../constants/patientViewTypography";
 import {
   SECTION_HEADER_SX,
   TIMELINE_HEADER_TITLE_ROW_SX,
@@ -81,7 +81,11 @@ import TimelineZoomControls from "./timeline/TimelineZoomControls";
 import { describeRelationBars } from "../../constants/uiExplanations";
 
 const DEFAULT_CONTAINER_WIDTH = 1040;
-const AXIS_FONT_SIZE = 10;
+// Same sizes as the Patient Document Timeline (non-compact).
+const TIMELINE_TYPE = getTimelineTypeScale(false);
+const AXIS_FONT_SIZE = TIMELINE_TYPE.tickFont;
+// Lane-label weight used by the Patient Document Timeline.
+const ROW_LABEL_WEIGHT = 500;
 // Dash pattern that marks a negated span without relying on its red color.
 const NEGATED_DASH_ARRAY = "7 4";
 
@@ -205,8 +209,7 @@ function RelationLegendItem({ relation }) {
         alignItems: "center",
         gap: 0.75,
         minWidth: 86,
-        fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-        fontSize: 14,
+        fontSize: (theme) => theme.typography.caption.fontSize,
       }}
     >
       <Box
@@ -249,8 +252,7 @@ function NegatedLegendItem() {
         alignItems: "center",
         gap: 0.75,
         minWidth: 86,
-        fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-        fontSize: 14,
+        fontSize: (theme) => theme.typography.caption.fontSize,
       }}
     >
       <Box
@@ -935,8 +937,7 @@ export default function EventRelationTimelineCard({
         value={effectiveViewMode}
         onChange={(event) => setViewMode(event.target.value)}
         sx={{
-          fontFamily: "Arial, sans-serif",
-          fontSize: 12,
+          fontSize: (theme) => theme.typography.caption.fontSize,
           height: 24,
           minWidth: 165,
           bgcolor: "background.paper",
@@ -1118,16 +1119,17 @@ export default function EventRelationTimelineCard({
                         userSelect: "none",
                         WebkitUserSelect: "none",
                         "& .main-ER-x-axis-top text, & .main-ER-x-axis-bottom text, & .overview-x-axis text": {
-                          fontFamily: "Monaco, monospace",
-                          fontSize: "10px",
+                          fontFamily: "inherit",
+                          fontSize: `${TIMELINE_TYPE.tickFont}px`,
                         },
-                        "& .report_type_label, & .age_label, & .overview_label": {
-                          fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-                          fontSize: "14px",
+                        "& .report_type_label, & .overview_label": {
+                          fontFamily: "inherit",
+                          fontSize: `${TIMELINE_TYPE.rowLabelFont}px`,
+                          fontWeight: ROW_LABEL_WEIGHT,
                         },
-                        "& .encounter_age, & .years_since_label": {
-                          fontFamily: "Roboto, Helvetica, Arial, sans-serif",
-                          fontSize: "11px",
+                        "& .age_label, & .encounter_age, & .years_since_label": {
+                          fontFamily: "inherit",
+                          fontSize: `${TIMELINE_TYPE.axisTitleFont}px`,
                         },
                       }}
                     >
@@ -1219,7 +1221,8 @@ export default function EventRelationTimelineCard({
                                 transform={`translate(${-TEXT.marginLeft}, ${group.height / 2 - 5})`}
                                 dy="0.35em"
                                 textAnchor="end"
-                                fontSize={14}
+                                fontSize={TIMELINE_TYPE.rowLabelFont}
+                                fontWeight={ROW_LABEL_WEIGHT}
                               >
                                 {`${group.key} (${group.spans.length}):`}
                               </text>
@@ -1380,7 +1383,7 @@ export default function EventRelationTimelineCard({
                             y={AGE_AREA.height / 2}
                             dy=".5ex"
                             textAnchor="end"
-                            fontSize={14}
+                            fontSize={TIMELINE_TYPE.axisTitleFont}
                           >
                             Patient Age
                           </text>
@@ -1393,7 +1396,7 @@ export default function EventRelationTimelineCard({
                                   y={AGE_AREA.height / 2}
                                   dy=".5ex"
                                   textAnchor="middle"
-                                  fontSize={11}
+                                  fontSize={TIMELINE_TYPE.axisTitleFont}
                                   fill={colors.ageText}
                                 >
                                   {encounter.age}
@@ -1427,7 +1430,7 @@ export default function EventRelationTimelineCard({
                                   x={interior.x}
                                   y={AGE_AREA.height / 2}
                                   textAnchor="middle"
-                                  fontSize={11}
+                                  fontSize={TIMELINE_TYPE.axisTitleFont}
                                   fill={colors.ageText}
                                 >
                                   {interior.age}
@@ -1447,7 +1450,8 @@ export default function EventRelationTimelineCard({
                           y={dimensions.overviewHeight / 2}
                           dy=".5ex"
                           textAnchor="end"
-                          fontSize={14}
+                          fontSize={TIMELINE_TYPE.rowLabelFont}
+                          fontWeight={ROW_LABEL_WEIGHT}
                         >
                           Date
                         </text>
