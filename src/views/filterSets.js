@@ -286,6 +286,13 @@ const FILTER_SET_CONFIG = [
     defaultExpanded: true,
     filters: [
       { key: "HER2/Neu Status", type: "attributes", enabled: true, barValueField: "value" },
+      {
+        key: "HER2 IHC Score",
+        type: "attributes",
+        enabled: true,
+        barValueField: "value",
+        customSortOrder: ["0", "1+", "2+", "3+"],
+      },
       { key: "Estrogen Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
       { key: "Progesterone Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
       { key: "Receptor Status", type: "attributes", enabled: true },

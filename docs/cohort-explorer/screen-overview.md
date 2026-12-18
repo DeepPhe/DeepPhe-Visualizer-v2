@@ -61,6 +61,8 @@ Each card shows the filter name, its values, a bar for relative frequency, and a
 
 The ER, PR and HER2 status cards show DeepPhe's result (Positive, Negative) for each patient, and "No value" when DeepPhe gave a status without a result.
 
+The HER2 IHC Score card (0, 1+, 2+, 3+) reads the IHC score words DeepPhe matched in its HER2 Test Results. A patient whose notes give more than one score counts in each of those bars. A patient with no score word isn't on the card.
+
 ## Selected Patients drawer
 
 The drawer appears when a result is available. You can minimize it to a summary, restore it, maximize it, and switch between the cohort table and any open **patient tabs**. Press **Escape** to leave the maximized state or collapse an expanded drawer. See [Selected Patients drawer](selected-patients.md).
