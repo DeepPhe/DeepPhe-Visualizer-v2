@@ -2381,7 +2381,13 @@ function FiltersViewContent() {
         (isCountLoading || Boolean(countResult) || Boolean(countError) || patientGridPageCache.size > 0))
   );
   const patientGridDrawerPanelId = "patient-grid-drawer-panel";
-  const patientGridDrawerStatusText = isPatientGridPageLoading
+  // True from the moment filters change until the count for THOSE filters
+  // resolves. A previous countResult (for different filters) may still be held
+  // in state during that window, so it must not be shown as the current result.
+  const isCohortCountPending = hasSelections && isCountLoading;
+  const patientGridDrawerStatusText = isCohortCountPending
+    ? "Counting matched patients…"
+    : isPatientGridPageLoading
     ? "Updating matched patients…"
     : cohortSize > 0
     ? `Page ${(currentPatientGridPage + 1).toLocaleString()} of ${Math.max(
@@ -2390,7 +2396,7 @@ function FiltersViewContent() {
       ).toLocaleString()} · ${cohortSize.toLocaleString()} matched patient${cohortSize === 1 ? "" : "s"}.`
     : "No patients matched these criteria.";
   const patientGridDrawerEmptyStateHint =
-    countResult?.count === 0
+    !isCohortCountPending && countResult?.count === 0
       ? getZeroResultHint(activeFilters, countResult?.timing?.itemCounts)
       : "";
   const patientGridDrawerFilterSummaryText = useMemo(() => {
@@ -2422,7 +2428,7 @@ function FiltersViewContent() {
   // count request: isPatientGridPageLoading is keyed on the sorted cohort
   // (patientIdsForResultKey), so the grid reloads only when the selected-patient
   // set actually changes — not on every filter count that returns the same set.
-  const patientGridDrawerTableLoading = isPatientGridPageLoading;
+  const patientGridDrawerTableLoading = isPatientGridPageLoading || isCohortCountPending;
 
   useEffect(() => {
     setCurrentPatientGridPage(0);
@@ -4305,6 +4311,7 @@ function FiltersViewContent() {
               setActiveDrawerTab={setActiveDrawerTab}
               openPatientIds={openPatientIds}
               cohortSize={cohortSize}
+              isCountLoading={isCohortCountPending}
               onClosePatientTab={handleClosePatientTab}
               panelId={patientGridDrawerPanelId}
               patientGridRows={patientGridRows}

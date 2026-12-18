@@ -76,7 +76,10 @@ export default function FiltersToolbar({
   const formattedSelectedPatientCount = (Number(selectedPatientCount) || 0).toLocaleString();
   // Accessible sentence read by screen readers via the aria-live region. Mirrors
   // the visible text but spelled out, so the number is never left unexplained.
-  const patientCountAriaLabel = hasActiveFilters
+  const isCountingSelected = hasActiveFilters && isSelectedCountLoading;
+  const patientCountAriaLabel = isCountingSelected
+    ? "Counting patients that match the current filters…"
+    : hasActiveFilters
     ? hasTotalPatientCount
       ? `${formattedSelectedPatientCount} of ${formattedTotalPatientCount} patients match the current filters`
       : `${formattedSelectedPatientCount} patients match the current filters`
@@ -85,7 +88,9 @@ export default function FiltersToolbar({
       : null;
   // Fuller explanation shown on hover/focus so a glance at the chip answers
   // "7 patients — out of what?" without the user having to guess.
-  const patientCountTooltip = hasActiveFilters
+  const patientCountTooltip = isCountingSelected
+    ? "Counting patients that match the current filter selections…"
+    : hasActiveFilters
     ? hasTotalPatientCount
       ? `${formattedSelectedPatientCount} of ${formattedTotalPatientCount} patients match the current filter selections.`
       : `${formattedSelectedPatientCount} patients match the current filter selections.`
@@ -194,7 +199,7 @@ export default function FiltersToolbar({
                         {hasActiveFilters ? (
                           <>
                             <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
-                              {formattedSelectedPatientCount}
+                              {isCountingSelected ? "Counting…" : formattedSelectedPatientCount}
                             </Box>
                             {hasTotalPatientCount ? ` of ${formattedTotalPatientCount}` : ""} patients selected
                           </>

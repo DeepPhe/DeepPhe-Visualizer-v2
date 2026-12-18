@@ -411,7 +411,9 @@ function PatientGrid({
       {showSummaryRow ? (
         <Stack spacing={0.35} sx={{ mb: 1 }} aria-live="polite">
           <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-            {isSearchActive
+            {isLoading && !safeTotalCohortCount
+              ? "Loading patients…"
+              : isSearchActive
               ? `Showing ${filteredCount.toLocaleString()} of ${loadedRowCount.toLocaleString()} loaded (filtered) · ${safeTotalCohortCount.toLocaleString()} in cohort`
               : `Showing ${loadedRowCount.toLocaleString()} of ${safeTotalCohortCount.toLocaleString()} patients`}
           </Typography>
@@ -640,8 +642,12 @@ function PatientGrid({
             rowsPerPage={safePageSize}
             rowsPerPageOptions={[safePageSize]}
             onPageChange={(_, nextPage) => onPageChange(nextPage)}
+            // While the first page of a new cohort loads the count is not known yet,
+            // so don't claim "0 of 0 patients".
             labelDisplayedRows={({ from, to, count }) =>
-              `${from}\u2013${to} of ${Number(count || 0).toLocaleString()} patients`
+              isLoading && !count
+                ? "Loading patients…"
+                : `${from}\u2013${to} of ${Number(count || 0).toLocaleString()} patients`
             }
             backIconButtonProps={{ disabled: isLoading || safeCurrentPage <= 0 }}
             nextIconButtonProps={{
