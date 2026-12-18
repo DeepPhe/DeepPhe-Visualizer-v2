@@ -109,9 +109,10 @@ describe("PatientDocumentsCard", () => {
     expect(container.querySelectorAll("select")).toHaveLength(0);
 
     // Height is content-sized: plotTop(8) + rows(2) * rowHeight(30) + axis
-    // footer(28) + gap(6) + overview strip for 2 rows(52).
+    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(8)
+    // because the two clinical notes overlap and stack in their lane.
     const viewBox = svg.getAttribute("viewBox").split(" ").map(Number);
-    expect(viewBox[3]).toBe(154);
+    expect(viewBox[3]).toBe(162);
 
     const sliderHandle = container.querySelector("[data-testid='document-timeline-slider-end']");
     const handleCoordinates = sliderHandle

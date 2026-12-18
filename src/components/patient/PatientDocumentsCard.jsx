@@ -21,6 +21,7 @@ import {
   resolveResponsiveTickCount,
   resolveTicks,
   resolveTimelineDateDomain,
+  stackPointsByLane,
 } from "../../utils/patientView/timelineChartLayout";
 import {
   computeOverviewStripLayout,
@@ -40,7 +41,7 @@ import {
   TIMELINE_PLOT_INSET,
 } from "../../constants/timelineFrame";
 import { getReadableTextColor } from "../../utils/colorContrast";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { PATIENT_VIEW_TYPE, getTimelineTypeScale } from "../../constants/patientViewTypography";
 import {
   SECTION_HEADER_SX,
   TIMELINE_HEADER_TITLE_ROW_SX,
@@ -162,6 +163,8 @@ function computeChartLayout({ width }) {
     rowHeight: Math.round(rowHeight),
     footerHeight,
     stackSpacing: compact ? 11 : 8,
+    // Two dots closer than this (diameter of a dot plus a 2px gap) stack.
+    stackMinDistance: 2 * (compact ? 5 : 4) + 2,
   };
   const plotWidth = dimensions.svgWidth - plotLeft - plotRight;
   const maxTickCount = compact ? 4 : 7;
@@ -169,10 +172,9 @@ function computeChartLayout({ width }) {
   const typeScale = {
     compact,
     labelMode: compact ? "top" : "left",
-    rowLabelFont: compact ? 13 : 12,
-    tickFont: 12,
+    // rowLabelFont, tickFont and axisTitleFont, shared with the Event Timeline.
+    ...getTimelineTypeScale(compact),
     tickLabelOffset,
-    axisTitleFont: compact ? 12 : 11,
     tickCount: resolveResponsiveTickCount(plotWidth, maxTickCount),
     pointRadius: compact ? 5 : 4,
     selectedRadius: compact ? 7 : 5.5,
@@ -512,11 +514,8 @@ export default function PatientDocumentsCard({
   );
   const { dateDomain } = chartModel;
 
-  const visiblePoints = useMemo(
-    () =>
-      chartModel.points.filter((point) => {
-        return !hiddenEpisodes.has(point.episodeLabel);
-      }),
+  const shownPoints = useMemo(
+    () => chartModel.points.filter((point) => !hiddenEpisodes.has(point.episodeLabel)),
     [chartModel.points, hiddenEpisodes]
   );
   const isCollapsedTimestampMode = Boolean(chartModel.dateDiagnostics?.hasDateCollapse);
@@ -595,13 +594,13 @@ export default function PatientDocumentsCard({
     () =>
       buildDocumentOverviewRows(
         chartModel.rows,
-        visiblePoints.map((point) => ({
+        shownPoints.map((point) => ({
           ...point,
           episodeColor: timelineColors.episodeColor(point.episodeLabel, point.episodeColor),
         })),
         { stroke: timelineColors.pointStrokeColor }
       ),
-    [chartModel.rows, visiblePoints, timelineColors]
+    [chartModel.rows, shownPoints, timelineColors]
   );
 
   // Map a base (full-domain) x-coordinate into the current zoom/pan window.
@@ -612,6 +611,29 @@ export default function PatientDocumentsCard({
       plotWidth * viewport.zoom * viewport.panRatio,
     [plotLeft, plotWidth, viewport.zoom, viewport.panRatio]
   );
+
+  // Dots that overlap on screen at the current zoom stack within their lane. The
+  // lane heights already hold the deepest stack (at zoom 1).
+  const visiblePoints = useMemo(() => {
+    const stacked = stackPointsByLane(shownPoints, {
+      getX: (point) => transformX(point.x),
+      minDistance: dimensions.stackMinDistance,
+      spacing: dimensions.stackSpacing,
+    });
+    // Tab order follows the date; dots tied on date go top to bottom.
+    const order = new Map(stacked.map((point, index) => [point.id, index]));
+    return [...stacked].sort((left, right) => {
+      const leftMs = left.dateObject instanceof Date ? left.dateObject.getTime() : Infinity;
+      const rightMs = right.dateObject instanceof Date ? right.dateObject.getTime() : Infinity;
+      if (leftMs !== rightMs) {
+        return leftMs - rightMs;
+      }
+      if (left.type === right.type && left.y !== right.y) {
+        return left.y - right.y;
+      }
+      return order.get(left.id) - order.get(right.id);
+    });
+  }, [shownPoints, transformX, dimensions.stackMinDistance, dimensions.stackSpacing]);
 
   // The detail axis covers exactly the visible window, so its first and last
   // labels are the selection's edges.
@@ -959,7 +981,7 @@ export default function PatientDocumentsCard({
                           <text
                             className="patient-timeline-row-label"
                             x={chartModel.dimensions.plotLeft}
-                            y={row.y - chartModel.dimensions.rowHeight * 0.28}
+                            y={row.top + chartModel.dimensions.rowHeight * 0.22}
                             textAnchor="start"
                             fill={timelineColors.textColor}
                             fontSize={typeScale.rowLabelFont}

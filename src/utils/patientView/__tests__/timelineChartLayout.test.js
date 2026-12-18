@@ -1,4 +1,8 @@
-import { buildTimelineChartModel, resolveTimelineDateDomain } from "../timelineChartLayout";
+import {
+  buildTimelineChartModel,
+  resolveTimelineDateDomain,
+  stackOverlappingPoints,
+} from "../timelineChartLayout";
 
 function timelineData(dates) {
   return {
@@ -51,5 +55,71 @@ describe("document timeline date domain", () => {
     expect(model.points[0].x).toBeCloseTo(expectedX, 6);
     // The domain override is not a layout dimension.
     expect(model.dimensions.dateDomain).toBeUndefined();
+  });
+});
+
+describe("stackOverlappingPoints", () => {
+  const opts = { minDistance: 10, spacing: 8 };
+  const pt = (id, x) => ({ id, x });
+  const offsets = (points) => Object.fromEntries(points.map((p) => [p.id, p.offsetY]));
+
+  it("leaves dots that do not overlap on the centre line", () => {
+    const result = stackOverlappingPoints([pt("a", 0), pt("b", 50)], opts);
+    expect(offsets(result)).toEqual({ a: 0, b: 0 });
+    expect(result.every((p) => p.stackCount === 1)).toBe(true);
+  });
+
+  it("stacks dots a day apart that are closer than the minimum distance", () => {
+    const result = stackOverlappingPoints([pt("a", 0), pt("b", 3)], opts);
+    expect(offsets(result)).toEqual({ a: -4, b: 4 });
+  });
+
+  it("uses 2 slots for a chain whose ends do not collide", () => {
+    const result = stackOverlappingPoints([pt("a", 0), pt("b", 8), pt("c", 16)], opts);
+    expect(result.map((p) => p.stackIndex)).toEqual([0, 1, 0]);
+    expect(result.every((p) => p.stackCount === 2)).toBe(true);
+  });
+
+  it("stacks same-day documents in id order", () => {
+    const result = stackOverlappingPoints([pt("doc_b", 5), pt("doc_a", 5)], opts);
+    expect(result.find((p) => p.id === "doc_a").stackIndex).toBe(0);
+    expect(result.find((p) => p.id === "doc_b").stackIndex).toBe(1);
+  });
+
+  it("centres each cluster separately", () => {
+    const result = stackOverlappingPoints([pt("a", 0), pt("b", 2), pt("c", 100)], opts);
+    expect(offsets(result)).toEqual({ a: -4, b: 4, c: 0 });
+  });
+
+  it("stops stacking once zooming in separates the dots", () => {
+    const points = [pt("a", 0), pt("b", 3)];
+    const zoomed = stackOverlappingPoints(points, { ...opts, getX: (p) => p.x * 4 });
+    expect(offsets(zoomed)).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe("stacked lanes in the chart model", () => {
+  const model = (dates) =>
+    buildTimelineChartModel({
+      reportTypes: ["Progress Note", "Radiology Report"],
+      reportData: dates.map(([id, type, date]) => ({ id, type, date, episode: "Treatment" })),
+    });
+
+  it("keeps lane heights unchanged without overlaps", () => {
+    const m = model([["a", "Progress Note", "2020-01-01"], ["b", "Radiology Report", "2021-01-01"]]);
+    expect(m.rows.map((r) => r.height)).toEqual([m.dimensions.rowHeight, m.dimensions.rowHeight]);
+  });
+
+  it("grows the lane and chart for documents a day apart", () => {
+    const flat = model([["a", "Progress Note", "2020-01-01"], ["b", "Radiology Report", "2021-01-01"]]);
+    const m = model([
+      ["a", "Progress Note", "2020-01-01"],
+      ["b", "Progress Note", "2020-01-02"],
+      ["c", "Radiology Report", "2021-01-01"],
+    ]);
+    const { rowHeight, stackSpacing } = m.dimensions;
+    expect(m.rows[0].height).toBe(2 * stackSpacing + rowHeight - stackSpacing);
+    expect(m.rows[1].top).toBe(m.rows[0].top + m.rows[0].height);
+    expect(m.dimensions.svgHeight).toBe(flat.dimensions.svgHeight + stackSpacing);
   });
 });
