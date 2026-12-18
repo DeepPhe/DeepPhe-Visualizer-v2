@@ -26,6 +26,8 @@ const DEFAULT_DIMENSIONS = {
   plotTop: 16,
   rowHeight: 52,
   stackSpacing: 8,
+  // Closest two dot centres may sit before they count as overlapping.
+  stackMinDistance: 10,
   footerHeight: 44,
   datePaddingDays: 21,
 };
@@ -116,14 +118,6 @@ export function formatTickLabel(date, dateRangeDays, { timeZone } = {}) {
   return new Intl.DateTimeFormat("en-US", timeZone ? { ...options, timeZone } : options).format(
     date
   );
-}
-
-function formatDateKey(date) {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-    return "Unknown";
-  }
-
-  return formatDateTimeLabel(date);
 }
 
 function resolveDateDomain(reports, datePaddingDays) {
@@ -288,37 +282,92 @@ export function buildDocumentOverviewRows(rows = [], points = [], { stroke } = {
   }));
 }
 
-function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
-  const rowByType = new Map(
-    reportTypes.map((reportType, index) => [
-      reportType,
-      {
-        type: reportType,
-        rowIndex: index,
-        y: dimensions.plotTop + index * dimensions.rowHeight + dimensions.rowHeight / 2,
-      },
-    ])
-  );
+const compareIds = (left, right) =>
+  String(left).localeCompare(String(right), undefined, { sensitivity: "base", numeric: true });
 
-  const reportGroups = new Map();
-  reports.forEach((report) => {
-    const dateKey = report.dateObject ? formatDateKey(report.dateObject) : `Unknown:${report.id}`;
-    const groupKey = `${report.type}:::${dateKey}`;
-    if (!reportGroups.has(groupKey)) {
-      reportGroups.set(groupKey, []);
+/**
+ * Stacks overlapping dots of ONE lane, like overlapping calendar events.
+ * Dots sorted by screen x (then id) take the lowest slot whose last dot is at
+ * least `minDistance` away; each connected cluster of colliding dots is then
+ * centred on the lane's centre line, `spacing` apart. A dot with no collisions
+ * gets offsetY 0. Returns new points (input order) with stackIndex, stackCount
+ * and offsetY added.
+ */
+export function stackOverlappingPoints(points = [], { getX = (point) => point.x, minDistance = 0, spacing = 0 } = {}) {
+  const entries = (points || [])
+    .map((point, order) => ({ point, order, x: Number(getX(point)) }))
+    .sort((left, right) => left.x - right.x || compareIds(left.point.id, right.point.id));
+
+  const slotLastX = [];
+  const results = new Array(entries.length);
+  let cluster = [];
+  let lastX = -Infinity;
+
+  const closeCluster = () => {
+    const stackCount = cluster.reduce((max, item) => Math.max(max, item.slot + 1), 1);
+    cluster.forEach((item) => {
+      results[item.order] = {
+        ...item.point,
+        stackIndex: item.slot,
+        stackCount,
+        offsetY: (item.slot - (stackCount - 1) / 2) * spacing,
+      };
+    });
+    cluster = [];
+    slotLastX.length = 0;
+  };
+
+  entries.forEach((entry) => {
+    if (cluster.length > 0 && !(entry.x - lastX < minDistance)) {
+      closeCluster();
     }
-    reportGroups.get(groupKey).push(report);
+    let slot = slotLastX.findIndex((slotX) => !(entry.x - slotX < minDistance));
+    if (slot === -1) {
+      slot = slotLastX.length;
+    }
+    slotLastX[slot] = entry.x;
+    lastX = entry.x;
+    cluster.push({ ...entry, slot });
+  });
+  if (cluster.length > 0) {
+    closeCluster();
+  }
+
+  return results.filter(Boolean);
+}
+
+/**
+ * `stackOverlappingPoints` per lane (points' `type`), also setting `y` from the
+ * point's `rowY` plus its offset. Returns points in input order.
+ */
+export function stackPointsByLane(points = [], options = {}) {
+  const lanes = new Map();
+  (points || []).forEach((point, index) => {
+    if (!lanes.has(point.type)) {
+      lanes.set(point.type, []);
+    }
+    lanes.get(point.type).push({ point: { ...point, __order: index }, index });
   });
 
-  reportGroups.forEach((groupedReports) => {
-    groupedReports.sort((leftReport, rightReport) =>
-      leftReport.id.localeCompare(rightReport.id, undefined, {
-        sensitivity: "base",
-        numeric: true,
-      })
-    );
+  const stacked = [];
+  lanes.forEach((laneEntries) => {
+    stackOverlappingPoints(
+      laneEntries.map((entry) => entry.point),
+      options
+    ).forEach((point) => {
+      const { __order, ...rest } = point;
+      stacked[__order] = { ...rest, y: point.rowY + point.offsetY };
+    });
   });
+  return stacked.filter(Boolean);
+}
 
+/** Lane height that holds `depth` stacked dots without touching the next lane. */
+export function resolveLaneHeight(depth, rowHeight, spacing) {
+  return Math.max(rowHeight, Math.max(1, depth) * spacing + rowHeight - spacing);
+}
+
+function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
   const domainStartMs = dateDomain.startDate.getTime();
   const domainEndMs = dateDomain.endDate.getTime();
   const domainSpan = Math.max(1, domainEndMs - domainStartMs);
@@ -332,21 +381,57 @@ function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
     return dimensions.plotLeft + dimensions.plotWidth * ratio;
   };
 
-  const points = [];
+  const typeIndex = new Map(reportTypes.map((reportType, index) => [reportType, index]));
 
+  // Full-domain (zoom 1, the minimum) stacking sets each lane's height: zooming
+  // in only spreads dots apart, so no later view stacks deeper.
+  const baseByType = new Map();
+  const basePoints = [];
+  reports.forEach((report) => {
+    if (typeIndex.has(report.type)) {
+      basePoints.push({
+        id: report.id,
+        type: report.type,
+        x: scaleX(report.dateObject),
+        report,
+      });
+    }
+  });
+  const depthByType = new Map();
+  stackOverlappingPoints(basePoints, {
+    minDistance: dimensions.stackMinDistance,
+    spacing: dimensions.stackSpacing,
+  }).forEach((point) => {
+    baseByType.set(point.id, point);
+    depthByType.set(point.type, Math.max(depthByType.get(point.type) || 1, point.stackCount));
+  });
+
+  let laneTop = dimensions.plotTop;
+  const rows = reportTypes.map((reportType, index) => {
+    const height = resolveLaneHeight(
+      depthByType.get(reportType) || 1,
+      dimensions.rowHeight,
+      dimensions.stackSpacing
+    );
+    const row = {
+      type: reportType,
+      rowIndex: index,
+      top: laneTop,
+      height,
+      y: laneTop + height / 2,
+    };
+    laneTop += height;
+    return row;
+  });
+  const rowByType = new Map(rows.map((row) => [row.type, row]));
+
+  const points = [];
   reports.forEach((report) => {
     const row = rowByType.get(report.type);
     if (!row) {
       return;
     }
-
-    const dateKey = report.dateObject ? formatDateKey(report.dateObject) : `Unknown:${report.id}`;
-    const groupKey = `${report.type}:::${dateKey}`;
-    const groupedReports = reportGroups.get(groupKey) || [report];
-    const stackIndex = Math.max(0, groupedReports.findIndex((candidate) => candidate.id === report.id));
-    const stackCount = Math.max(1, groupedReports.length);
-    const stackCenter = (stackCount - 1) / 2;
-    const offsetY = (stackIndex - stackCenter) * dimensions.stackSpacing;
+    const base = baseByType.get(report.id);
 
     points.push({
       id: report.id,
@@ -359,23 +444,22 @@ function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
       formattedDate: report.formattedDate,
       rowIndex: row.rowIndex,
       x: scaleX(report.dateObject),
-      y: row.y + offsetY,
+      y: row.y + (base?.offsetY || 0),
       rowY: row.y,
-      stackIndex,
-      stackCount,
+      stackIndex: base?.stackIndex || 0,
+      stackCount: base?.stackCount || 1,
     });
   });
 
-  const rows = reportTypes.map((reportType, index) => ({
-    type: reportType,
-    rowIndex: index,
-    y: dimensions.plotTop + index * dimensions.rowHeight + dimensions.rowHeight / 2,
-    count: points.filter((point) => point.type === reportType).length,
+  const rowsWithCounts = rows.map((row) => ({
+    ...row,
+    count: points.filter((point) => point.type === row.type).length,
   }));
 
   return {
     points,
-    rows,
+    rows: rowsWithCounts,
+    plotHeight: laneTop - dimensions.plotTop,
   };
 }
 
@@ -486,15 +570,14 @@ export function buildTimelineChartModel(timelineData = {}, options = {}) {
       Number(layoutOptions.plotRight || DEFAULT_DIMENSIONS.plotRight),
   };
 
-  const { points, rows } = buildPointLayout({
+  const { points, rows, plotHeight } = buildPointLayout({
     reports,
     reportTypes,
     dimensions,
     dateDomain,
   });
 
-  const chartHeight =
-    dimensions.plotTop + reportTypes.length * dimensions.rowHeight + dimensions.footerHeight;
+  const chartHeight = dimensions.plotTop + plotHeight + dimensions.footerHeight;
   const episodes = resolveEpisodeLegend(reports, timelineData?.episodeCounts);
   const validDatePoints = points.filter(
     (point) => point.dateObject instanceof Date && !Number.isNaN(point.dateObject.getTime())
@@ -516,7 +599,7 @@ export function buildTimelineChartModel(timelineData = {}, options = {}) {
     dimensions: {
       ...dimensions,
       svgHeight: chartHeight,
-      baselineY: dimensions.plotTop + reportTypes.length * dimensions.rowHeight,
+      baselineY: dimensions.plotTop + plotHeight,
     },
     dateDomain,
     ticks: resolveTicks(
