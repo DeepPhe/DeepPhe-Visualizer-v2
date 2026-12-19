@@ -1,6 +1,6 @@
 import React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
-import { DEEPPHE_API_LOCATION } from "./config";
+import { DEEPPHE_API_LOCATION, isRealDataDeployment } from "./config";
 import FiltersView from "./views/filters";
 import AccessibilityStatement from "./views/AccessibilityStatement";
 import FilterSetsConfigView from "./views/FilterSetsConfigView";
@@ -53,7 +53,7 @@ function App() {
       </Routes>
       </PatientViewPresentationProvider>
       {SHOW_PERF_TRACKER ? <PerfPanel /> : null}
-      <FeedbackWidget />
+      {isRealDataDeployment() ? null : <FeedbackWidget />}
     </BrowserRouter>
   );
 }
