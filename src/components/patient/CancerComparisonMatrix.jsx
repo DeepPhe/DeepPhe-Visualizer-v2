@@ -8,7 +8,6 @@ import {
 import CancerFactCell from "./CancerFactCell";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
-import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";
 
 /**
  * The cancers side by side: attributes down the left, one column per cancer,
@@ -151,18 +150,6 @@ export default function CancerComparisonMatrix({
                   >
                     {row.label}
                   </Typography>
-                  {row.differs ? (
-                    <Tooltip title={DIFFERS_EXPLANATION}>
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        color="warning.dark"
-                        sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem", cursor: "help" }}
-                      >
-                        differs
-                      </Typography>
-                    </Tooltip>
-                  ) : null}
                 </Box>
                 {row.cells.map((cell) => (
                   <Box
