@@ -16,11 +16,12 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerComparisonTable from "./CancerComparisonTable";
+import BesideContent from "./BesideContent";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import { getReadableTextColor } from "../../utils/colorContrast";
-import { describeCancerCount, describeDifferingCount } from "../../constants/uiExplanations";
+import { describeCancerCount } from "../../constants/uiExplanations";
 
 const SUMMARY_CATEGORY_PRIORITY = [
   "Location",
@@ -284,7 +285,7 @@ export default function CancerTumorSummaryCard({
   onToggleExpanded = undefined,
   collapsiblePanelId = undefined,
   sectionLabel = "Cancer and Tumor Detail",
-  headerContent = null,
+  asideContent = null,
 }) {
   const activeFactId = String(factSelection?.factId || "").trim();
   const normalizedCancers = useMemo(() => (Array.isArray(cancers) ? cancers : []), [cancers]);
@@ -292,17 +293,11 @@ export default function CancerTumorSummaryCard({
   // beta turns it on its side (cancers as rows); the alpha view keeps the
   // per-cancer cards.
   const { isImproved, isBeta } = usePatientViewPresentation();
+  const showsTable = isBeta && normalizedCancers.length > 0;
   const comparison = useMemo(
     () => (isImproved ? buildCancerComparisonMatrix(normalizedCancers) : null),
     [isImproved, normalizedCancers]
   );
-  // With the panel collapsed, the header still says whether the cancers differ.
-  const differingCount = comparison
-    ? comparison.sections.reduce(
-        (total, section) => total + section.rows.filter((row) => row.differs).length,
-        0
-      )
-    : 0;
 
   return (
     <Card
@@ -321,9 +316,8 @@ export default function CancerTumorSummaryCard({
       <CardHeader
         disableTypography
         title={
-          // The title and whatever the caller puts beside it (the patient's
-          // demographics) share one wrapping row, so the card needs no row of
-          // its own for them.
+          // Folded, the card has no body to put the caller's content (the
+          // patient's demographics) in, so it goes beside the title.
           <Box
             sx={{
               display: "flex",
@@ -346,7 +340,7 @@ export default function CancerTumorSummaryCard({
             >
               Cancer and Tumor Detail
             </Typography>
-            {headerContent}
+            {expanded ? null : asideContent}
           </Box>
         }
         sx={{
@@ -381,18 +375,6 @@ export default function CancerTumorSummaryCard({
               </Typography>
               </Tooltip>
             ) : null}
-            {isImproved && differingCount > 0 ? (
-              <Tooltip title={describeDifferingCount(differingCount)}>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  data-testid="cancer-summary-differences"
-                  sx={{ cursor: "help" }}
-                >
-                  {`${differingCount} attribute${differingCount === 1 ? "" : "s"} differ`}
-                </Typography>
-              </Tooltip>
-            ) : null}
             {onToggleExpanded ? (
               <SectionCollapseToggle
                 expanded={expanded}
@@ -424,12 +406,15 @@ export default function CancerTumorSummaryCard({
               }),
         }}
       >
+        {/* The table measures the full width to choose its layout, so it places the aside itself. */}
+        <BesideContent aside={showsTable ? null : asideContent} fill>
         {normalizedCancers.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             No cancer summary data available for this patient.
           </Typography>
-        ) : isBeta ? (
+        ) : showsTable ? (
           <CancerComparisonTable
+            aside={asideContent}
             cancers={normalizedCancers}
             activeFactId={activeFactId}
             onFactSelect={onFactSelect}
@@ -653,6 +638,7 @@ export default function CancerTumorSummaryCard({
             ) : null}
           </Box>
         )}
+        </BesideContent>
       </CardContent>
         </>
       ) : null}
@@ -677,5 +663,5 @@ CancerTumorSummaryCard.propTypes = {
   onToggleExpanded: PropTypes.func,
   collapsiblePanelId: PropTypes.string,
   sectionLabel: PropTypes.string,
-  headerContent: PropTypes.node,
+  asideContent: PropTypes.node,
 };

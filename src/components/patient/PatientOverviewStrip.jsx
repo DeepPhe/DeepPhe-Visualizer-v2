@@ -2,14 +2,12 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, Tooltip, Typography } from "@mui/material";
 import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../../constants/uiExplanations";
-import { getPatientSectionChrome } from "./patientSectionChrome";
 
 /**
  * The patient's demographics as label-over-value fields in one wrapping row:
  * first and last encounter, birth date, gender, age at diagnosis,
  * race/ethnicity and cancer types. It draws no surface of its own, so it sits
- * inside a section header (the Cancer and Tumor Detail title row) instead of
- * taking a row of its own.
+ * beside the Cancer and Tumor Detail table instead of taking a row of its own.
  */
 export default function PatientOverviewStrip({ entries = [] }) {
   if (entries.length === 0) {
@@ -23,12 +21,13 @@ export default function PatientOverviewStrip({ entries = [] }) {
         display: "flex",
         alignItems: "center",
         flexWrap: "wrap",
-        columnGap: 2,
+        // Space, not rules, separates the fields, so wrapped lines start flush left.
+        columnGap: 3.5,
         rowGap: 0.75,
         minWidth: 0,
       }}
     >
-      {entries.map((entry, index) => (
+      {entries.map((entry) => (
         <Box
           key={`${entry.label || "patient-id"}-${entry.value}`}
           sx={{
@@ -36,14 +35,6 @@ export default function PatientOverviewStrip({ entries = [] }) {
             flexDirection: "column",
             alignItems: "flex-start",
             gap: 0.25,
-            // A subtle left divider keeps the fields legible when they wrap.
-            ...(index > 0
-              ? {
-                  pl: 2,
-                  borderLeft: 1,
-                  borderColor: (theme) => getPatientSectionChrome(theme).rule,
-                }
-              : {}),
           }}
         >
           {entry.label && DEMOGRAPHIC_FIELD_EXPLANATIONS[entry.label] ? (

@@ -1,20 +1,16 @@
 import React, { useState } from "react";
 import {
   Alert,
-  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Fab,
   TextField,
   Typography,
 } from "@mui/material";
-import { ThemeProvider } from "@mui/material/styles";
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined";
-import { THEME_STORAGE_KEY, getThemeByKey } from "../themes";
-import { BOTTOM_DOCK_VAR } from "../hooks/useBottomDockOffset";
+import { isRealDataDeployment } from "../config";
 
 // The endpoint is provided by the deployment (e.g. the demo's viz-server), not
 // the app itself. On deployments without it the POST simply fails and the user
@@ -22,21 +18,13 @@ import { BOTTOM_DOCK_VAR } from "../hooks/useBottomDockOffset";
 const FEEDBACK_ENDPOINT = "/feedback";
 const CLOSE_AFTER_SUCCESS_MS = 1500;
 
-function resolveTheme() {
-  try {
-    return getThemeByKey(localStorage.getItem(THEME_STORAGE_KEY) || "obsidian");
-  } catch (error) {
-    return getThemeByKey("obsidian");
-  }
-}
-
+/** The header bar's Feedback button and the form it opens. Left out of real-data builds. */
 function FeedbackWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [text, setText] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const theme = resolveTheme();
 
   const closeDialog = () => {
     if (isSubmitting) {
@@ -85,30 +73,23 @@ function FeedbackWidget() {
     }
   };
 
+  if (isRealDataDeployment()) {
+    return null;
+  }
+
   return (
-    <ThemeProvider theme={theme}>
-      <Box
-        sx={{
-          position: "fixed",
-          // 24px from the bottom, or 12px above the patient drawer when one is
-          // docked there (see useBottomDockOffset).
-          bottom: `max(24px, calc(var(${BOTTOM_DOCK_VAR}, 0px) + 12px))`,
-          right: 24,
-          transition: "bottom 0.2s ease",
-          zIndex: (muiTheme) => muiTheme.zIndex.speedDial,
-        }}
+    <>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<FeedbackOutlinedIcon />}
+        onClick={() => setIsOpen(true)}
+        aria-label="Give feedback about this tool"
+        aria-haspopup="dialog"
+        sx={{ height: 32, textTransform: "none", whiteSpace: "nowrap", bgcolor: "background.paper" }}
       >
-        <Fab
-          color="primary"
-          variant="extended"
-          onClick={() => setIsOpen(true)}
-          aria-label="Give feedback about this tool"
-          sx={{ textTransform: "none" }}
-        >
-          <FeedbackOutlinedIcon sx={{ mr: 1 }} />
-          Feedback
-        </Fab>
-      </Box>
+        Feedback
+      </Button>
 
       <Dialog
         open={isOpen}
@@ -161,7 +142,7 @@ function FeedbackWidget() {
           </DialogActions>
         </form>
       </Dialog>
-    </ThemeProvider>
+    </>
   );
 }
 

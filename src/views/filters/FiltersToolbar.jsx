@@ -21,6 +21,7 @@ import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
+import FeedbackWidget from "../../components/FeedbackWidget";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
 import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
@@ -454,6 +455,7 @@ export default function FiltersToolbar({
                   reducedMotion={reducedMotion}
                   onToggleReducedMotion={onToggleReducedMotion}
                 />
+                <FeedbackWidget />
               </Box>
             </Box>
           </Box>

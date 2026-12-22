@@ -29,6 +29,7 @@ Beside the title, a running count tells you the size of your cohort:
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
 | **Theme** | Chooses a supplied theme (**Standard**, **Obsidian**, **Vapor**) or opens the **Theme Builder**. See [Theme and Theme Builder](../customization/theme-builder.md). | No |
 | **Accessibility** | Opens text size, high contrast and reduced motion settings, the WCAG conformance status, and the Accessibility Statement. See [Accessibility](../customization/accessibility.md). | No |
+| **Feedback** | Opens a form for sending comments. Installations that serve real patient data don't show it. | No |
 
 Only **Reset filters** affects your cohort. Everything else changes appearance or accessibility.
 

@@ -7,9 +7,6 @@ import { BOTTOM_DOCK_VAR } from "./useBottomDockOffset";
  */
 export const STICKY_TOP_VAR = "--dphe-sticky-top";
 
-// Room for the round Feedback button, which floats above the bottom right corner.
-const FLOATING_BUTTON_SPACE_PX = 80;
-
 /**
  * Global styles that make the browser scroll a focused control clear of the toolbar at the top
  * and the drawer at the bottom, instead of leaving it hidden behind them (WCAG 2.4.11).
@@ -17,7 +14,7 @@ const FLOATING_BUTTON_SPACE_PX = 80;
 export const DOCK_SCROLL_PADDING_STYLES = {
   html: {
     scrollPaddingTop: `calc(var(${STICKY_TOP_VAR}, 0px) + 8px)`,
-    scrollPaddingBottom: `calc(var(${BOTTOM_DOCK_VAR}, 0px) + ${FLOATING_BUTTON_SPACE_PX}px)`,
+    scrollPaddingBottom: `calc(var(${BOTTOM_DOCK_VAR}, 0px) + 8px)`,
   },
 };
 

@@ -3,7 +3,6 @@ import {
   DISABLED_FILTER_ROW_EXPLANATION,
   UNIT_OF_ANALYSIS_DESCRIPTION,
   describeCancerCount,
-  describeDifferingCount,
   describeDocumentCount,
   describeFilterRowCount,
   describeRelationBars,
@@ -47,7 +46,6 @@ describe("uiExplanations", () => {
   it("pluralizes the panel badges", () => {
     expect(describeCancerCount(1)).toContain("1 separate cancer for");
     expect(describeCancerCount(3)).toContain("3 separate cancers for");
-    expect(describeDifferingCount(4)).toContain("4 attributes where the cancers");
     expect(describeDocumentCount(10)).toContain("10 documents for this patient");
   });
 

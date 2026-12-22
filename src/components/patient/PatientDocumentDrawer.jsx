@@ -82,9 +82,9 @@ export default function PatientDocumentDrawer({
         "aria-label": drawerLabel,
         ...(isContained ? { style: { position: "absolute" } } : {}),
         sx: {
-          width: isContained
-            ? { xs: "100%", sm: "min(92%, 760px)", lg: "min(72%, 1040px)" }
-            : { xs: "100vw", sm: "min(92vw, 760px)", lg: "min(72vw, 1040px)" },
+          // Three quarters of the window (also inside the patient drawer, which is narrower than the
+          // window), or more on a small one, where that is too narrow to read.
+          width: { xs: "100%", sm: "min(92%, max(75vw, 760px))" },
           maxWidth: "100%",
           bgcolor: getOverlaySurface,
           overflow: "hidden",

@@ -929,7 +929,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
             expanded={!collapsedSections.cancer}
             onToggleExpanded={() => toggleSection("cancer")}
             collapsiblePanelId={cancerPanelId}
-            headerContent={<PatientOverviewStrip entries={patientOverviewEntries} />}
+            asideContent={<PatientOverviewStrip entries={patientOverviewEntries} />}
           />
         </Box>
 
