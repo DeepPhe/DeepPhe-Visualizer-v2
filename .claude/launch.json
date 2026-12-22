@@ -13,9 +13,22 @@
       "autoPort": true
     },
     {
-      "name": "viz2-mock-api",
-      "runtimeExecutable": "node",
+      "name": "viz2-data-api",
+      "runtimeExecutable": "/usr/bin/env",
       "runtimeArgs": [
+        "PORT=3333",
+        "DATABASE_URL=postgresql://dphe:dphe@localhost:5432/dphe_demo500",
+        "/Users/johnlevander/.nvm/versions/node/v24.5.0/bin/node",
+        "/Volumes/Samsung-Ext/dev/deep/dphe-data-api/server.js"
+      ],
+      "port": 3333
+    },
+    {
+      "name": "viz2-mock-api",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "FIXTURE_DIR=/Volumes/Samsung-Ext/dev/deep/dphe-2/dphe_output_500/json",
+        "node",
         "/Volumes/Samsung-Ext/dev/deep/DeepPhe-Visualizer-v2/mock-api/server.js"
       ],
       "port": 3333
