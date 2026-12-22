@@ -1097,12 +1097,24 @@ function HorizontalBarFilter({
                 // the boundary between the two is drawn.
                 const isFirstOtherRow = pinsSelectedRows && row.label === firstOtherLabel;
                 const barY = rowCenterY - barHeight / 2;
-                const rawBarWidth =
-                  barLengthDenominator > 0
-                    ? Math.min(1, row.value / barLengthDenominator) * barMaxWidth
-                    : 0;
-                const barWidth =
-                  row.value > 0 ? Math.min(barMaxWidth, Math.max(barMinWidth, rawBarWidth)) : 0;
+                const toBarWidth = (count) => {
+                  const rawBarWidth =
+                    barLengthDenominator > 0
+                      ? Math.min(1, count / barLengthDenominator) * barMaxWidth
+                      : 0;
+                  return count > 0 ? Math.min(barMaxWidth, Math.max(barMinWidth, rawBarWidth)) : 0;
+                };
+                // With a selection, the bars match the count beside them: the solid bar is the
+                // selected patients with the value (20 in "20/500"), and the value's total in all
+                // patients (500) is a lighter bar behind it, on the same scale.
+                const numericIncludedValue =
+                  row.includedValue === null || row.includedValue === undefined || row.includedValue === ""
+                    ? Number.NaN
+                    : Number(row.includedValue);
+                const drawsSelectedCount =
+                  Number.isFinite(numericIncludedValue) && numericIncludedValue !== row.value;
+                const barWidth = toBarWidth(drawsSelectedCount ? numericIncludedValue : row.value);
+                const totalBarWidth = drawsSelectedCount ? toBarWidth(row.value) : 0;
                 const valueLabel = formatCountLabel(row.value, row.includedValue);
                 const shortLabel = truncateLabel(row.displayLabel, maxLabelCharacters);
                 const isSelected = selectedSet.has(row.label);
@@ -1298,6 +1310,23 @@ function HorizontalBarFilter({
                         "bars behind dots" option is on — then the same
                         proportional bar is drawn behind the dots at half the
                         dots' opacity, so the dots stay the dominant mark. */}
+                    {(!showPatientDots || showBarBehindDots) && totalBarWidth > 0 ? (
+                      <rect
+                        className="horizontal-bar-filter-row-total-bar"
+                        x={barStartX + 0.5}
+                        y={barY + 0.5}
+                        width={Math.max(0, totalBarWidth - 1)}
+                        height={Math.max(0, barHeight - 1)}
+                        rx={2}
+                        fill={rowFillColor}
+                        fillOpacity={rowFillOpacity * 0.25}
+                        stroke={rowFillColor}
+                        strokeOpacity={rowFillOpacity * 0.8}
+                        strokeWidth={1}
+                        pointerEvents="none"
+                      />
+                    ) : null}
+
                     {!showPatientDots ? (
                       <rect
                         className="horizontal-bar-filter-row-bar"
