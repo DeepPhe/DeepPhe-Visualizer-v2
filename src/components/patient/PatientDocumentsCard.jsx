@@ -1055,6 +1055,22 @@ export default function PatientDocumentsCard({
                     />
 
                     <g clipPath={`url(#${clipPathId})`}>
+                      {/* Hit areas are wider than the gap between stacked dots, so they
+                          all sit under the dots: a click on a dot opens that document. */}
+                      {visiblePoints.map((point) => (
+                        <circle
+                          key={`hitbox:${point.id}`}
+                          className="patient-timeline-point-hitbox"
+                          cx={transformX(point.x)}
+                          cy={point.y}
+                          r={Math.max(12, typeScale.selectedRingRadius + 2)}
+                          fill="transparent"
+                          pointerEvents="all"
+                          aria-hidden="true"
+                          style={{ cursor: "pointer" }}
+                          onClick={() => handleSelectPoint(point.id)}
+                        />
+                      ))}
                       {visiblePoints.map((point) => {
                         const isSelected = point.id === selectedDocumentId;
                         const isRelevant =
@@ -1097,18 +1113,6 @@ export default function PatientDocumentsCard({
                                 pointerEvents="none"
                               />
                             ) : null}
-
-                            <circle
-                              className="patient-timeline-point-hitbox"
-                              cx={pointX}
-                              cy={point.y}
-                              r={Math.max(12, typeScale.selectedRingRadius + 2)}
-                              fill="transparent"
-                              pointerEvents="all"
-                              aria-hidden="true"
-                              style={{ cursor: "pointer" }}
-                              onClick={() => handleSelectPoint(point.id)}
-                            />
 
                             <circle
                               className="patient-timeline-point"

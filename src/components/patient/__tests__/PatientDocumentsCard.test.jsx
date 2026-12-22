@@ -190,6 +190,20 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
+  it("draws every hit area under the dots, so a stacked dot opens its own document", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    const circles = [
+      ...container.querySelectorAll(".patient-timeline-point-hitbox, .patient-timeline-point"),
+    ].map((node) => node.getAttribute("class"));
+    const firstPoint = circles.indexOf("patient-timeline-point");
+
+    expect(firstPoint).toBe(3);
+    expect(circles.slice(firstPoint)).toEqual(Array(3).fill("patient-timeline-point"));
+    unmount();
+  });
+
   it("marks relevant documents with one accessible gold ring", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentsCard
