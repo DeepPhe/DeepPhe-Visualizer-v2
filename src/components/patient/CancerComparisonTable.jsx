@@ -9,7 +9,6 @@ import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerFactCell from "./CancerFactCell";
-import { DIFFERS_EXPLANATION } from "../../constants/uiExplanations";
 
 // Room each attribute column needs, and the cancer label column, in px. Below
 // what the visible columns need, the table would scroll sideways, so the
@@ -172,18 +171,6 @@ export default function CancerComparisonTable({
                         >
                           {column.label}
                         </Typography>
-                        {column.differs ? (
-                          <Tooltip title={DIFFERS_EXPLANATION}>
-                            <Typography
-                              component="span"
-                              variant="caption"
-                              color="warning.dark"
-                              sx={{ ml: 0.5, fontWeight: 700, fontSize: "0.625rem", cursor: "help" }}
-                            >
-                              differs
-                            </Typography>
-                          </Tooltip>
-                        ) : null}
                       </Box>
                     );
                   })}

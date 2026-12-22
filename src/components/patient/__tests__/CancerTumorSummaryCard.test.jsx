@@ -140,7 +140,7 @@ describe("CancerTumorSummaryCard", () => {
           n.textContent.startsWith("Grade")
         );
         expect(gradeRow.getAttribute("data-differs")).toBe("true");
-        expect(gradeRow.textContent).toContain("differs");
+        expect(gradeRow.textContent).not.toContain("differs");
         const locationRow = [...matrix.querySelectorAll("th[scope='row']")].find((n) =>
           n.textContent.startsWith("Location")
         );
@@ -228,12 +228,12 @@ describe("CancerTumorSummaryCard", () => {
         const groups = [...table.querySelectorAll("th[scope='colgroup']")].map((n) => n.textContent);
         expect(groups).toEqual(expect.arrayContaining(["Cancer", "Tumor 1"]));
 
-        // The columns where the cancers disagree are marked.
+        // The columns where the cancers disagree carry data-differs, with no visible label.
         const gradeHead = [...table.querySelectorAll("th[scope='col']")].find((n) =>
           n.textContent.startsWith("Grade")
         );
         expect(gradeHead.getAttribute("data-differs")).toBe("true");
-        expect(gradeHead.textContent).toContain("differs");
+        expect(gradeHead.textContent).not.toContain("differs");
 
         // Values are still clickable and link to their documents.
         const gradeValue = [...rows[0].querySelectorAll("button")].find((b) => b.textContent === "3");
