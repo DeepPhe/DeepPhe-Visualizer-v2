@@ -173,6 +173,22 @@ describe("PatientDocumentsCard", () => {
     });
   });
 
+  it("leaves no empty status row under the chart when nothing is selected or hidden", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    expect(container.textContent).not.toContain("Selected:");
+    expect(container.textContent).not.toContain("Hidden:");
+    const caption = container.querySelector("[data-testid='document-timeline-range-caption']");
+    const trailing = [...caption.parentElement.children].slice(
+      [...caption.parentElement.children].indexOf(caption) + 1
+    );
+    // Only the screen-reader instructions follow the caption.
+    expect(trailing).toHaveLength(1);
+    expect(trailing[0].textContent).toContain("Click a point");
+    unmount();
+  });
+
   it("selects a document when its timeline point is clicked", () => {
     const onSelectDocument = jest.fn();
     const { container, unmount } = renderComponent(
