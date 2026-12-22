@@ -284,11 +284,14 @@ function ConceptDetailsTooltip({
                 .slice(mention.begin, mention.end)
                 .replace(/\s+/g, " ")
                 .trim();
-              const assertionState = [
-                mention.negated ? "Negated" : "Affirmed",
-                mention.uncertain ? "Uncertain" : "Certain",
-                mention.historic ? "Historic" : "Current",
-              ].join(" · ");
+              // Only the flags DeepPhe set. A flag that is not set has no name in its output.
+              const mentionFlags = [
+                mention.negated ? "Negated" : null,
+                mention.uncertain ? "Uncertain" : null,
+                mention.historic ? "Historic" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ");
 
               return (
                 <Box
@@ -298,9 +301,11 @@ function ConceptDetailsTooltip({
                   <Typography variant="caption" sx={{ display: "block", color: "inherit", fontWeight: 700 }}>
                     {`${index + 1}. ${mentionText || "Mention"} — ${mention.confidencePercent}%`}
                   </Typography>
-                  <Typography variant="caption" sx={{ display: "block", color: "inherit" }}>
-                    {assertionState}
-                  </Typography>
+                  {mentionFlags ? (
+                    <Typography variant="caption" sx={{ display: "block", color: "inherit" }}>
+                      {mentionFlags}
+                    </Typography>
+                  ) : null}
                   <Typography
                     variant="caption"
                     sx={{ display: "block", color: "inherit", opacity: 0.85, overflowWrap: "anywhere" }}
@@ -688,7 +693,7 @@ function SelectionSummary({ context }) {
     const normalized = String(value || "").trim();
     if (!normalized) return "";
     if (isUnknownValue(normalized)) {
-      return "Document type unknown (source data missing type)";
+      return "Document type unknown";
     }
     return normalized;
   };
@@ -697,7 +702,7 @@ function SelectionSummary({ context }) {
     const normalized = String(value || "").trim();
     if (!normalized) return "";
     if (isUnknownValue(normalized)) {
-      return "Episode unknown (source data not yet classified)";
+      return "Episode unknown";
     }
     return normalized;
   };

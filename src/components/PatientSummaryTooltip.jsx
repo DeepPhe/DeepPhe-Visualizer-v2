@@ -25,8 +25,20 @@ const getChipSx = (tone) => ({
   color: (theme) => getTintedTextColor(theme, theme.palette[tone].main, CHIP_TINT_OPACITY),
 });
 
+function sortByDocFreq(items) {
+  return [...(Array.isArray(items) ? items : [])].sort((leftItem, rightItem) => {
+    if ((rightItem.docFreq || 0) !== (leftItem.docFreq || 0)) {
+      return (rightItem.docFreq || 0) - (leftItem.docFreq || 0);
+    }
+    return String(leftItem.name || "").localeCompare(String(rightItem.name || ""), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+}
+
 /**
- * Summary card for one patient dot. It stays open while the pointer is on it (`onPointerInside`
+ * Summary card for one patient dot. Its headings are DeepPhe's own attribute names. It stays open while the pointer is on it (`onPointerInside`
  * tells the owner) and Escape closes it without moving the pointer or the focus (WCAG 1.4.13).
  */
 export default function PatientSummaryTooltip({
@@ -37,20 +49,8 @@ export default function PatientSummaryTooltip({
   onClose = NOOP,
   onPointerInside = NOOP,
 }) {
-  const mergedTxItems = useMemo(() => {
-    const tx = Array.isArray(summaryData?.treatments) ? summaryData.treatments : [];
-    const procedures = Array.isArray(summaryData?.procedures) ? summaryData.procedures : [];
-
-    return [...tx, ...procedures].sort((leftItem, rightItem) => {
-      if ((rightItem.docFreq || 0) !== (leftItem.docFreq || 0)) {
-        return (rightItem.docFreq || 0) - (leftItem.docFreq || 0);
-      }
-      return String(leftItem.name || "").localeCompare(String(rightItem.name || ""), undefined, {
-        numeric: true,
-        sensitivity: "base",
-      });
-    });
-  }, [summaryData?.procedures, summaryData?.treatments]);
+  const treatments = useMemo(() => sortByDocFreq(summaryData?.treatments), [summaryData?.treatments]);
+  const procedures = useMemo(() => sortByDocFreq(summaryData?.procedures), [summaryData?.procedures]);
 
   const isShown = open && Boolean(anchorEl) && Boolean(summaryData);
   useEffect(() => {
@@ -124,7 +124,7 @@ export default function PatientSummaryTooltip({
 
         {activeDxRows.length > 0 ? (
           <Box sx={{ mb: 0.9 }}>
-            <Typography sx={sectionLabelSx}>DX</Typography>
+            <Typography sx={sectionLabelSx}>Cancers</Typography>
             {activeDxRows.map((item) => (
               <Box
                 key={`${item.name}-${item.site || ""}-${item.laterality || ""}`}
@@ -166,25 +166,29 @@ export default function PatientSummaryTooltip({
 
         {biomarkersText ? (
           <Box sx={{ mb: 0.9 }}>
-            <Typography sx={sectionLabelSx}>Markers</Typography>
             <Typography variant="body2">{biomarkersText}</Typography>
           </Box>
         ) : null}
 
-        {mergedTxItems.length > 0 ? (
-          <Box sx={{ mb: 0.9 }}>
-            <Typography sx={sectionLabelSx}>Tx</Typography>
-            <Typography variant="body2">
-              {mergedTxItems
-                .map((item) => `${item.name}${item.docFreq ? ` (×${item.docFreq})` : ""}`)
-                .join(" · ")}
-            </Typography>
-          </Box>
-        ) : null}
+        {[
+          ["Treatments", treatments],
+          ["Procedures", procedures],
+        ].map(([label, items]) =>
+          items.length > 0 ? (
+            <Box key={label} sx={{ mb: 0.9 }}>
+              <Typography sx={sectionLabelSx}>{label}</Typography>
+              <Typography variant="body2">
+                {items
+                  .map((item) => `${item.name}${item.docFreq ? ` (×${item.docFreq})` : ""}`)
+                  .join(" · ")}
+              </Typography>
+            </Box>
+          ) : null
+        )}
 
         {activeFindings.length > 0 || negatedFindings.length > 0 ? (
           <Box sx={{ mb: 0.4 }}>
-            <Typography sx={sectionLabelSx}>Path</Typography>
+            <Typography sx={sectionLabelSx}>Test Results</Typography>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
               {activeFindings.map((item) => (
                 <Typography key={`active-${item.name}`} variant="body2">
@@ -195,11 +199,11 @@ export default function PatientSummaryTooltip({
                 <Chip
                   key={`negated-${item.name}`}
                   size="small"
-                  label={`${item.name}: neg ✓`}
+                  label={`${item.name}: negated`}
                   sx={{
                     height: 18,
                     fontSize: "0.62rem",
-                    ...getChipSx("success"),
+                    ...getChipSx("error"),
                   }}
                 />
               ))}
@@ -210,7 +214,7 @@ export default function PatientSummaryTooltip({
         {/* Plain text, not a disclosure: nothing in this card can be reached with the keyboard. */}
         {negatedDx.length > 0 ? (
           <Box sx={{ mt: 0.4 }}>
-            <Typography sx={sectionLabelSx}>Ruled out</Typography>
+            <Typography sx={sectionLabelSx}>Negated</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
               {negatedDx.map((item) => item.name).join(", ")}
             </Typography>

@@ -1,4 +1,4 @@
-import { buildAttributeDisplayMap, buildOmopDisplayMap, buildSummary, toDisplayName } from "../displayNames";
+import { buildAttributeDisplayMap, buildOmopDisplayMap, buildSummary, toDisplayName, rememberDeepPheText } from "../displayNames";
 
 describe("toDisplayName — explicit overrides", () => {
   it("resolves context-sensitive demographic codes by source", () => {
@@ -43,8 +43,8 @@ describe("toDisplayName — explicit overrides", () => {
 
 describe("toDisplayName — pattern handlers", () => {
   it("formats clockface positions", () => {
-    expect(toDisplayName("n_2O_qt_clockPosition")).toBe("2 o'clock");
-    expect(toDisplayName("n_2_dot_30O_qt_clockPosition")).toBe("2:30 o'clock");
+    expect(toDisplayName("n_2O_qt_clockPosition")).toBe("2 o'clock position");
+    expect(toDisplayName("n_2_dot_30O_qt_clockPosition")).toBe("2.30 o'clock position");
   });
 
   it("formats overall stage URIs", () => {
@@ -69,7 +69,7 @@ describe("toDisplayName — camelCase / URI fallback", () => {
   it("splits camelCase labels into words", () => {
     expect(toDisplayName("AxillaryLymphNode")).toBe("Axillary Lymph Node");
     expect(toDisplayName("InvasiveBreastCarcinomaOfNoSpecialType")).toBe(
-      "Invasive Breast Carcinoma Of No Special Type"
+      "Invasive Breast Carcinoma of No Special Type"
     );
   });
 
@@ -139,5 +139,22 @@ describe("buildSummary", () => {
   it("includes other attribute facets in the 'with' clause", () => {
     const summary = buildSummary(5, { "Lymph Involvement": ["AxillaryLymphNode"] });
     expect(summary).toBe("5 patients with axillary lymph node");
+  });
+});
+
+describe("toDisplayName — DeepPhe's own text", () => {
+  it("uses DeepPhe's text where splitting the class name garbles it", () => {
+    expect(toDisplayName("ABISOLiDSequencing")).toBe("ABI SOLiD Sequencing");
+    expect(toDisplayName("CytochromeP45019A1")).toBe("Cytochrome P450 19A1");
+    expect(toDisplayName("ReceptorTyrosine_sub_ProteinKinaseErbB_sub_2")).toBe(
+      "Receptor Tyrosine-Protein Kinase erbB-2"
+    );
+  });
+
+  it("learns the text from the API's value, but only when it is the same name", () => {
+    rememberDeepPheText("XYZ9A1Gene", "XYZ9A1 Gene");
+    rememberDeepPheText("SomeSite", "C50");
+    expect(toDisplayName("XYZ9A1Gene")).toBe("XYZ9A1 Gene");
+    expect(toDisplayName("SomeSite")).toBe("Some Site");
   });
 });

@@ -175,9 +175,8 @@ export function parseEventRelationTimelineTsv(tsvText) {
 }
 
 /**
- * dpheGroup -> lane group label, matching the alpha's LANE_GROUPS lookup.
- * Unmapped groups fall back to "Uncategorized" exactly as the alpha does; only
- * the four groups in LANE_GROUP_ORDER are ever drawn.
+ * The lane for a concept: its own dpheGroup. Groups outside LANE_GROUP_ORDER
+ * fall back to "Uncategorized", as in the alpha, and are not drawn.
  */
 export function resolveEventRelationLaneGroup(concept = {}) {
   const normalizedGroup = normalizeString(concept?.dpheGroup).toLowerCase();

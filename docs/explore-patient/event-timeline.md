@@ -11,12 +11,7 @@ It appears in both the embedded and the [Standalone Patient View](standalone-pat
 
 ## How the chart is organised
 
-Events are grouped into four lanes, labelled on the left with the number of marks in each:
-
-- **Finding**;
-- **Disease**;
-- **Stage, Grade**; and
-- **Treatment**.
+Events are grouped into one lane per DeepPhe **concept group** (for example, *Neoplasm*, *Pharmacologic Substance* or *Intervention or Procedure*), labelled on the left with the number of marks in each. Only groups that have events are shown.
 
 The Improved view bands alternate lanes, so a mark reads against its own lane rather than blending into the next.
 
@@ -100,6 +95,6 @@ no matching events, the Showing control remains available to return to all event
 
 :::note
 
-The timeline draws only the four lanes above. A concept whose type falls outside them is not plotted, and the panel says how many were left out.
+Some concept groups, such as body parts, have no lane. Their concepts are not plotted, and the panel says how many were left out.
 
 :::

@@ -102,7 +102,7 @@ export default function CancerComparisonMatrix({
                     data-testid="cancer-documented-count"
                     sx={{ cursor: "help", borderBottom: "1px dotted", borderColor: "text.disabled" }}
                   >
-                    {`${column.documentedCount}/${column.fieldCount} documented`}
+                    {`${column.documentedCount}/${column.fieldCount} extracted`}
                   </Typography>
                 </Tooltip>
               </Box>

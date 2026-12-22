@@ -4,7 +4,7 @@ import { Box, Typography } from "@mui/material";
 import { getFactLabel } from "../../controllers/cancerComparison";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 
-const UNDOCUMENTED_TITLE = "Not documented in this patient's notes";
+const UNDOCUMENTED_TITLE = "DeepPhe extracted no value";
 
 // A plain button, not an MUI one: these are values with an affordance, not
 // inputs, and the matrix renders one per cell on a panel that re-renders with
@@ -34,8 +34,8 @@ export const valueButtonSx = (isActive) => ({
 
 /**
  * One value in a cancer comparison: its facts as clickable buttons (selecting
- * one links it to the documents that mention it), a muted dash when nothing is
- * documented.
+ * one links it to the documents that mention it), a muted dash when DeepPhe
+ * extracted no value.
  */
 export default function CancerFactCell({ cell, activeFactId, onFactSelect }) {
   if (cell.isUnknown) {
@@ -45,7 +45,7 @@ export default function CancerFactCell({ cell, activeFactId, onFactSelect }) {
         variant="body2"
         color="text.disabled"
         title={UNDOCUMENTED_TITLE}
-        aria-label="Not documented"
+        aria-label="No value extracted"
         sx={PATIENT_VIEW_TYPE.value}
       >
         —
