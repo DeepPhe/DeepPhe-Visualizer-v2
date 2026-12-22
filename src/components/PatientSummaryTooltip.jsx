@@ -1,6 +1,8 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Box, Chip, Paper, Popper, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import { getTintedTextColor } from "../utils/colorContrast";
 
 const NOOP = () => {};
 
@@ -17,11 +19,23 @@ function joinNames(items = []) {
   return items.map((item) => item.name).filter(Boolean).join(" \u00b7 ");
 }
 
+const CHIP_TINT_OPACITY = 0.16;
+const getChipSx = (tone) => ({
+  bgcolor: (theme) => alpha(theme.palette[tone].main, CHIP_TINT_OPACITY),
+  color: (theme) => getTintedTextColor(theme, theme.palette[tone].main, CHIP_TINT_OPACITY),
+});
+
+/**
+ * Summary card for one patient dot. It stays open while the pointer is on it (`onPointerInside`
+ * tells the owner) and Escape closes it without moving the pointer or the focus (WCAG 1.4.13).
+ */
 export default function PatientSummaryTooltip({
+  id = undefined,
   open = false,
   anchorEl = null,
   summaryData = null,
   onClose = NOOP,
+  onPointerInside = NOOP,
 }) {
   const mergedTxItems = useMemo(() => {
     const tx = Array.isArray(summaryData?.treatments) ? summaryData.treatments : [];
@@ -37,6 +51,22 @@ export default function PatientSummaryTooltip({
       });
     });
   }, [summaryData?.procedures, summaryData?.treatments]);
+
+  const isShown = open && Boolean(anchorEl) && Boolean(summaryData);
+  useEffect(() => {
+    if (!isShown) {
+      return undefined;
+    }
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        // Only the card closes, not the dialog or drawer it is over.
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
+  }, [isShown, onClose]);
 
   if (!summaryData) {
     return null;
@@ -60,9 +90,12 @@ export default function PatientSummaryTooltip({
 
   return (
     <Popper
-      open={open && Boolean(anchorEl)}
+      id={id}
+      role="tooltip"
+      open={isShown}
       anchorEl={anchorEl}
       placement="bottom-start"
+      onMouseEnter={onPointerInside}
       onMouseLeave={onClose}
       modifiers={[{ name: "offset", options: { offset: [0, 8] } }]}
       // Portaled to <body> with no z-index of its own, the card would sit under
@@ -72,8 +105,9 @@ export default function PatientSummaryTooltip({
       <Paper
         elevation={8}
         sx={{
-          width: "min(420px, 25vw)",
-          maxWidth: "min(420px, 25vw)",
+          // At least 280 px, so it can still be read on a phone or zoomed in.
+          width: "clamp(280px, 25vw, 420px)",
+          maxWidth: "calc(100vw - 24px)",
           maxHeight: "50vh",
           overflowY: "auto",
           p: 1,
@@ -109,8 +143,7 @@ export default function PatientSummaryTooltip({
                       height: 16,
                       fontSize: "0.62rem",
                       fontStyle: "italic",
-                      bgcolor: "rgba(245, 158, 11, 0.16)",
-                      color: "warning.light",
+                      ...getChipSx("warning"),
                     }}
                   />
                 ) : null}
@@ -166,8 +199,7 @@ export default function PatientSummaryTooltip({
                   sx={{
                     height: 18,
                     fontSize: "0.62rem",
-                    bgcolor: "rgba(34, 197, 94, 0.18)",
-                    color: "success.light",
+                    ...getChipSx("success"),
                   }}
                 />
               ))}
@@ -175,24 +207,11 @@ export default function PatientSummaryTooltip({
           </Box>
         ) : null}
 
+        {/* Plain text, not a disclosure: nothing in this card can be reached with the keyboard. */}
         {negatedDx.length > 0 ? (
-          <Box
-            component="details"
-            sx={{
-              mt: 0.4,
-              color: "text.secondary",
-              "& > summary": {
-                cursor: "pointer",
-                fontSize: "0.75rem",
-                listStyle: "none",
-              },
-              "& > summary::-webkit-details-marker": {
-                display: "none",
-              },
-            }}
-          >
-            <Box component="summary">Ruled out</Box>
-            <Typography variant="caption" sx={{ display: "block", mt: 0.4 }}>
+          <Box sx={{ mt: 0.4 }}>
+            <Typography sx={sectionLabelSx}>Ruled out</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
               {negatedDx.map((item) => item.name).join(", ")}
             </Typography>
           </Box>
@@ -203,6 +222,7 @@ export default function PatientSummaryTooltip({
 }
 
 PatientSummaryTooltip.propTypes = {
+  id: PropTypes.string,
   open: PropTypes.bool,
   anchorEl: PropTypes.oneOfType([
     PropTypes.shape({
@@ -241,4 +261,5 @@ PatientSummaryTooltip.propTypes = {
     negatedFindings: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string })),
   }),
   onClose: PropTypes.func,
+  onPointerInside: PropTypes.func,
 };

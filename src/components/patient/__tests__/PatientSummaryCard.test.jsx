@@ -252,7 +252,8 @@ describe("PatientSummaryCard", () => {
     );
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.getAttribute("aria-controls")).toBe("summary-panel-body");
+    // The body is not on the page now, so nothing may point at it.
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
     // Body + confidence slider are gone while collapsed.
     expect(container.querySelector('[data-testid="patient-summary-card-scroll"]')).toBeNull();
     expect(container.querySelector('input[type="range"]')).toBeNull();

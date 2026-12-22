@@ -75,8 +75,8 @@ const findToggle = (container, sectionId, index = 0) =>
   findSection(container, sectionId).querySelectorAll(".filter-set-header button")[index];
 const cardTitles = (container) =>
   Array.from(container.querySelectorAll(".filter-card"))
-    .map((card) => card.querySelector('button[aria-label^="Open "]')?.getAttribute("aria-label"))
-    .map((label) => String(label || "").replace(/^Open (.*?)( concept)? filter$/, "$1"));
+    .map((card) => card.querySelector('button[aria-label$="filter"]')?.getAttribute("aria-label"))
+    .map((label) => String(label || "").replace(/^(.*) (?:Details|\d+ selected), open (?:concept )?filter$/, "$1"));
 const latestChartProps = (title) =>
   [...mockHorizontalBarFilter.mock.calls]
     .reverse()

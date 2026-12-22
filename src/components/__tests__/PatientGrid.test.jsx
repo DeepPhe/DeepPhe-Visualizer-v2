@@ -66,6 +66,64 @@ const baseRow = {
   _raw: {},
 };
 
+describe("PatientGrid accessibility", () => {
+  const click = (element) => act(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const setSearch = (input, value) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+  it("resizes a column with single clicks from the Columns panel, which is not a menu", () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    const button = container.querySelector('button[aria-haspopup="dialog"]');
+    expect(button.getAttribute("aria-label").startsWith(button.textContent)).toBe(true);
+    click(button);
+
+    const panel = document.querySelector('[data-testid="patient-grid-columns-popover"]');
+    expect(panel.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThan(0);
+    expect(panel.closest('[role="menu"]')).toBeNull();
+    expect(panel.querySelector('[role="menu"], [role="menuitem"]')).toBeNull();
+
+    const readWidth = () =>
+      Number(container.querySelector('th[data-column-id="patientId"]').getAttribute("data-column-size"));
+    click(panel.querySelector('button[aria-label="Wider Patient ID column"]'));
+    expect(readWidth()).toBe(240);
+    click(panel.querySelector('button[aria-label="Narrower Patient ID column"]'));
+    click(panel.querySelector('button[aria-label="Narrower Patient ID column"]'));
+    expect(readWidth()).toBe(160);
+    unmount();
+  });
+
+  it("gives the resize handles a real upper limit", () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    expect(
+      container
+        .querySelector('[data-testid="patient-grid-column-resizer-patientId"]')
+        .getAttribute("aria-valuemax")
+    ).toBe("1000");
+    unmount();
+  });
+
+  it("announces search results in the drawer's table, which has no visible count", () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded compactHeader data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    const status = container.querySelector('[data-testid="patient-grid-status"]');
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent).toBe("Showing 1 of 1 patients.");
+    setSearch(container.querySelector('input[aria-label="Search loaded patient page"]'), "zzz");
+    // The same element, or a screen reader would not announce the change.
+    expect(container.querySelector('[data-testid="patient-grid-status"]')).toBe(status);
+    expect(status.textContent).toBe("No patients match your search.");
+    unmount();
+  });
+});
+
 describe("PatientGrid column sizing", () => {
   it("shows the document count column", () => {
     const { container, unmount } = renderComponent(
@@ -153,7 +211,7 @@ describe("PatientGrid column sizing", () => {
 
     expect(container.querySelector('input[placeholder="Search current page…"]')).not.toBeNull();
     expect(container.querySelector('input[aria-label="Search loaded patient page"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Export current patient page to CSV"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Export page of patients to CSV"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Sort Patient ID on current page"]')).not.toBeNull();
     expect(container.textContent).toContain("Search, sort, and export apply to this loaded page.");
     expect(container.querySelector('tbody td[data-column-id="expand"]')?.getAttribute("data-pinned-column")).toBe(
@@ -318,7 +376,7 @@ describe("PatientGrid detail panel long lists", () => {
     expect(container.textContent).toContain("Laterality: Left");
     expect(container.querySelector('[role="group"][aria-label^="Laterality"]')).toBeNull();
 
-    const toggle = container.querySelector('button[aria-label="Show 3 more Treatments"]');
+    const toggle = container.querySelector('button[aria-label="3 more Treatments"]');
     expect(toggle).not.toBeNull();
     expect(toggle.textContent).toBe("+ 3 more");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -360,7 +418,7 @@ describe("PatientGrid detail panel long lists", () => {
     const toggle = await (async () => {
       let found = null;
       await waitFor(() => {
-        found = container.querySelector('button[aria-label="Show 2 more findings in Finding"]');
+        found = container.querySelector('button[aria-label="2 more findings in Finding"]');
         expect(found).not.toBeNull();
       });
       return found;

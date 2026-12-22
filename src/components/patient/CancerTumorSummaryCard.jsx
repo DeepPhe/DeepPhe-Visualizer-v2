@@ -19,6 +19,7 @@ import CancerComparisonTable from "./CancerComparisonTable";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import { getReadableTextColor } from "../../utils/colorContrast";
 import { describeCancerCount, describeDifferingCount } from "../../constants/uiExplanations";
 
 const SUMMARY_CATEGORY_PRIORITY = [
@@ -50,7 +51,7 @@ function FactBadge({ fact, onSelect = undefined, isActive = false }) {
         minWidth: 0,
         px: 0.8,
         py: 0,
-        minHeight: 18,
+        minHeight: 24,
         lineHeight: 1.05,
         textTransform: "none",
         fontSize: "0.68rem",
@@ -335,7 +336,7 @@ export default function CancerTumorSummaryCard({
           >
             <Typography
               variant="subtitle1"
-              component="span"
+              component="h2"
               sx={{
                 fontWeight: 800,
                 fontSize: "0.95rem",
@@ -370,7 +371,10 @@ export default function CancerTumorSummaryCard({
                   fontWeight: 600,
                   lineHeight: 1.15,
                   bgcolor: "info.main",
-                  color: "#fff",
+                  color: (theme) =>
+                    getReadableTextColor(theme.palette.info.main, {
+                      candidates: [theme.palette.info.contrastText],
+                    }),
                 }}
               >
                 {normalizedCancers.length} cancer{normalizedCancers.length !== 1 ? "s" : ""}
@@ -492,6 +496,7 @@ export default function CancerTumorSummaryCard({
                   >
                     <Tooltip title={`Full ID: ${cancer.title}`} placement="top-start">
                       <Typography
+                        component="h3"
                         variant="subtitle2"
                         sx={{
                           fontWeight: 800,
@@ -617,7 +622,7 @@ export default function CancerTumorSummaryCard({
                 }}
               >
                 <Stack spacing={0.6}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
                     Details
                   </Typography>
                   <Typography variant="body2">

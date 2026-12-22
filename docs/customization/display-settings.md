@@ -7,21 +7,11 @@ sidebar_label: Display settings
 
 The toolbar's display controls change how the Cohort Explorer looks. **None of them change your filters or the cohort.**
 
-![The toolbar display controls: font size, high contrast, reduced motion, and bars behind dots](../assets/screenshots/end-user/display-controls.png)
-
 ![The toolbar's Theme menu open, showing Standard, Obsidian, Vapor, and Theme Builder](../assets/screenshots/end-user/display-settings.png)
 
-## Font size
+## Accessibility
 
-Use the **−** and **+** controls beside **Aa** to make the interface smaller or larger.
-
-## High contrast
-
-Select the **High contrast** control to strengthen foreground and boundary contrast. Select it again to return to the theme's standard contrast.
-
-## Reduced motion
-
-Select **Reduced motion** to minimize animation and transitions. The application also respects your operating system's reduced-motion preference.
+Select **Accessibility** in the toolbar for text size, high contrast and reduced motion. See [Accessibility](accessibility.md).
 
 ## Bars behind dots
 
@@ -35,4 +25,4 @@ Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open
 
 ## What is remembered
 
-Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **font size**, **high contrast**, **reduced motion**, and **bars behind dots**.
+Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, and **bars behind dots**.

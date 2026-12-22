@@ -26,7 +26,8 @@ export default function SectionCollapseToggle({
         size="small"
         aria-label={actionLabel}
         aria-expanded={expanded}
-        aria-controls={panelId}
+        // The body is only on the page while it is open.
+        aria-controls={expanded ? panelId : undefined}
         onClick={() => onToggle?.()}
       >
         {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}

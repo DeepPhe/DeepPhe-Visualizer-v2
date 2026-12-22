@@ -64,4 +64,4 @@ Age may be offered as ranges for easier selection. When the query runs, a select
 - clears the search in the [Filter Details dialog](filter-details.md); and
 - closes the Filter Details dialog if it is open.
 
-Reset filters returns the Explorer to its unfiltered state. It does **not** change your theme, font size, or other display preferences.
+Reset filters returns the Explorer to its unfiltered state. It does **not** change your theme, text size, or other display preferences.

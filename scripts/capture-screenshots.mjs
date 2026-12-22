@@ -225,10 +225,10 @@ async function withCapture(page, config) {
   }
 }
 
-// Filter cards are `.filter-card` papers identified by their "Open <name> filter"
+// Filter cards are `.filter-card` papers identified by their "<name> Details, open filter"
 // button, not by a heading element.
 function filterCardLocator(page, title) {
-  return page.locator(`.filter-card:has(button[aria-label="Open ${title} filter"])`).first();
+  return page.locator(`.filter-card:has(button[aria-label^="${title} "][aria-label$="filter"])`).first();
 }
 
 async function captureFilterCard(page, file, filterName) {
@@ -360,7 +360,7 @@ async function capturePatientDetailsSeries(page) {
     target: "Patient Details column chooser menu",
     fallbackFullPage: false,
     run: async () => {
-      const columnButton = page.getByLabel("Toggle visible patient columns").first();
+      const columnButton = page.getByRole("button", { name: /^Columns \d/ }).first();
       const hasButton = await waitForLocator(columnButton, 5000);
       if (!hasButton) {
         throw new Error("Column chooser button not found");
@@ -372,7 +372,7 @@ async function capturePatientDetailsSeries(page) {
         throw new Error("Column chooser menu did not open");
       }
 
-      const menu = page.locator("[role='menu']").first();
+      const menu = page.getByTestId("patient-grid-columns-popover").first();
       await captureLocatorOrFallback(page, menu, "23-patient-details-column-menu.png", false);
       await page.keyboard.press("Escape").catch(() => {});
     },
@@ -878,7 +878,7 @@ async function scrollElementClearOfDrawer(page, locator, topMargin = 120) {
 // Open the most recent document of a given type from the patient timeline.
 // Points are rendered in date order, so the last match is the latest one.
 async function selectLatestTimelineDocument(page, typeLabel) {
-  const points = page.locator(`circle[aria-label*="Type ${typeLabel}."]`);
+  const points = page.locator(`.patient-timeline-point[aria-label*="Type ${typeLabel}."]`);
   const count = await points.count();
   if (count === 0) {
     throw new Error(`No "${typeLabel}" points on the document timeline`);
@@ -1132,9 +1132,9 @@ async function captureGuidedExerciseSecondPatient(page) {
 // locator (matching rows visible) without selecting anything, so the caller can
 // both capture the search state and then select a value.
 async function openFilterDialogAndSearch(page, filterName, searchTerm) {
-  const openButton = page.locator(`button[aria-label="Open ${filterName} filter"]`).first();
+  const openButton = page.locator(`button[aria-label^="${filterName} "][aria-label$="open filter"]`).first();
   if (!(await waitForLocator(openButton, 8000))) {
-    throw new Error(`"Open ${filterName} filter" button not found`);
+    throw new Error(`Details button of the ${filterName} card not found`);
   }
   await openButton.scrollIntoViewIfNeeded().catch(() => {});
   await openButton.click();
@@ -1162,9 +1162,9 @@ async function openFilterDialogAndSearch(page, filterName, searchTerm) {
 // scrollable list and clearly dims unavailable values, where the compact card
 // clips its fourth row once values render as (taller) patient-dot rows.
 async function openFilterDialog(page, filterName) {
-  const openButton = page.locator(`button[aria-label="Open ${filterName} filter"]`).first();
+  const openButton = page.locator(`button[aria-label^="${filterName} "][aria-label$="open filter"]`).first();
   if (!(await waitForLocator(openButton, 8000))) {
-    throw new Error(`"Open ${filterName} filter" button not found`);
+    throw new Error(`Details button of the ${filterName} card not found`);
   }
   await openButton.scrollIntoViewIfNeeded().catch(() => {});
   await openButton.click();
@@ -1424,24 +1424,28 @@ async function captureCollapsedDateTimeline(page) {
   });
 }
 
-// Toolbar display controls: font size, high contrast, reduced motion, and the
-// bars-behind-dots toggle sit in one row. Capture the row as a single figure.
+// The Accessibility panel, opened from the toolbar: text size, high contrast,
+// reduced motion, conformance and links.
 async function captureDisplayControls(page) {
   await withCapture(page, {
     file: "48-display-controls.png",
     route: "/",
-    target: "Toolbar display controls (font size, contrast, motion, bars behind dots)",
+    target: "Accessibility panel (text size, contrast, motion, conformance)",
     optional: true,
     run: async () => {
-      const fontGroup = page.locator('[role="group"][aria-label="Font size"]').first();
-      if (!(await waitForLocator(fontGroup, 6000))) {
-        throw new Error("Font size control group not found in the toolbar");
+      const menuButton = page.getByTestId("accessibility-menu-button").first();
+      if (!(await waitForLocator(menuButton, 6000))) {
+        throw new Error("Accessibility button not found in the toolbar");
       }
-      // The controls share one flex row — capture that row (the group's parent).
-      const controlsRow = fontGroup.locator("xpath=..");
-      await controlsRow.scrollIntoViewIfNeeded().catch(() => {});
+      await menuButton.click();
+      const panel = page.getByRole("dialog", { name: "Accessibility" });
+      if (!(await waitForLocator(panel, 6000))) {
+        throw new Error("Accessibility panel did not open");
+      }
       await sleep(300);
-      await captureLocatorOrFallback(page, controlsRow, "48-display-controls.png", false);
+      await captureLocatorOrFallback(page, panel, "48-display-controls.png", false);
+      await page.keyboard.press("Escape");
+      await panel.waitFor({ state: "hidden", timeout: 6000 }).catch(() => {});
     },
   });
 }
@@ -1474,7 +1478,7 @@ async function captureBarsBehindDots(page) {
   });
 }
 
-// Filter details dialog: opened from a filter card's "Open <name> filter" button.
+// Filter details dialog: opened from a filter card's Details button.
 // Shows the in-dialog search, sort, and value-selection controls.
 async function captureFilterDetailDialog(page) {
   await withCapture(page, {
@@ -1483,9 +1487,9 @@ async function captureFilterDetailDialog(page) {
     target: "Filter details dialog (search / sort / select values)",
     optional: true,
     run: async () => {
-      const openButton = page.locator('button[aria-label="Open Age at Dx filter"]').first();
+      const openButton = page.locator('button[aria-label^="Age at Dx "][aria-label$="open filter"]').first();
       if (!(await waitForLocator(openButton, 6000))) {
-        throw new Error("Filter card 'Open Age at Dx filter' button not found");
+        throw new Error("Details button of the Age at Dx card not found");
       }
       await openButton.scrollIntoViewIfNeeded().catch(() => {});
       await openButton.click();
@@ -1709,7 +1713,7 @@ async function run() {
     await captureFilterCard(page, "09-filter-age-at-dx.png", "Age at Dx");
     // Bars-behind-dots display toggle: enable it, capture the effect, restore.
     await captureBarsBehindDots(page);
-    // Toolbar display controls (font size, high contrast, reduced motion, bars behind dots).
+    // The Accessibility panel (text size, high contrast, reduced motion).
     await captureDisplayControls(page);
     // The filter details dialog opened from a filter card.
     await captureFilterDetailDialog(page);

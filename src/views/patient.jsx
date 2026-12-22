@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -13,6 +13,8 @@ import {
 import { ThemeProvider } from "@mui/material/styles";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import AccessibilityMenu from "../components/AccessibilityMenu";
+import ReducedMotionStyles from "../components/ReducedMotionStyles";
 import PatientSearchForm from "../components/patient/PatientSearchForm";
 import PatientDemographicsCard from "../components/patient/PatientDemographicsCard";
 import CancerTumorSummaryCard from "../components/patient/CancerTumorSummaryCard";
@@ -27,6 +29,8 @@ import {
   loadRandomPatientId,
 } from "../controllers/patient";
 import { shouldShowEventRelationTimeline } from "../controllers/eventRelationTimeline";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useFilterPagePreferences } from "../hooks/useFilterPagePreferences";
 import { usePatientData } from "../hooks/usePatientData";
 import { findDocumentIdsForConceptIds } from "../utils/patientView/documentMentions";
 import { resolveFactSelection } from "../utils/patientView/factLinking";
@@ -34,6 +38,8 @@ import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import { getThemeByKey } from "../themes";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getSummaryDetailSections } from "../controllers/patientSummary";
+import { isRealDataDeployment } from "../config";
+import { applyHighContrast } from "./filters/filterAppearance";
 
 const DEFAULT_THEME_KEY = "govuk";
 
@@ -222,7 +228,12 @@ export default function PatientView() {
     [cancerSummary]
   );
 
-  const activeTheme = useMemo(() => getThemeByKey(DEFAULT_THEME_KEY), []);
+  const { highContrast, reducedMotion, toggleHighContrast, toggleReducedMotion } =
+    useFilterPagePreferences();
+  const activeTheme = useMemo(() => {
+    const theme = getThemeByKey(DEFAULT_THEME_KEY);
+    return highContrast ? applyHighContrast(theme) : theme;
+  }, [highContrast]);
   const activeErrorMessage = validationMessage || errorMessage;
 
   const selectedDocument = useMemo(() => {
@@ -437,6 +448,22 @@ export default function PatientView() {
     [timelineData]
   );
 
+  // Closing the document that opened by itself has no button to give the focus back to, which drops
+  // it to the top of the page. Then it goes to the line that names the patient (WCAG 2.4.3).
+  const loadedPatientRef = useRef(null);
+  const wasDocumentOpenRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = wasDocumentOpenRef.current;
+    wasDocumentOpenRef.current = isDocumentDrawerOpen;
+    const activeElement = document.activeElement;
+    // Still inside the closing drawer means it had nowhere to give the focus back to.
+    const isFocusLost =
+      !activeElement || activeElement === document.body || Boolean(activeElement.closest('[role="dialog"]'));
+    if (wasOpen && !isDocumentDrawerOpen && isFocusLost) {
+      loadedPatientRef.current?.focus();
+    }
+  }, [isDocumentDrawerOpen]);
+
   const handleCloseDocument = useCallback(() => {
     // Keep the current report available to the event timeline after dismissal.
     setIsDocumentDrawerOpen(false);
@@ -588,9 +615,18 @@ export default function PatientView() {
     }
   };
 
+  // A patient ID may be identifying, and tab titles end up in browser history, so builds with real
+  // patient data leave it out.
+  useDocumentTitle(
+    loadedPatientId && patientData && !isRealDataDeployment()
+      ? `${loadedPatientId}, Patient View`
+      : "Patient View"
+  );
+
   return (
     <ThemeProvider theme={activeTheme}>
       <CssBaseline />
+      <ReducedMotionStyles forced={reducedMotion} />
       <Box
         component="main"
         aria-labelledby="patient-page-title"
@@ -637,6 +673,12 @@ export default function PatientView() {
 
               <Stack direction="row" spacing={1.25} alignItems="center">
                 {isLoading ? <CircularProgress size={20} aria-label="Loading patient" /> : null}
+                <AccessibilityMenu
+                  highContrast={highContrast}
+                  onToggleHighContrast={toggleHighContrast}
+                  reducedMotion={reducedMotion}
+                  onToggleReducedMotion={toggleReducedMotion}
+                />
               </Stack>
             </Stack>
           </Paper>
@@ -654,7 +696,13 @@ export default function PatientView() {
 
           {loadedPatientId && patientData ? (
             <Stack spacing={1.5}>
-              <Typography variant="body2" color="text.secondary">
+              <Typography
+                ref={loadedPatientRef}
+                tabIndex={-1}
+                variant="body2"
+                color="text.secondary"
+                sx={{ outline: "none" }}
+              >
                 Loaded patient: <strong>{loadedPatientId}</strong>
               </Typography>
               <Typography

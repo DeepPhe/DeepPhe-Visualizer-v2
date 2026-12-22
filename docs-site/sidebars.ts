@@ -72,7 +72,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Reference',
       collapsed: true,
-      items: ['reference/filter-categories', 'reference/troubleshooting'],
+      items: ['reference/filter-categories', 'reference/troubleshooting', 'reference/wcag-2.2-audit'],
     },
     'printable-guide',
     {

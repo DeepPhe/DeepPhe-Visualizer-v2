@@ -21,8 +21,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Selected Patients drawer**: the mouse wheel did nothing over the table at normal size,
   so an expanded patient summary could not be scrolled to the end
+- **Unknown patient ID**: the Patient View now says that no patient was found. Before, it
+  showed an empty patient under the ID you typed
+- **Accessibility (WCAG 2.2 AA audit)**:
+  - Keyboard: the focused control is no longer hidden behind the toolbar, the drawer or the
+    Feedback button, and the focus is no longer lost when a patient tab opens or closes or
+    when the first document closes. The Cohort Explorer starts with a skip link
+  - Zoom: at 400% the toolbar scrolls away and filter cards stack in one column
+  - Patient Document Timeline: each episode has its own marker shape as well as a color, and
+    screen readers can reach the documents and sliders in the chart
+  - Contrast: small labels in the patient views and the Event Timeline's bars are darker, or
+    lighter in the dark themes
+  - Patient table: the **Columns** button opens a panel with **−** and **+** buttons that
+    resize each column, and an empty search is announced. The Document Viewer's concept
+    column has the same two buttons
+  - Section titles are headings, every page has its own title, button names match their
+    visible text, and small buttons are at least 24 pixels tall
+  - Patient dots: the patient summary also opens with the keyboard, stays open while the
+    pointer is on it and closes with **Escape**. Dots are drawn at full strength
+  - Filter values: values that can't be chosen are still announced as buttons, and the
+    expand arrows are 24 pixels wide
+  - The Cohort Explorer links to the standalone Patient View
 
 ### Added
+- **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
+  View: text size (filter cards only), high contrast and reduced motion, the WCAG
+  conformance status, and links to the Accessibility Statement and to report a problem
+  (no report link in real-data builds). The Patient View now follows the saved high
+  contrast and reduced motion settings
 - **Filter page**: a "Unit of analysis: Patient" label beside the patient count, with an
   explanation on hover and focus and for screen readers
 - **Document Viewer**: selecting a concept outlines its mentions and chip in black
@@ -88,6 +114,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a
+  full audit (43 of 55 criteria met, 1 not met, 11 that do not apply), and says how to
+  report a problem in place of a blank email address
 - **Filter bars match their counts once there is a selection.** For a count such
   as 20/500, the solid bar is now the 20 selected patients, in front of an
   outlined bar for all 500 with the value. Before, the solid bar showed the 500

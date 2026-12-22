@@ -53,6 +53,21 @@ describe("FiltersToolbar unit of analysis label", () => {
     unmount();
   });
 
+  it("puts the patient count in the status region as text, in the same element as it changes", () => {
+    const props = { hasActiveFilters: true, totalPatientCount: 500 };
+    const { container, unmount } = render(<FiltersToolbar {...props} selectedPatientCount={24} />);
+    const status = container.querySelector('[data-testid="patient-count-status"]');
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent).toMatch(/24.*500/);
+    unmount();
+  });
+
+  it("links to the Patient View", () => {
+    const { container, unmount } = render(<FiltersToolbar hasActiveFilters={false} totalPatientCount={500} />);
+    expect(container.querySelector('nav a[href="/patient"]').textContent).toBe("Patient View");
+    unmount();
+  });
+
   it("sits outside the live patient-count status region", () => {
     const { container, unmount } = render(<FiltersToolbar hasActiveFilters totalPatientCount={500} selectedPatientCount={24} />);
     const label = container.querySelector('[data-testid="unit-of-analysis-label"]');

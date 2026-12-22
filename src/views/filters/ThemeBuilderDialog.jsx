@@ -144,6 +144,7 @@ export default function ThemeBuilderDialog({
                             size="small"
                             onClick={() => onEntryChange(entry, entry.defaultValue)}
                             disabled={!hasEntryOverride}
+                            aria-label={`Reset ${entry.pathLabel}`}
                           >
                             Reset
                           </Button>

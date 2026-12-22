@@ -54,6 +54,10 @@ import {
   estimateCardHeight,
   snapCardHeightToWholeRows,
 } from "./filterLayout";
+import ReducedMotionStyles from "../components/ReducedMotionStyles";
+import SkipLink from "../components/SkipLink";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { DOCK_SCROLL_PADDING_STYLES } from "../hooks/useStickyTopOffset";
 import ThemeProvider from "./filters/StableThemeProvider";
 import FilterSectionCard from "./filters/FilterSectionCard";
 import FilterDetailModal from "./filters/FilterDetailModal";
@@ -255,34 +259,9 @@ function toMasonryDefaultHeight(estimatedColumnHeightPx, fallbackPx = 240) {
   return numeric > 0 ? numeric : fallbackPx;
 }
 
-const REDUCED_MOTION_STYLES = (
-  <GlobalStyles
-    styles={{
-      "@media (prefers-reduced-motion: reduce)": {
-        "*, *::before, *::after": {
-          transitionDuration: "0.01ms !important",
-          animationDuration: "0.01ms !important",
-          animationIterationCount: "1 !important",
-        },
-      },
-    }}
-  />
-);
-
-const TOGGLED_REDUCED_MOTION_STYLES = (
-  <GlobalStyles
-    styles={{
-      "*, *::before, *::after": {
-        transitionDuration: "0.01ms !important",
-        animationDuration: "0.01ms !important",
-        animationIterationCount: "1 !important",
-      },
-    }}
-  />
-);
-
 function FiltersViewContent() {
   countRender("body");
+  useDocumentTitle("Patient Cohort Explorer");
   const {
     themeKey,
     fontScale,
@@ -3184,7 +3163,11 @@ function FiltersViewContent() {
     const sectionHasOversizedCards = classNames.some(
       (className) => (Number(earlyRowCountByClass[className]) || 0) > OVERSIZED_ROW_THRESHOLD
     );
-    const resolvedSectionMaxColumns = sectionHasOversizedCards
+    // On a phone-sized or 400%-zoomed window there is no room for a column per long card: the
+    // cards would be too narrow to show their counts (WCAG 1.4.10).
+    const resolvedSectionMaxColumns = !isSmUp
+      ? resolvedLayoutColumnCap
+      : sectionHasOversizedCards
       ? Math.max(resolvedLayoutColumnCap, classNames.length)
       : !isCompactPlusDensity
         ? Math.max(1, classNames.length)
@@ -4143,8 +4126,9 @@ function FiltersViewContent() {
   return (
     <ThemeProvider theme={activeTheme}>
       <CssBaseline />
-      {REDUCED_MOTION_STYLES}
-      {reducedMotion ? TOGGLED_REDUCED_MOTION_STYLES : null}
+      <GlobalStyles styles={DOCK_SCROLL_PADDING_STYLES} />
+      <ReducedMotionStyles forced={reducedMotion} />
+      <SkipLink targetId="filters-content">Skip to filters</SkipLink>
       <Box
         sx={{
           minHeight: "100vh",
@@ -4211,20 +4195,6 @@ function FiltersViewContent() {
                   size={48}
                   thickness={4}
                   aria-hidden="true"
-                  sx={{
-                    // A loading spinner is essential feedback — a frozen one
-                    // reads as "hung" — so keep it spinning even when the app's
-                    // global reduced-motion reset flattens animation on every
-                    // element. That reset targets the universal selector, so
-                    // these class-scoped !important rules win on specificity.
-                    // No-ops when reduced motion is off (MUI's own values match).
-                    animationDuration: "1.4s !important",
-                    animationIterationCount: "infinite !important",
-                    "& .MuiCircularProgress-circle": {
-                      animationDuration: "1.4s !important",
-                      animationIterationCount: "infinite !important",
-                    },
-                  }}
                 />
                 <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
                   Loading filters…
@@ -4240,7 +4210,15 @@ function FiltersViewContent() {
                 loading indicator is up means the column count is already
                 resolved when the sections mount, so they never reflow from a
                 width-0 first paint into the measured layout. */}
-            <Box ref={registerFilterArea} sx={{ width: "100%", minWidth: 0 }}>
+            <Box
+              ref={registerFilterArea}
+              id="filters-content"
+              tabIndex={-1}
+              // The maximized drawer covers the filters, so they leave the Tab order until it
+              // is back to its normal size. React 18 passes only the string form of `inert`.
+              inert={isPatientGridDockVisible && isPatientGridDockMaximized ? "" : undefined}
+              sx={{ width: "100%", minWidth: 0, outline: "none" }}
+            >
             {canRenderFilterSections ? (
               filterSectionsForDisplay.length > 0 ? (
                 <Masonry

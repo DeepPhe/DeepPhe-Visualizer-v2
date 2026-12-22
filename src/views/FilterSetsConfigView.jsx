@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
+import useDocumentTitle from "../hooks/useDocumentTitle";
 import {
   Accordion,
   AccordionDetails,
@@ -146,6 +147,7 @@ function FilterEntryRow({ filterEntry, onToggleEnabled }) {
 }
 
 export default function FilterSetsConfigView() {
+  useDocumentTitle("Filter Sets Config");
   const [themeKey, setThemeKey] = useState(getInitialThemeKey);
   const [workingFilterSets, setWorkingFilterSets] = useState(() => cloneFilterSets(FILTER_SETS));
 

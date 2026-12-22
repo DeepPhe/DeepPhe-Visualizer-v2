@@ -25,18 +25,16 @@ Beside the title, a running count tells you the size of your cohort:
 | Control | What it does | Changes the cohort? |
 | --- | --- | --- |
 | **Home** | Returns to the landing page, with links to the Cohort Explorer, the standalone Patient View, and the Accessibility Statement. | No |
-| **Aa −  /  +** | Decreases or increases the interface font size. | No |
-| **High contrast** | Strengthens foreground and boundary contrast. | No |
-| **Reduced motion** | Minimizes animation and transitions. | No |
 | **Bars behind dots** | Adds a faint proportional bar behind [patient dots](patient-dots.md) while keeping the dots dominant. | No |
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
 | **Theme** | Chooses a supplied theme (**Standard**, **Obsidian**, **Vapor**) or opens the **Theme Builder**. See [Theme and Theme Builder](../customization/theme-builder.md). | No |
+| **Accessibility** | Opens text size, high contrast and reduced motion settings, the WCAG conformance status, and the Accessibility Statement. See [Accessibility](../customization/accessibility.md). | No |
 
 Only **Reset filters** affects your cohort. Everything else changes appearance or accessibility.
 
 :::note What is remembered
 
-Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **font size**, **high contrast**, **reduced motion**, and the **bars-behind-dots** setting.
+Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, and the **bars-behind-dots** setting.
 
 :::
 

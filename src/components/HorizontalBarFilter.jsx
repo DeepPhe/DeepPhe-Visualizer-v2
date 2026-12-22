@@ -1,5 +1,6 @@
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId } from "react";
 import PropTypes from "prop-types";
+import { compositeColor } from "../utils/colorContrast";
 import { countRender, profilePropsComparator, useRenderCause } from "../utils/renderProfile";
 import { Box, Tooltip, Typography, useTheme } from "@mui/material";
 import PatientSummaryTooltip from "./PatientSummaryTooltip";
@@ -33,6 +34,22 @@ const SORT_MODE_LABELS = {
 const DEFAULT_SORT_MODE = "alpha-asc";
 const DEFAULT_TITLE = "Horizontal Bar Filter";
 const NOOP = () => {};
+
+// Smallest pointer target, in px (WCAG 2.5.8).
+const MIN_TARGET_SIZE = 24;
+// How long the patient summary waits before it opens, and how long it stays once the pointer leaves
+// the dot, so there is time to move onto it.
+const SUMMARY_OPEN_DELAY_MS = 200;
+const SUMMARY_CLOSE_DELAY_MS = 300;
+
+// Focus from the keyboard, not from a click.
+function isKeyboardFocus(element) {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
 
 const FALLBACK_CHART_WIDTH = 780;
 const MIN_CHART_WIDTH = 160;
@@ -166,6 +183,7 @@ function HorizontalBarFilter({
   const generatedId = useId();
   const chartRegionId = `${generatedId}-chart-region`;
   const selectedHeaderId = `${generatedId}-selected-header`;
+  const summaryTooltipId = `${generatedId}-patient-summary`;
 
   const availableSortModes = useMemo(
     () => (sortValuesOnly ? VALUE_SORT_MODES : SORT_MODES),
@@ -191,6 +209,7 @@ function HorizontalBarFilter({
   const [focusedRowLabel, setFocusedRowLabel] = useState(null);
   const hoverTimerRef = useRef(null);
   const hoverRequestIdRef = useRef(0);
+  const summaryCloseTimerRef = useRef(null);
   // The row that was just toggled. Toggling moves it between the list and the
   // Selected container, so focus and scroll positions are settled after the
   // move. The counter makes that effect run even when the row did not move.
@@ -291,6 +310,12 @@ function HorizontalBarFilter({
       hoverTimerRef.current = null;
     }
   };
+  const clearSummaryCloseTimer = () => {
+    if (summaryCloseTimerRef.current) {
+      clearTimeout(summaryCloseTimerRef.current);
+      summaryCloseTimerRef.current = null;
+    }
+  };
   const clearScrollFrame = () => {
     if (!scrollFrameRef.current) {
       return;
@@ -306,6 +331,7 @@ function HorizontalBarFilter({
   useEffect(
     () => () => {
       clearHoverTimer();
+      clearSummaryCloseTimer();
       clearScrollFrame();
     },
     []
@@ -470,6 +496,10 @@ function HorizontalBarFilter({
   // Theme custom tokens
   const custom = theme.custom || {};
   const barTrackColor = custom.barTrack || "transparent";
+  const patientDotHaloColor = compositeColor(
+    theme.palette.background.paper,
+    theme.palette.background.default
+  );
   const barFillColor = custom.barFill || theme.palette.primary.main;
   const barActiveColor = custom.barActive || theme.palette.primary.main;
   const barMinWidth = parseInt(custom.barMinWidth, 10) || 3;
@@ -757,6 +787,7 @@ function HorizontalBarFilter({
     }
 
     clearHoverTimer();
+    clearSummaryCloseTimer();
     const requestId = hoverRequestIdRef.current + 1;
     hoverRequestIdRef.current = requestId;
 
@@ -811,32 +842,42 @@ function HorizontalBarFilter({
   };
   const handlePatientDotMouseEnter = (event, patientId, rowLabel) => {
     setHoveredRowLabel(rowLabel);
-    openPatientSummary(event.currentTarget, patientId, 200, false);
+    openPatientSummary(event.currentTarget, patientId, SUMMARY_OPEN_DELAY_MS, false);
+  };
+  // Same summary for the keyboard as for the pointer (WCAG 2.1.1).
+  const handlePatientDotFocus = (event, patientId, rowLabel) => {
+    setHoveredRowLabel(rowLabel);
+    if (isKeyboardFocus(event.currentTarget)) {
+      openPatientSummary(event.currentTarget, patientId, SUMMARY_OPEN_DELAY_MS, false);
+    }
   };
   const handlePatientDotMouseLeave = (rowLabel) => {
     setHoveredRowLabel((previousLabel) => (previousLabel === rowLabel ? null : previousLabel));
-    hoverRequestIdRef.current += 1;
     clearHoverTimer();
-    setSummaryTooltipState((previousState) => ({
-      ...(previousState.pinned
-        ? previousState
-        : {
-            ...previousState,
-            open: false,
-            anchorEl: null,
-          }),
-    }));
+    clearSummaryCloseTimer();
+    // Not at once: the pointer may be on its way to the summary (WCAG 1.4.13).
+    summaryCloseTimerRef.current = setTimeout(() => {
+      summaryCloseTimerRef.current = null;
+      hoverRequestIdRef.current += 1;
+      setSummaryTooltipState((previousState) =>
+        previousState.pinned ? previousState : { ...previousState, open: false, anchorEl: null }
+      );
+    }, SUMMARY_CLOSE_DELAY_MS);
   };
-  const handleSummaryTooltipClose = () => {
+  // Stable, because the open summary listens for Escape with it.
+  const handleSummaryTooltipClose = useCallback(() => {
     hoverRequestIdRef.current += 1;
-    clearHoverTimer();
+    [hoverTimerRef, summaryCloseTimerRef].forEach((timerRef) => {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    });
     setSummaryTooltipState((previousState) => ({
       ...previousState,
       open: false,
       anchorEl: null,
       pinned: false,
     }));
-  };
+  }, []);
 
   // Draws one row, in the list or in the Selected container. `index` is the
   // row's place within whichever of the two it is in.
@@ -926,14 +967,16 @@ function HorizontalBarFilter({
     const isFocused =
       focusedRowLabel === row.label && isInteractive && !isDisabled;
     const isPatientDotActive = isSelected || isHovered || isFocused;
-    const patientDotOpacity = isPatientDotActive
-      ? isSelected
-        ? 1
-        : 0.82
-      : hasSelections
-        ? 0.22
-        : 0.52;
+    // Always full strength: any fainter and a dot falls below 3:1 on the tinted track (WCAG
+    // 1.4.11). Selected rows stand out by color, bold text and the accent bar instead.
+    const patientDotOpacity = 1;
     const patientDotStrokeOpacity = isPatientDotActive ? 0.35 : 0;
+    // Dots with room around them get a full-size target. Closer dots share the track, so theirs
+    // stay smaller: larger ones would only cover their neighbors.
+    const patientDotHitRadius =
+      dotPatientIds.length === 1 || dotStep >= MIN_TARGET_SIZE
+        ? Math.max(dotHitRadius, MIN_TARGET_SIZE / 2)
+        : dotHitRadius;
 
     return (
       <g
@@ -1084,7 +1127,7 @@ function HorizontalBarFilter({
             height={barHeight}
             rx={2}
             fill={rowFillColor}
-            fillOpacity={patientDotOpacity * 0.5}
+            fillOpacity={isSelected || !hasSelections ? 0.4 : 0.2}
             pointerEvents="none"
           />
         ) : null}
@@ -1127,7 +1170,8 @@ function HorizontalBarFilter({
           height={rowHeight}
           fill="transparent"
           data-row-label={row.label}
-          role={isInteractive && !isDisabled ? "button" : undefined}
+          // An unavailable value keeps its role; without one, its label may not be read.
+          role={isInteractive ? "button" : undefined}
           aria-label={
             isInteractive
               ? isDisabled
@@ -1192,8 +1236,12 @@ function HorizontalBarFilter({
                   : dotTrackStartX + dotStep * dotIndex;
               const patientDotLabel =
                 typeof onOpenPatientDocumentView === "function"
-                  ? `Patient ${patientId}. Hover to view summary, click to open document view.`
-                  : `Patient ${patientId}. Hover or click to view summary.`;
+                  ? `Patient ${patientId}. Open document view.`
+                  : `Patient ${patientId}. View summary.`;
+              const isSummaryTarget =
+                summaryTooltipState.open &&
+                summaryTooltipState.anchorEl?.getAttribute?.("data-dot-key") ===
+                  `${row.label}-${patientId}`;
 
               return (
                 <g key={`${row.label}-${patientId}-${dotIndex}`}>
@@ -1204,8 +1252,9 @@ function HorizontalBarFilter({
                     r={dotRadius}
                     fill={rowFillColor}
                     fillOpacity={isDisabled ? 0.24 : patientDotOpacity}
-                    stroke={rowFillColor}
-                    strokeOpacity={patientDotStrokeOpacity}
+                    // On a bar of the same color, a ring in the card's color keeps the dot visible.
+                    stroke={showBarBehindDots ? patientDotHaloColor : rowFillColor}
+                    strokeOpacity={showBarBehindDots ? 1 : patientDotStrokeOpacity}
                     strokeWidth={Math.max(1, dotRadius * 0.45)}
                     data-patient-dot="true"
                     data-patient-id={patientId}
@@ -1219,10 +1268,14 @@ function HorizontalBarFilter({
                     className="horizontal-bar-filter-patient-dot-hitbox"
                     cx={dotCenterX}
                     cy={rowCenterY}
-                    r={dotHitRadius}
+                    r={patientDotHitRadius}
+                    data-dot-key={`${row.label}-${patientId}`}
+                    aria-describedby={isSummaryTarget ? summaryTooltipId : undefined}
                     fill="transparent"
                     role="button"
-                    tabIndex={0}
+                    // An unavailable row takes no clicks, so its dots take no focus either.
+                    aria-disabled={isDisabled ? "true" : undefined}
+                    tabIndex={isDisabled ? undefined : 0}
                     aria-label={patientDotLabel}
                     style={{ cursor: "pointer" }}
                     onMouseEnter={(event) =>
@@ -1240,9 +1293,7 @@ function HorizontalBarFilter({
                         handlePatientDotClick(event, patientId);
                       }
                     }}
-                    onFocus={() => {
-                      setHoveredRowLabel(row.label);
-                    }}
+                    onFocus={(event) => handlePatientDotFocus(event, patientId, row.label)}
                     onBlur={() => handlePatientDotMouseLeave(row.label)}
                   />
                 </g>
@@ -1252,9 +1303,9 @@ function HorizontalBarFilter({
         {row.isExpandable ? (
           <rect
             className="horizontal-bar-filter-row-expand-hitbox"
-            x={LEFT_PADDING - 2}
+            x={1}
             y={rowTop}
-            width={HIERARCHY_ICON_HIT_WIDTH + 4}
+            width={MIN_TARGET_SIZE}
             height={rowHeight}
             fill="transparent"
             role={canToggleExpand ? "button" : undefined}
@@ -1653,10 +1704,12 @@ function HorizontalBarFilter({
         )}
       </Box>
       <PatientSummaryTooltip
+        id={summaryTooltipId}
         open={summaryTooltipState.open}
         anchorEl={summaryTooltipState.anchorEl}
         summaryData={summaryTooltipState.summaryData}
         onClose={handleSummaryTooltipClose}
+        onPointerInside={clearSummaryCloseTimer}
       />
     </Box>
   );

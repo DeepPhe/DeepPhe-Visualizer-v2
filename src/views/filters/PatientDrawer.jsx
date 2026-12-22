@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, Collapse, IconButton, Paper, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -45,6 +45,34 @@ export default function PatientDrawer({
   // drawer visibly closes instead of its contents vanishing first.
   const [isBodyFolded, setIsBodyFolded] = useState(!isExpanded);
   const isBodyShown = isExpanded || !isBodyFolded;
+  const bodyId = `${panelId || "patient-grid-drawer"}-body`;
+
+  // Opening or closing a patient tab can remove the control that had the focus, which drops the
+  // focus to the top of the page. Then it goes to the tab now shown, or to the page heading when
+  // the drawer itself closed. Focus that is anywhere else is left alone.
+  const openPatientKey = openPatientIds.join("\n");
+  const previousTabsRef = useRef({ activeDrawerTab, openPatientKey, isVisible });
+  useEffect(() => {
+    const previous = previousTabsRef.current;
+    previousTabsRef.current = { activeDrawerTab, openPatientKey, isVisible };
+    const tabsChanged =
+      previous.activeDrawerTab !== activeDrawerTab || previous.openPatientKey !== openPatientKey;
+    const closed = previous.isVisible && !isVisible;
+    const activeElement = document.activeElement;
+    const isFocusLost =
+      !activeElement ||
+      activeElement === document.body ||
+      !activeElement.isConnected ||
+      // In a panel that was just hidden. The browser moves the focus away a moment later.
+      Boolean(activeElement.closest("[hidden]"));
+    if (!(tabsChanged || closed) || !isFocusLost) {
+      return;
+    }
+    const target = isVisible
+      ? document.getElementById(`drawer-tab-${activeDrawerTab}`)
+      : document.getElementById("filters-page-title");
+    target?.focus();
+  }, [activeDrawerTab, isVisible, openPatientKey]);
 
   if (!isVisible) {
     return null;
@@ -170,7 +198,7 @@ export default function PatientDrawer({
               aria-controls="drawer-tabpanel-0"
               aria-label={
                 filterSummaryText
-                  ? `Selected Patients (${cohortLabel}). Filters: ${filterSummaryText}`
+                  ? `Selected Patients (${cohortLabel}) — ${filterSummaryText}`
                   : `Selected Patients (${cohortLabel})`
               }
               sx={{
@@ -226,7 +254,7 @@ export default function PatientDrawer({
                 size="small"
                 aria-label={isExpanded ? "Collapse selected patients drawer" : "Expand selected patients drawer"}
                 aria-expanded={isExpanded}
-                aria-controls={panelId}
+                aria-controls={bodyId}
                 data-testid="patient-grid-drawer-minimize"
                 onClick={toggleExpanded}
               >
@@ -256,6 +284,7 @@ export default function PatientDrawer({
         </Box>
 
         <Collapse
+          id={bodyId}
           in={isExpanded}
           timeout={200}
           onEnter={() => setIsBodyFolded(false)}

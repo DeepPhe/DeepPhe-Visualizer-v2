@@ -88,6 +88,12 @@ const AXIS_FONT_SIZE = TIMELINE_TYPE.tickFont;
 const ROW_LABEL_WEIGHT = 500;
 // Dash pattern that marks a negated span without relying on its red color.
 const NEGATED_DASH_ARRAY = "7 4";
+// Lighter than the default green and red, which are too faint on the dark themes.
+const RELATION_COLOR_ON_DARK = "#45C06C";
+const NEGATED_RELATION_COLOR_ON_DARK = "#FF6B63";
+// Marks in a folded lane, and marks other than the selected ones. The selected ones are at full
+// strength with an outline, so the rest can stay readable.
+export const DIMMED_MARK_OPACITY = 0.75;
 
 const ZOOM_CONTROL_LABELS = {
   group: "Event timeline zoom controls",
@@ -109,8 +115,8 @@ const OVERVIEW_STRIP_LABELS = {
  * Theme-aware colors for the event timeline chrome (axes, gridlines and the
  * selection halo). The alpha hardcoded light-mode grays and a black selection
  * outline, which disappear or turn glaringly bright on the dark themes. The
- * semantic mark colors (green relations, red negation) are intentionally left
- * out — they carry meaning and read on every palette.
+ * semantic mark colors (green relations, red negation) are in
+ * getRelationMarkColors.
  */
 export function getEventTimelineColors(theme) {
   const palette = theme?.palette || {};
@@ -154,15 +160,20 @@ export function getEventTimelineColors(theme) {
 
 /**
  * The relation mark colors: green relations and red negation. A theme may
- * soften the tones (theme.custom.timeline) but never the meaning.
+ * change the tones (theme.custom.timeline) but never the meaning. Every tone has
+ * to reach 3:1 against the panel at DIMMED_MARK_OPACITY (WCAG 1.4.11).
  */
-function useRelationMarkColors() {
-  const theme = useTheme();
+export function getRelationMarkColors(theme) {
   const tuning = theme.custom?.timeline || {};
+  const isDark = theme.palette?.mode === "dark";
   return {
-    relation: tuning.relation || RELATION_COLOR,
-    negated: tuning.negatedRelation || NEGATED_RELATION_COLOR,
+    relation: tuning.relation || (isDark ? RELATION_COLOR_ON_DARK : RELATION_COLOR),
+    negated: tuning.negatedRelation || (isDark ? NEGATED_RELATION_COLOR_ON_DARK : NEGATED_RELATION_COLOR),
   };
+}
+
+function useRelationMarkColors() {
+  return getRelationMarkColors(useTheme());
 }
 
 /**
@@ -338,7 +349,7 @@ function TimelineMarkerDefs({ idPrefix, selectedOutlineColor = SELECTED_OUTLINE_
       )}
       {marker(
         "verticalLineCap",
-        <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} strokeOpacity={0.75} />
+        <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} />
       )}
       {marker(
         "collapsedVerticalLineCap",
@@ -348,7 +359,7 @@ function TimelineMarkerDefs({ idPrefix, selectedOutlineColor = SELECTED_OUTLINE_
         "selectedVerticalLineCap",
         <>
           <path d="M6 0 L6 12" stroke={selectedOutlineColor} strokeWidth={5} />
-          <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} strokeOpacity={0.75} />
+          <path d="M6 0 L6 12" stroke={markColors.relation} strokeWidth={3} />
         </>
       )}
     </>
@@ -402,7 +413,7 @@ function SpanMark({
   // the distinction survives without color (WCAG 1.4.1).
   const strokeDasharray = dashNegated && span.negated ? NEGATED_DASH_ARRAY : undefined;
   const isDimmed = hasActiveSelection && !isSelected;
-  const strokeOpacity = isDimmed ? 0.3 : expanded ? 0.75 : 0.5;
+  const strokeOpacity = isDimmed || !expanded ? DIMMED_MARK_OPACITY : 1;
   const tooltip = buildEventRelationTooltip(span, {
     includeDuration: glyph.kind === "span",
     formatDate,
@@ -962,7 +973,7 @@ export default function EventRelationTimelineCard({
         </option>
       </Select>
       {selectedDocument && onOpenReport ? (
-        <Button size="small" onClick={onOpenReport} sx={{ py: 0, whiteSpace: "nowrap" }}>
+        <Button size="small" onClick={onOpenReport} sx={{ py: 0, minHeight: 24, whiteSpace: "nowrap" }}>
           Open report
         </Button>
       ) : null}
@@ -986,7 +997,7 @@ export default function EventRelationTimelineCard({
         title={
           <Box sx={TIMELINE_HEADER_TITLE_ROW_SX}>
             <Typography
-              component="span"
+              component="h2"
               variant="subtitle1"
               className="MuiCardHeader-title"
               sx={{ fontWeight: 700, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) }}

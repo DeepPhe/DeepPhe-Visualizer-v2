@@ -635,7 +635,8 @@ describe("PatientDocumentViewerCard", () => {
     );
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.getAttribute("aria-controls")).toBe("viewer-panel-body");
+    // The body is not on the page now, so nothing may point at it.
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
     // Report text + concept controls are hidden while collapsed…
     expect(container.querySelector('[data-testid="patient-document-text-pane"]')).toBeNull();
     expect(container.querySelector("#viewer-panel-body")).toBeNull();

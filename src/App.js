@@ -1,6 +1,7 @@
 import React from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { DEEPPHE_API_LOCATION, isRealDataDeployment } from "./config";
+import useDocumentTitle from "./hooks/useDocumentTitle";
 import FiltersView from "./views/filters";
 import AccessibilityStatement from "./views/AccessibilityStatement";
 import FilterSetsConfigView from "./views/FilterSetsConfigView";
@@ -12,6 +13,7 @@ import FeedbackWidget from "./components/FeedbackWidget";
 const SHOW_PERF_TRACKER = false;
 
 function HomeView() {
+  useDocumentTitle("Debug");
   return (
     <main className="app">
       <h1>DeepPhe Visualizer v2</h1>

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import PropTypes from "prop-types";
 import {
   Box,
@@ -13,17 +13,15 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
 import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
 import PercentIcon from "@mui/icons-material/Percent";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ContrastIcon from "@mui/icons-material/Contrast";
-import MotionPhotosOffIcon from "@mui/icons-material/MotionPhotosOff";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
-import RemoveIcon from "@mui/icons-material/Remove";
 import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
+import AccessibilityMenu from "../../components/AccessibilityMenu";
+import useStickyTopOffset from "../../hooks/useStickyTopOffset";
 import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
@@ -71,10 +69,12 @@ export default function FiltersToolbar({
   themeEditorMenuValue = "__theme-builder__",
   homeRoute = "/",
 }) {
+  const toolbarRef = useRef(null);
+  useStickyTopOffset(toolbarRef);
   const hasTotalPatientCount = Number.isFinite(totalPatientCount);
   const formattedTotalPatientCount = hasTotalPatientCount ? totalPatientCount.toLocaleString() : null;
   const formattedSelectedPatientCount = (Number(selectedPatientCount) || 0).toLocaleString();
-  // Accessible sentence read by screen readers via the aria-live region. Mirrors
+  // Sentence read by screen readers via the status region. Mirrors
   // the visible text but spelled out, so the number is never left unexplained.
   const isCountingSelected = hasActiveFilters && isSelectedCountLoading;
   const patientCountAriaLabel = isCountingSelected
@@ -98,9 +98,15 @@ export default function FiltersToolbar({
 
   return (
     <Box
+      ref={toolbarRef}
       sx={{
-        position: "sticky",
-        top: { xs: 8, md: 12 },
+        // On a small window, or zoomed in to 400%, the toolbar wraps to several lines and
+        // would cover the page if it stayed in place, so there it scrolls away (WCAG 1.4.10).
+        position: "static",
+        "@media (min-width: 600px) and (min-height: 480px)": {
+          position: "sticky",
+          top: { xs: 8, md: 12 },
+        },
         zIndex: 10,
       }}
     >
@@ -133,7 +139,11 @@ export default function FiltersToolbar({
                   flex: "1 1 260px",
                 }}
               >
-                <Box component="nav" aria-label="Primary navigation" sx={{ display: "inline-flex", flexShrink: 0 }}>
+                <Box
+                  component="nav"
+                  aria-label="Primary navigation"
+                  sx={{ display: "inline-flex", alignItems: "center", gap: 1.5, flexShrink: 0 }}
+                >
                   <MuiLink
                     component={RouterLink}
                     to={homeRoute}
@@ -154,22 +164,28 @@ export default function FiltersToolbar({
                       Home
                     </Typography>
                   </MuiLink>
+                  <MuiLink component={RouterLink} to="/patient" variant="body2" sx={{ fontWeight: 500 }}>
+                    Patient View
+                  </MuiLink>
                 </Box>
                 <Typography
                   id="filters-page-title"
                   component="h1"
+                  tabIndex={-1}
                   variant="subtitle1"
                   data-testid="filters-page-heading"
-                  sx={{ fontWeight: 800, color: "text.primary", lineHeight: 1.2 }}
+                  sx={{ fontWeight: 800, color: "text.primary", lineHeight: 1.2, outline: "none" }}
                 >
                   DeepPhe Patient Cohort Explorer
                 </Typography>
+                {/* Real text in an always-present live region: some screen readers don't announce
+                    a changed aria-label. The visible count beside it is hidden from them. */}
+                <Box component="span" role="status" sx={visuallyHidden} data-testid="patient-count-status">
+                  {patientCountAriaLabel}
+                </Box>
                 {patientCountAriaLabel ? (
-                  <Tooltip title={patientCountTooltip}>
+                  <Tooltip title={patientCountTooltip} describeChild>
                     <Box
-                      role="status"
-                      aria-live="polite"
-                      aria-label={patientCountAriaLabel}
                       data-testid="patient-count-readout"
                       sx={{
                         display: "inline-flex",
@@ -250,78 +266,6 @@ export default function FiltersToolbar({
                   maxWidth: "100%",
                 }}
               >
-                <Box
-                  role="group"
-                  aria-label="Font size"
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.25,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    borderRadius: 1,
-                    height: 32,
-                    pl: 0.5,
-                    pr: 0.25,
-                    bgcolor: "background.paper",
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    sx={{ color: "text.primary", fontWeight: 600, letterSpacing: 0.2, userSelect: "none" }}
-                  >
-                    Aa
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    onClick={() => onChangeFontScale?.(-1)}
-                    disabled={!canDecreaseFontScale}
-                    aria-label="Decrease font size"
-                  >
-                    <RemoveIcon fontSize="small" />
-                  </IconButton>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      minWidth: 40,
-                      textAlign: "center",
-                      fontVariantNumeric: "tabular-nums",
-                      userSelect: "none",
-                    }}
-                  >
-                    {fontScalePercentLabel}
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    onClick={() => onChangeFontScale?.(1)}
-                    disabled={!canIncreaseFontScale}
-                    aria-label="Increase font size"
-                  >
-                    <AddIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-                <Tooltip title={highContrast ? "High contrast (on)" : "High contrast"}>
-                  <IconButton
-                    size="small"
-                    onClick={onToggleHighContrast}
-                    aria-label={highContrast ? "Disable high contrast" : "Enable high contrast"}
-                    aria-pressed={highContrast}
-                    sx={getToggleButtonSx(highContrast)}
-                  >
-                    <ContrastIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title={reducedMotion ? "Reduce motion (on)" : "Reduce motion"}>
-                  <IconButton
-                    size="small"
-                    onClick={onToggleReducedMotion}
-                    aria-label={reducedMotion ? "Disable reduced motion" : "Enable reduced motion"}
-                    aria-pressed={reducedMotion}
-                    sx={getToggleButtonSx(reducedMotion)}
-                  >
-                    <MotionPhotosOffIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
                 <Tooltip title={showBarBehindDots ? "Bars behind dots (on)" : "Bars behind dots"}>
                   <IconButton
                     size="small"
@@ -500,6 +444,16 @@ export default function FiltersToolbar({
                     </Select>
                   </FormControl>
                 </Box>
+                <AccessibilityMenu
+                  fontScalePercentLabel={fontScalePercentLabel}
+                  canDecreaseFontScale={canDecreaseFontScale}
+                  canIncreaseFontScale={canIncreaseFontScale}
+                  onChangeFontScale={onChangeFontScale}
+                  highContrast={highContrast}
+                  onToggleHighContrast={onToggleHighContrast}
+                  reducedMotion={reducedMotion}
+                  onToggleReducedMotion={onToggleReducedMotion}
+                />
               </Box>
             </Box>
           </Box>

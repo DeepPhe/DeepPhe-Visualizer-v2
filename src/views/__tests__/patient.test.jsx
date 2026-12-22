@@ -136,6 +136,33 @@ describe("PatientView", () => {
     }
   });
 
+  test("has the Accessibility menu, follows the saved settings, and omits text size", () => {
+    localStorage.setItem("filterPageHighContrast", "true");
+    const rendered = renderComponent(<PatientView />);
+
+    try {
+      act(() => {
+        rendered.container
+          .querySelector('[data-testid="accessibility-menu-button"]')
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      const panel = document.body.querySelector('[role="dialog"]');
+      const [contrast, motion] = panel.querySelectorAll('input[type="checkbox"]');
+      expect(contrast.checked).toBe(true);
+      expect(motion.checked).toBe(false);
+      expect(panel.textContent).not.toContain("Text size");
+
+      act(() => {
+        motion.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(localStorage.getItem("filterPageReducedMotion")).toBe("true");
+    } finally {
+      localStorage.removeItem("filterPageHighContrast");
+      localStorage.removeItem("filterPageReducedMotion");
+      rendered.unmount();
+    }
+  });
+
   test("loads and renders patient details", async () => {
     mockEventRelationTimelineFetch();
     loadPatientProfile.mockResolvedValueOnce({
@@ -214,6 +241,11 @@ describe("PatientView", () => {
       await waitFor(() => {
         expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).toBeNull();
       });
+      // That document opened by itself, so closing it has no button to return to.
+      await waitFor(() => {
+        expect(document.activeElement.textContent).toBe("Loaded patient: fake_patient1");
+      });
+      expect(document.title).toBe("fake_patient1, Patient View - DeepPhe Visualizer");
       const scope = rendered.container.querySelector('[data-testid="event-relation-scope"]');
       expect(scope.querySelector('option[value="current-report"]').disabled).toBe(false);
       expect(rendered.container.textContent).toContain("Current report: Doc 1");

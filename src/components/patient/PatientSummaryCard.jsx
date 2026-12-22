@@ -18,7 +18,7 @@ import {
 import CheckIcon from "@mui/icons-material/Check";
 import { alpha, useTheme } from "@mui/material/styles";
 import SectionCollapseToggle from "./SectionCollapseToggle";
-import { fadeSurface } from "../../utils/colorContrast";
+import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
 import { formatDisplayDate } from "../../utils/patientView/displayDate";
 
 // Normalized 0–1 confidence → rounded percentage for display; "—" when absent.
@@ -145,6 +145,9 @@ function SummaryItem({
             mx: isSelected ? -0.4 : 0,
             px: isSelected ? 0.4 : 0,
             py: 0,
+            // Targets need to be at least 24 by 24 px (WCAG 2.5.8).
+            minHeight: 24,
+            minWidth: 24,
             borderRadius: 0.5,
             font: "inherit",
             fontSize: "0.875rem",
@@ -221,7 +224,7 @@ function SummaryItem({
             fontSize: "0.6rem",
             fontWeight: 600,
             bgcolor: alpha(theme.palette.warning.main, 0.12),
-            color: theme.palette.warning.dark,
+            color: getTintedTextColor(theme, theme.palette.warning.main, 0.12),
             border: `1px solid ${alpha(theme.palette.warning.main, 0.35)}`,
             "& .MuiChip-label": { px: 0.75 },
           }}
@@ -385,7 +388,7 @@ export default function PatientSummaryCard({
           // than pinned to the top like a lone icon button.
           "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
         }}
-        titleTypographyProps={{ variant: "subtitle1", sx: { fontWeight: 700 } }}
+        titleTypographyProps={{ component: "h2", variant: "subtitle1", sx: { fontWeight: 700 } }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
             {sections.length > 0 && expanded ? (
@@ -455,7 +458,7 @@ export default function PatientSummaryCard({
       <Divider />
 
       {sections.length === 0 ? (
-        <Box sx={{ px: 1.25, py: 0.9 }}>
+        <Box id={collapsiblePanelId} sx={{ px: 1.25, py: 0.9 }}>
           <Typography variant="body2" color="text.secondary">
             No summary data available for this patient.
           </Typography>
@@ -510,10 +513,11 @@ export default function PatientSummaryCard({
                   >
                     <Box sx={{ display: "flex", alignItems: "center", mb: 0.4 }}>
                       <Typography
+                        component="h3"
                         variant="caption"
                         sx={{
                           bgcolor: alpha(theme.palette.success.main, 0.13),
-                          color: theme.palette.success.dark,
+                          color: getTintedTextColor(theme, theme.palette.success.main, 0.13),
                           px: 0.75,
                           py: 0.1,
                           borderRadius: "4px",

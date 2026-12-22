@@ -23,7 +23,7 @@ describe("FilterSectionCard concept marker", () => {
     );
     expect(concept.container.querySelector("[data-testid='concept-marker']").textContent).toBe("C");
     expect(
-      concept.container.querySelector('button[aria-label="Open Tissue concept filter"]')
+      concept.container.querySelector('button[aria-label="Tissue Details, open concept filter"]')
     ).not.toBeNull();
     concept.unmount();
 
@@ -31,7 +31,7 @@ describe("FilterSectionCard concept marker", () => {
       <FilterSectionCard classNameKey="Quadrant" classDisplayName="Quadrant" filterType="attributes" />
     );
     expect(attribute.container.querySelector("[data-testid='concept-marker']")).toBeNull();
-    expect(attribute.container.querySelector('button[aria-label="Open Quadrant filter"]')).not.toBeNull();
+    expect(attribute.container.querySelector('button[aria-label="Quadrant Details, open filter"]')).not.toBeNull();
     attribute.unmount();
   });
 });

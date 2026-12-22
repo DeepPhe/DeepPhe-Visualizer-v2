@@ -82,7 +82,9 @@ describe("FilterSectionHeader", () => {
     const conceptButton = buttons[1];
     expect(conceptButton.getAttribute("aria-expanded")).toBe("false");
     expect(conceptButton.getAttribute("aria-controls")).toBe("filter-section-content-staging");
-    expect(conceptButton.getAttribute("aria-label")).toBe("Concepts in Staging & Disease Extent");
+    expect(conceptButton.getAttribute("aria-label")).toBe(
+      "Concepts: 5 cards, 2 selected in Staging & Disease Extent"
+    );
     // The leading "C" is the concept marker.
     expect(conceptButton.textContent).toBe("CConcepts: 5 cards, 2 selected");
     click(conceptButton);

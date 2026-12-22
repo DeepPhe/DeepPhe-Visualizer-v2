@@ -138,6 +138,7 @@ function FeedbackWidget() {
             <TextField
               label="Email (optional — only if you'd like a reply)"
               type="email"
+              autoComplete="email"
               fullWidth
               value={email}
               onChange={(event) => setEmail(event.target.value)}

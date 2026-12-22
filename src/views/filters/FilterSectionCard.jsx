@@ -46,6 +46,7 @@ function FilterSectionCard({
   isCompactDensity = false,
 }) {
   countRender("card");
+  const openButtonText = selectedCount > 0 ? `${selectedCount} selected` : "Details";
   return (
     <ProfileBoundary id="FilterSectionCard">
     <Paper
@@ -75,7 +76,8 @@ function FilterSectionCard({
             type="button"
             variant={selectedCount > 0 ? "contained" : "outlined"}
             onClick={() => onOpenFilterModal?.(filterType, classNameKey, classDisplayName)}
-            aria-label={`Open ${classDisplayName} ${filterType === "concepts" ? "concept " : ""}filter`}
+            // Starts with the visible text, so voice control can find the button by it (WCAG 2.5.3).
+            aria-label={`${classDisplayName} ${openButtonText}, open ${filterType === "concepts" ? "concept " : ""}filter`}
             sx={{
               justifyContent: "space-between",
               textTransform: "none",
@@ -103,7 +105,7 @@ function FilterSectionCard({
             </Box>
             {filterType === "concepts" ? <ConceptMarker sx={{ mr: 1 }} /> : null}
             <Box component="span" sx={{ flexShrink: 0 }}>
-              {selectedCount > 0 ? `${selectedCount} selected` : "Details"}
+              {openButtonText}
             </Box>
           </Button>
           {classError ? <Alert severity="error">{classError}</Alert> : null}

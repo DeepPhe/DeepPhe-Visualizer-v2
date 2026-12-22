@@ -138,6 +138,23 @@ describe("loadPatientProfile", () => {
     expect(profile.concepts).toHaveLength(1);
     expect(profile.conceptRelations).toHaveLength(1);
   });
+
+  test("rejects an unknown patient ID instead of showing an empty patient", async () => {
+    // What the real API answers for an ID it doesn't have.
+    fetchPatient.mockResolvedValueOnce([]);
+    fetchPatientDocuments.mockResolvedValueOnce([]);
+    fetchPatientCancers.mockRejectedValueOnce(new Error("404"));
+    fetchPatientConcepts.mockRejectedValueOnce(new Error("404"));
+    await expect(loadPatientProfile("nope_999")).rejects.toThrow('No patient was found with the ID "nope_999".');
+  });
+
+  test("still loads a patient who has no documents", async () => {
+    fetchPatient.mockResolvedValueOnce([]);
+    fetchPatientDocuments.mockResolvedValueOnce([]);
+    fetchPatientCancers.mockResolvedValueOnce([]);
+    fetchPatientConcepts.mockResolvedValueOnce([]);
+    await expect(loadPatientProfile("patient-1")).resolves.toMatchObject({ patientId: "patient-1" });
+  });
 });
 
 describe("loadPatientDocumentEpisodeCounts", () => {

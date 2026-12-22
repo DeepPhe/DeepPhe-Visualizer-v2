@@ -1,4 +1,4 @@
-import { alpha, decomposeColor, getContrastRatio } from "@mui/material/styles";
+import { alpha, darken, decomposeColor, getContrastRatio, lighten } from "@mui/material/styles";
 
 export const WCAG_AA_TEXT_CONTRAST = 4.5;
 export const WCAG_UI_CONTRAST = 3;
@@ -35,6 +35,42 @@ export function getSafeContrastRatio(foregroundColor, backgroundColor) {
   } catch {
     return 0;
   }
+}
+
+/** The opaque color `foreground` makes when it is painted over an opaque `background`. */
+export function compositeColor(foreground, background) {
+  try {
+    const top = decomposeColor(foreground.startsWith("#") ? alpha(foreground, 1) : foreground);
+    const under = decomposeColor(background.startsWith("#") ? alpha(background, 1) : background);
+    const opacity = top.values.length > 3 ? Number(top.values[3]) : 1;
+    const channels = [0, 1, 2].map((index) =>
+      Math.round(top.values[index] * opacity + under.values[index] * (1 - opacity))
+    );
+    return `rgb(${channels.join(", ")})`;
+  } catch {
+    return background;
+  }
+}
+
+// A little above 4.5:1, because the row or card under a tint is not always exactly the panel color.
+const TINTED_TEXT_CONTRAST = 5;
+
+/**
+ * Text color for a small label drawn in `tone` on a tint of the same `tone`: the tone itself where
+ * it can be read there, otherwise the nearest darker or lighter shade that can (WCAG 1.4.3).
+ */
+export function getTintedTextColor(theme, tone, tintOpacity) {
+  const page = compositeColor(theme.palette.background.default, "rgb(255, 255, 255)");
+  const panel = compositeColor(theme.palette.background.paper, page);
+  const surface = compositeColor(alpha(tone, tintOpacity), panel);
+  const shade = theme.palette.mode === "dark" ? lighten : darken;
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate = step === 0 ? tone : shade(tone, step * 0.05);
+    if (getSafeContrastRatio(candidate, surface) >= TINTED_TEXT_CONTRAST) {
+      return candidate;
+    }
+  }
+  return theme.palette.text.primary;
 }
 
 export function getReadableTextColor(
