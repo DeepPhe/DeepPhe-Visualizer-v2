@@ -116,8 +116,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out in place instead of removed, as in the Document Viewer. They still open their notes
 - **Feedback** is a button in the header bar of the Cohort Explorer and the Patient View.
   It no longer floats over the page
-- **Cancer and Tumor Detail** in the patient drawer: the demographics sit beside the cancer
-  table instead of above it, and the "attributes differ" count is gone
+- **Demographics** in the patient drawer is its own titled section, beside **Cancer and Tumor
+  Detail** instead of above it. The "attributes differ" count is gone
+- Category labels in the patient summaries use the theme's blue instead of green, which looked
+  like a status
+- The palette icon beside the **Theme** menu is gone
+- The hidden form field behind each menu no longer shows up as a contrast error in WAVE
 - **Document Viewer** opens at 75% of the window's width (was at most 1040 pixels)
 - The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a
   full audit (42 of 55 criteria met, 2 not met, 11 that do not apply), and says how to

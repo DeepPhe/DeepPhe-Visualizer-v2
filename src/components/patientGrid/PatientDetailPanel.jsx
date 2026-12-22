@@ -493,7 +493,8 @@ function DetailPanel({ row, onPatientOpen }) {
     );
   }
 
-  const accentTone = theme.custom?.barActive || theme.palette.primary.main;
+  // Not the bars' selected color: green would read as a status on a plain label.
+  const accentTone = theme.palette.primary.main;
   const accentColor = getTintedTextColor(theme, accentTone, 0.12);
   const badgeColorByChipColor = {
     error: {

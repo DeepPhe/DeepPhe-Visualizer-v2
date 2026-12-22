@@ -42,7 +42,7 @@ All three show the same data. Only the presentation changes.
 
 Depending on the available data, the embedded view can include:
 
-- **Patient overview** — demographics such as first and last encounter, gender, age at diagnosis, and race.
+- **Demographics** — details such as first and last encounter, gender, age at diagnosis, and race.
 - **[Cancer and Tumor Detail](cancer-tumor-detail.md)** — structured cancer- and tumor-level facts you can select.
 - **[Patient Document Timeline](document-timeline.md)** — the patient's notes plotted over time.
 - **[Event Timeline](event-timeline.md)** — extracted concepts plotted against the dates they relate to.

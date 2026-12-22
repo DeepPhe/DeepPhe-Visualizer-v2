@@ -14,7 +14,6 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import { ThemeProvider } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityBadge from "../components/AccessibilityBadge";
@@ -140,36 +139,33 @@ export default function AccessibilityStatement() {
                   </MuiLink>
                   <AccessibilityBadge />
                 </Stack>
-                <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                  <PaletteOutlinedIcon fontSize="small" sx={{ color: "text.secondary" }} />
-                  <FormControl
-                    size="small"
+                <FormControl
+                  size="small"
+                  sx={{
+                    minWidth: 130,
+                    height: 32,
+                    bgcolor: "background.paper",
+                  }}
+                >
+                  <InputLabel id="accessibility-theme-select-label">Theme</InputLabel>
+                  <Select
+                    labelId="accessibility-theme-select-label"
+                    id="accessibility-theme-select"
+                    value={themeKey}
+                    onChange={(event) => changeTheme(event.target.value)}
+                    label="Theme"
                     sx={{
-                      minWidth: 130,
                       height: 32,
-                      bgcolor: "background.paper",
+                      "& .MuiSelect-select": { py: 0.5 },
                     }}
                   >
-                    <InputLabel id="accessibility-theme-select-label">Theme</InputLabel>
-                    <Select
-                      labelId="accessibility-theme-select-label"
-                      id="accessibility-theme-select"
-                      value={themeKey}
-                      onChange={(event) => changeTheme(event.target.value)}
-                      label="Theme"
-                      sx={{
-                        height: 32,
-                        "& .MuiSelect-select": { py: 0.5 },
-                      }}
-                    >
-                      {THEME_OPTIONS.map((option) => (
-                        <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
-                          {option.label}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Box>
+                    {THEME_OPTIONS.map((option) => (
+                      <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                        {option.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
               </Box>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>

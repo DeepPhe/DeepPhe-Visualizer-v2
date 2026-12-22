@@ -7,10 +7,12 @@ import PatientDocumentsCard from "./patient/PatientDocumentsCard";
 import PatientDocumentDrawer from "./patient/PatientDocumentDrawer";
 import EventRelationTimelineCard from "./patient/EventRelationTimelineCard";
 import TimelineLinkProvider from "./patient/timeline/TimelineLinkProvider";
-import PatientOverviewStrip from "./patient/PatientOverviewStrip";
+import PatientDemographicsPanel from "./patient/PatientDemographicsPanel";
+import { getCancerTableWidth } from "./patient/CancerComparisonTable";
 import PatientSummaryCard from "./patient/PatientSummaryCard";
 import { getSummaryDetailSections } from "../controllers/patientSummary";
 import { getInstances } from "../controllers/omap";
+import { getTintedTextColor } from "../utils/colorContrast";
 import { loadPatientFilterSummary } from "../controllers/patient";
 import { shouldShowEventRelationTimeline } from "../controllers/eventRelationTimeline";
 import { usePatientData } from "../hooks/usePatientData";
@@ -769,8 +771,8 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                 component="span"
                 variant="caption"
                 sx={{
-                  bgcolor: alpha(theme.palette.success.main, 0.15),
-                  color: theme.palette.success.dark,
+                  bgcolor: alpha(theme.palette.primary.main, 0.12),
+                  color: getTintedTextColor(theme, theme.palette.primary.main, 0.12),
                   px: 0.75,
                   py: 0.125,
                   borderRadius: "4px",
@@ -912,25 +914,41 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         data-testid="patient-detail-row-stack"
       >
         <Box
-          sx={{
-            ...panelFrameSx,
-            overflow: "hidden",
-          }}
-          data-testid="patient-cancer-panel"
+          sx={{ display: "flex", flexWrap: "wrap", gap: isImproved ? 1.5 : 0.75, minWidth: 0 }}
+          data-testid="patient-overview-row"
         >
-          <CancerTumorSummaryCard
-            contentAutoHeight
-            embedded
-            cancers={cancerSummary}
-            factSelection={factSelection}
-            selectedDocumentId={selectedDocumentId}
-            onFactSelect={handleFactSelect}
-            onSelectDocument={handleSelectRelatedDocument}
-            expanded={!collapsedSections.cancer}
-            onToggleExpanded={() => toggleSection("cancer")}
-            collapsiblePanelId={cancerPanelId}
-            asideContent={<PatientOverviewStrip entries={patientOverviewEntries} />}
-          />
+          {patientOverviewEntries.length > 0 ? (
+            <Box
+              sx={{ ...panelFrameSx, flex: "1 1 300px", width: "auto", overflow: "hidden" }}
+              data-testid="patient-demographics-panel"
+            >
+              <PatientDemographicsPanel entries={patientOverviewEntries} />
+            </Box>
+          ) : null}
+          <Box
+            sx={{
+              ...panelFrameSx,
+              // Room for the cancer table and its padding. With less than that beside
+              // Demographics, this panel wraps below it.
+              flex: `1 1 ${getCancerTableWidth(cancerSummary) + 26}px`,
+              width: "auto",
+              overflow: "hidden",
+            }}
+            data-testid="patient-cancer-panel"
+          >
+            <CancerTumorSummaryCard
+              contentAutoHeight
+              embedded
+              cancers={cancerSummary}
+              factSelection={factSelection}
+              selectedDocumentId={selectedDocumentId}
+              onFactSelect={handleFactSelect}
+              onSelectDocument={handleSelectRelatedDocument}
+              expanded={!collapsedSections.cancer}
+              onToggleExpanded={() => toggleSection("cancer")}
+              collapsiblePanelId={cancerPanelId}
+            />
+          </Box>
         </Box>
 
         {/* Links the two timelines: one date range, one zoom, aligned strips. */}
