@@ -15,6 +15,11 @@ export const LABEL_COLUMN_SHARE_MULTIPLIER = 1.25;
 export const HIERARCHY_ICON_HIT_WIDTH = 14;
 export const HIERARCHY_CHILD_INDENT = 14;
 export const PATIENT_DOT_RADIUS = 3;
+const MIN_BAR_WIDTH = 24;
+const MIN_LABEL_COLUMN_WIDTH = 40;
+// The rows a card's list keeps beside its selected values. The filter page grows the card so that
+// there are three; two is what is left in the moment between selecting a value and the card growing.
+export const MIN_CARD_LIST_ROWS = 2;
 
 export function truncateLabel(label, maxCharacters) {
   if (label.length <= maxCharacters) {
@@ -213,8 +218,12 @@ export function sortHierarchicalRows(rows, sortMode, customSortIndexMap = null) 
  * as selected when it or any of its children is selected. Nothing selected
  * returns the input itself as the rest, so an unchanged list stays referentially
  * stable.
+ *
+ * With `wholeGroupsOnly`, a group leaves the list only when every row in it is
+ * selected. The compact Selected container shows just the selected values, so a
+ * group's other values have to stay in the list to be reachable.
  */
-export function partitionRowsBySelection(rows, selectedSet) {
+export function partitionRowsBySelection(rows, selectedSet, { wholeGroupsOnly = false } = {}) {
   const safeRows = Array.isArray(rows) ? rows : [];
   if (!selectedSet || selectedSet.size === 0) {
     return { selectedRows: [], otherRows: safeRows };
@@ -225,7 +234,9 @@ export function partitionRowsBySelection(rows, selectedSet) {
     const lastGroup = groups[groups.length - 1];
     if (row.isChild && lastGroup) {
       lastGroup.rows.push(row);
-      lastGroup.isSelected = lastGroup.isSelected || selectedSet.has(row.label);
+      lastGroup.isSelected = wholeGroupsOnly
+        ? lastGroup.isSelected && selectedSet.has(row.label)
+        : lastGroup.isSelected || selectedSet.has(row.label);
       return;
     }
 
@@ -251,8 +262,8 @@ export function partitionRowsBySelection(rows, selectedSet) {
  *
  * Its outer height is always a whole number of rows, header, border and gap
  * included, because the filter page fits card heights to whole list rows. It
- * takes up to about half of the shared height, or more when the list is too short to
- * need the other half, and scrolls beyond that.
+ * takes up to about half of the shared height, or more when that still leaves the
+ * list `minListRows`. `fitsAllRows` is false when that is not enough.
  */
 export function computeSelectedSectionLayout({
   selectedRowCount,
@@ -260,15 +271,17 @@ export function computeSelectedSectionLayout({
   sharedHeight,
   listContentHeight,
   isCompactDensity,
+  minListRows = Number.POSITIVE_INFINITY,
 }) {
   if (!(selectedRowCount > 0)) {
-    return { outerHeight: 0, visibleRowCount: 0, headerHeight: 0, gap: 0 };
+    return { outerHeight: 0, visibleRowCount: 0, headerHeight: 0, gap: 0, fitsAllRows: true };
   }
 
   const gap = isCompactDensity ? 2 : 4;
   const maxOuterRows = Math.max(
     2,
     Math.round(sharedHeight / 2 / rowHeight),
+    Math.floor(sharedHeight / rowHeight) - minListRows,
     // Rounded up: together the two must still fill the shared height, or a card
     // sized by its content would shrink and shrink the container with it.
     Math.ceil((sharedHeight - listContentHeight) / rowHeight)
@@ -280,7 +293,134 @@ export function computeSelectedSectionLayout({
     visibleRowCount: outerRows - 1,
     headerHeight: rowHeight - gap - 2,
     gap,
+    fitsAllRows: outerRows - 1 >= selectedRowCount,
   };
+}
+
+// Smallest pointer target, in px (WCAG 2.5.8).
+export const SELECTED_CHIP_LINE_MIN_HEIGHT = 24;
+// Everything in a chip besides its text: padding, the gap before the count and the × icon.
+const SELECTED_CHIP_CHROME_WIDTH = 40;
+// Average character width as a share of the font size, for text that has many characters.
+const CHIP_CHARACTER_WIDTH = 0.52;
+// A card's selected values take at most this many lines of chips; past that they scroll.
+const MAX_CARD_CHIP_LINES = 12;
+
+/** Height of one line of chips, and the most the chips under a card's list may take. */
+export function computeCardChipsLayout(rowHeight) {
+  const lineHeight = Math.max(SELECTED_CHIP_LINE_MIN_HEIGHT, rowHeight - 4);
+  return { lineHeight, maxHeight: MAX_CARD_CHIP_LINES * lineHeight };
+}
+
+/**
+ * One row per selected value, in the order they were picked, so a new pick goes last and the others
+ * stay where they are. A value without a row of its own (its group is folded) is still listed.
+ */
+export function getSelectedRowsInPickOrder(rows, selectedValues) {
+  const rowByLabel = new Map(rows.map((row) => [row.label, row]));
+  return selectedValues.map((label) => rowByLabel.get(label) || { label, displayLabel: label });
+}
+
+/** About how many lines the chips wrap onto. The chart measures whether they really fit. */
+export function estimateChipLineCount(chipLabels, availableWidth, textFontSize) {
+  let lineCount = 0;
+  let usedWidth = Number.POSITIVE_INFINITY;
+  chipLabels.forEach((chipLabel) => {
+    const chipWidth = Math.min(
+      availableWidth,
+      Math.ceil(chipLabel.length * textFontSize * CHIP_CHARACTER_WIDTH) + SELECTED_CHIP_CHROME_WIDTH
+    );
+    if (usedWidth + chipWidth > availableWidth) {
+      lineCount += 1;
+      usedWidth = 0;
+    }
+    usedWidth += chipWidth;
+  });
+  return lineCount;
+}
+
+/**
+ * Sizes the Selected container when its values are drawn as chips, which is once
+ * they no longer all fit as rows. Like the row version its outer height is a whole
+ * number of list rows. It grows to show every chip, up to leaving the list `minListRows`.
+ */
+export function computeSelectedChipsLayout({
+  chipLabels,
+  chartWidth,
+  textFontSize,
+  rowHeight,
+  sharedHeight,
+  listContentHeight,
+  isCompactDensity,
+  minListRows,
+}) {
+  const gap = isCompactDensity ? 2 : 4;
+  const headerHeight = rowHeight - gap - 2;
+  const lineHeight = Math.max(SELECTED_CHIP_LINE_MIN_HEIGHT, rowHeight - 4);
+  // Border, gap and header; what is left of the container holds the chip lines.
+  const chromeHeight = headerHeight + gap + 2;
+  const lineCount = estimateChipLineCount(
+    chipLabels,
+    Math.max(1, chartWidth - LEFT_PADDING - RIGHT_PADDING),
+    textFontSize
+  );
+  const wantedRows = Math.ceil((chromeHeight + lineCount * lineHeight) / rowHeight);
+  const maxRows = Math.max(
+    Math.ceil((chromeHeight + lineHeight) / rowHeight),
+    Math.floor(sharedHeight / rowHeight) - minListRows,
+    Math.ceil((sharedHeight - listContentHeight) / rowHeight)
+  );
+  const outerHeight = Math.min(wantedRows, maxRows) * rowHeight;
+  const visibleLineCount = Math.max(1, Math.floor((outerHeight - chromeHeight) / lineHeight));
+
+  return {
+    outerHeight,
+    headerHeight,
+    gap,
+    lineHeight,
+    visibleLineCount,
+  };
+}
+
+/**
+ * Splits the room below the Selected container between the list and the strip that
+ * says how many values are out of view. The list gets a whole number of rows, so
+ * its last row is never cut off part-way, and the strip gets the rest (at least one row).
+ */
+export function computeListCueLayout({ availableHeight, rowHeight, verticalPaddingTop }) {
+  const rowRoom = availableHeight - verticalPaddingTop - rowHeight;
+  const wholeRows = Math.max(1, Math.floor(rowRoom / rowHeight + 0.01));
+  const listHeight = Math.max(0, Math.min(availableHeight, verticalPaddingTop + wholeRows * rowHeight));
+  return { listHeight, cueHeight: Math.max(0, availableHeight - listHeight) };
+}
+
+/** Rows of the list that are not fully in view below the current scroll position. */
+export function countRowsBelow({ rowCount, scrollTop, listHeight, rowHeight, verticalPaddingTop }) {
+  const shownThrough = Math.floor((scrollTop + listHeight - verticalPaddingTop + 1) / rowHeight);
+  return Math.max(0, rowCount - Math.max(0, shownThrough));
+}
+
+/**
+ * The sums of the card's counts: every patient with each value (`total`) and, with a
+ * filter on, the selected ones (`included`, undefined until every row's count is in).
+ * The values under an expanded group are already part of the group's own count.
+ */
+export function sumRowCounts(rows) {
+  let total = 0;
+  let included = 0;
+  let hasIncluded = rows.length > 0;
+  rows.forEach((row) => {
+    if (row.isChild) {
+      return;
+    }
+    total += row.value;
+    if (row.includedValue === undefined) {
+      hasIncluded = false;
+      return;
+    }
+    included += row.includedValue;
+  });
+  return { total, included: hasIncluded ? included : undefined };
 }
 
 /**
@@ -391,12 +531,22 @@ export function computeChartGeometry({
         (isCompactDensity ? 1.0 : LABEL_COLUMN_SHARE_MULTIPLIER)
     )
   );
-  const labelColumnWidth = Math.min(maxLabelWidth, Math.max(minLabelWidth, estimatedLabelWidth));
+  // The count is never cut off or drawn over: in a narrow chart the label gives way
+  // first, then the bar.
+  const widestLabelBesideBar = Math.max(0, labelBarRegionWidth - columnGap - MIN_BAR_WIDTH);
+  const labelColumnWidth = Math.min(
+    maxLabelWidth,
+    Math.max(minLabelWidth, estimatedLabelWidth),
+    Math.max(MIN_LABEL_COLUMN_WIDTH, widestLabelBesideBar)
+  );
   const barStartX = LEFT_PADDING + labelColumnWidth + columnGap;
-  const fullBarMaxWidth = Math.max(24, countColumnStartX - columnGap - barStartX);
-  const barMaxWidth = Math.max(24, Math.round(fullBarMaxWidth * safeBarRegionScale));
+  const fullBarMaxWidth = Math.max(0, countColumnStartX - columnGap - barStartX);
+  const barMaxWidth = Math.max(
+    Math.min(MIN_BAR_WIDTH, fullBarMaxWidth),
+    Math.round(fullBarMaxWidth * safeBarRegionScale)
+  );
   const maxLabelCharacters = Math.max(
-    8,
+    3,
     Math.floor((labelColumnWidth - 12 - hierarchyInsetWidth) / Math.max(1, textFontSize * 0.58))
   );
 

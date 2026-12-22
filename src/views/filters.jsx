@@ -30,6 +30,7 @@ import {
 } from "../clients/deepphe-data-api";
 import { useBatchDataLoader } from "../hooks/useBatchDataLoader";
 import { useRollupParentTotals } from "../hooks/useRollupParentTotals";
+import { usePatientsWithValueByCard } from "../hooks/usePatientsWithValueByCard";
 import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
 import { useMeasurementConvergenceGuard } from "../hooks/useMeasurementConvergenceGuard";
 import {
@@ -64,8 +65,10 @@ import FilterDetailModal from "./filters/FilterDetailModal";
 import ThemeBuilderDialog from "./filters/ThemeBuilderDialog";
 import FiltersToolbar from "./filters/FiltersToolbar";
 import FilterSectionHeader from "./filters/FilterSectionHeader";
+import FilterConceptGroupToggle from "./filters/FilterConceptGroupToggle";
 import {
   buildCollapsibleSections,
+  getCardKey,
   getConceptGroupId,
   getHiddenCardKeys,
   getSectionDrawState,
@@ -242,6 +245,8 @@ function toRowCountCacheKey(rowRequestFilters = [], includePatientIds = false) {
 
 // Per-lane height estimate for the outer section Masonry's first paint. See
 // toMasonryDefaultHeight for why this matters.
+// More than a card can grow in one step (see the section columns' height).
+const SECTION_COLUMN_HEADROOM_PX = 1200;
 const MASONRY_SECTION_LANE_DEFAULT_HEIGHT_PX = 420;
 
 // First-paint sizing for MUI Masonry's SSR fast path. Passing
@@ -510,6 +515,8 @@ function FiltersViewContent() {
   // last row" bug). Stays in sync with cardNaturalHeightByKey: written in the
   // same useLayoutEffect, frozen by the same data-card-height-override guard.
   const [cardDesiredHeightByKey, setCardDesiredHeightByKey] = useState({});
+  // Height of the strip that names a long card's selected values. The card grows by it.
+  const [cardSelectedStripHeightByKey, setCardSelectedStripHeightByKey] = useState({});
   // Per-card row geometry (row height, first-row offset, card chrome), measured
   // from the DOM so scrolling cards can be sized to end on a whole row at any
   // font scale.
@@ -741,16 +748,22 @@ function FiltersViewContent() {
   }
   const currentSectionColumnsRef = useRef(null);
   currentSectionColumnsRef.current = { layoutKey: outerLayoutKey, columnById: balancedOuterLayout.columnById };
-  const handleSectionToggle = useCallback((sectionId, isCollapsedNow) => {
-    if (Object.keys(currentSectionColumnsRef.current.columnById).length > 0) {
+  const pinSectionColumns = useCallback(() => {
+    const hasColumns = Object.keys(currentSectionColumnsRef.current.columnById).length > 0;
+    if (hasColumns) {
       pinnedSectionColumnsRef.current = currentSectionColumnsRef.current;
+    }
+    return hasColumns;
+  }, []);
+  const handleSectionToggle = useCallback((sectionId, isCollapsedNow) => {
+    if (pinSectionColumns()) {
       writeSectionColumns(currentSectionColumnsRef.current);
     }
     const nextOverrides = { ...collapseOverridesRef.current, [sectionId]: !isCollapsedNow };
     collapseOverridesRef.current = nextOverrides;
     writeCollapseOverrides(nextOverrides);
     setCollapseOverrides(nextOverrides);
-  }, []);
+  }, [pinSectionColumns]);
   const orderedOmopClasses = useMemo(
     () => omopFilterSets.flatMap((filterSet) => filterSet.filters.map((filter) => filter.key)),
     [omopFilterSets]
@@ -918,7 +931,7 @@ function FiltersViewContent() {
     orderedConceptClasses,
     orderedOmopClasses,
   ]);
-  // The row-count pass only covers cards that are drawn.
+  // Counts are only asked for cards that are drawn.
   const visibleChartClassRows = useMemo(
     () =>
       hiddenCardKeys.size === 0
@@ -926,6 +939,29 @@ function FiltersViewContent() {
         : chartClassRows.filter(({ type, className }) => !hiddenCardKeys.has(`${type}:${className}`)),
     [chartClassRows, hiddenCardKeys]
   );
+  // Each card's filter with every one of its values selected: the patients who have any of them.
+  const cardsWithAllValues = useMemo(
+    () =>
+      visibleChartClassRows.flatMap(({ type, className, data }) => {
+        const [filter] = resolveRequestFilters({
+          filters: [
+            {
+              type,
+              class: className,
+              // An expanded group's values are covered by the group itself.
+              instances: data.filter((row) => !row?._isChild).map((row) => row.label),
+            },
+          ],
+          ageAtDxSelectionMode,
+          ageDecileInstanceMap,
+          rollupInstanceMapByClass,
+        });
+        return filter ? [{ cardKey: getCardKey(type, className), filter }] : [];
+      }),
+    [ageAtDxSelectionMode, ageDecileInstanceMap, visibleChartClassRows, rollupInstanceMapByClass]
+  );
+  // Asked for once the counts the user is waiting for are in.
+  const patientsWithValueByCard = usePatientsWithValueByCard(cardsWithAllValues, isInitialIncludedCountsReady);
   const isLoading = omopData.isLoading;
   const isAttributeLoading = attributeData.isLoading;
   const isConceptLoading = conceptData.isLoading;
@@ -1584,20 +1620,71 @@ function FiltersViewContent() {
   // card, churning cardMeasureRefs and re-running the measurement effect. The
   // ref deps (cardMeasureRefs) are stable, so caching by key is safe.
   const cardMeasureRefHandlers = useRef(new Map());
+  // A card's text wraps differently at another width, which changes its height without any of the
+  // page's state changing. So a new width measures the cards again; otherwise a card that was
+  // narrow for a moment, e.g. while the window is resized, keeps the height it needed then.
+  const [cardWidthRevision, setCardWidthRevision] = useState(0);
+  const cardWidthByKeyRef = useRef(new Map());
+  const cardWidthObserverRef = useRef(null);
+  const cardWidthFrameRef = useRef(null);
+  const getCardWidthObserver = useCallback(() => {
+    if (
+      !cardWidthObserverRef.current &&
+      typeof ResizeObserver !== "undefined" &&
+      typeof requestAnimationFrame === "function"
+    ) {
+      cardWidthObserverRef.current = new ResizeObserver(() => {
+        if (cardWidthFrameRef.current !== null) {
+          return;
+        }
+        cardWidthFrameRef.current = requestAnimationFrame(() => {
+          cardWidthFrameRef.current = null;
+          let hasNewWidth = false;
+          Object.entries(cardMeasureRefs.current).forEach(([key, node]) => {
+            const width = node.offsetWidth;
+            if (width > 0 && cardWidthByKeyRef.current.get(key) !== width) {
+              cardWidthByKeyRef.current.set(key, width);
+              hasNewWidth = true;
+            }
+          });
+          if (hasNewWidth) {
+            setCardWidthRevision((revision) => revision + 1);
+          }
+        });
+      });
+    }
+    return cardWidthObserverRef.current;
+  }, []);
+  useEffect(
+    () => () => {
+      cardWidthObserverRef.current?.disconnect();
+      cardWidthObserverRef.current = null;
+      if (cardWidthFrameRef.current !== null) {
+        cancelAnimationFrame(cardWidthFrameRef.current);
+        cardWidthFrameRef.current = null;
+      }
+    },
+    []
+  );
   const setCardMeasureRef = useCallback((type, className) => {
     const key = getCardMeasureKey(type, className);
     const cache = cardMeasureRefHandlers.current;
     if (!cache.has(key)) {
       cache.set(key, (node) => {
+        const previousNode = cardMeasureRefs.current[key];
+        if (previousNode && previousNode !== node) {
+          cardWidthObserverRef.current?.unobserve(previousNode);
+        }
         if (node) {
           cardMeasureRefs.current[key] = node;
+          getCardWidthObserver()?.observe(node);
           return;
         }
         delete cardMeasureRefs.current[key];
       });
     }
     return cache.get(key);
-  }, []);
+  }, [getCardWidthObserver]);
 
   // Returns a referentially stable style/sx object: when a card re-renders with
   // an identical style payload (same geometry, theme, density) the previously
@@ -1629,6 +1716,7 @@ function FiltersViewContent() {
     const nextHeights = {};
     const nextDesiredHeights = {};
     const nextRowMetrics = {};
+    const nextStripHeights = {};
     entries.forEach(([key, node]) => {
       // Capture the chart's true natural content height before any cap is
       // applied. The SVG's height attribute is intrinsic — it's computed by
@@ -1641,9 +1729,17 @@ function FiltersViewContent() {
       const contentNode = node?.querySelector?.(".filter-card-content");
       const contentScrollHeight = Number(contentNode?.scrollHeight);
       const chartViewportNode = node?.querySelector?.(".horizontal-bar-filter-chart-viewport");
-      const chartViewportClientHeight = Number(chartViewportNode?.clientHeight);
+      // The "N more below" strip shares the list's room and goes away once the
+      // whole list fits, so it counts as list, not as card chrome.
+      const moreCueHeight = Number(node?.querySelector?.(".horizontal-bar-filter-more-cue")?.offsetHeight) || 0;
+      // The strip of selected values comes and goes with the selection, so it is not chrome either.
+      const selectedStripHeight =
+        Number(node?.querySelector?.(".horizontal-bar-filter-selected-strip")?.offsetHeight) || 0;
+      nextStripHeights[key] = selectedStripHeight;
+      const chartViewportClientHeight =
+        Number(chartViewportNode?.clientHeight) + moreCueHeight + selectedStripHeight;
       const chartSvgNode = node?.querySelector?.(".horizontal-bar-filter-svg");
-      const chartSvgHeight = Number(chartSvgNode?.getAttribute?.("height"));
+      const chartSvgHeight = Number(chartSvgNode?.getAttribute?.("height")) + selectedStripHeight;
       const computedStyles = typeof window !== "undefined" ? window.getComputedStyle(node) : null;
       const chartHeightCapValue = String(
         computedStyles?.getPropertyValue?.("--filter-card-chart-height-cap") || ""
@@ -1652,7 +1748,7 @@ function FiltersViewContent() {
       const targetViewportHeight =
         Number.isFinite(chartSvgHeight) && chartSvgHeight > 0
           ? Number.isFinite(chartHeightCapPx) && chartHeightCapPx > 0
-            ? Math.min(chartSvgHeight, chartHeightCapPx)
+            ? Math.min(chartSvgHeight, chartHeightCapPx + selectedStripHeight)
             : chartSvgHeight
           : 0;
       const chartHiddenOverflowHeight =
@@ -1682,9 +1778,16 @@ function FiltersViewContent() {
       // Border-box: the card's 1px borders count, so use offsetHeight (what the
       // layout and the applied heights are in), not clientHeight.
       const cardOffsetHeight = Number(node?.offsetHeight) || 0;
+      // A card held at a minimum height can be taller than its content for a pass, e.g. when a
+      // selection is cleared. That blank space is not chrome: counted as such it would raise the
+      // card's height cap, which would leave more of it, and so on.
+      const cardBlankHeight =
+        Number(contentNode?.offsetHeight) > 0
+          ? Math.max(0, Number(node.clientHeight) - Number(contentNode.offsetHeight))
+          : 0;
       const cardChromeHeight =
         cardOffsetHeight > 0 && chartViewportClientHeight > 0
-          ? Math.max(0, cardOffsetHeight - chartViewportClientHeight)
+          ? Math.max(0, cardOffsetHeight - cardBlankHeight - chartViewportClientHeight)
           : 0;
       const desiredHeight =
         Number.isFinite(chartSvgHeight) && chartSvgHeight > 0
@@ -1694,16 +1797,13 @@ function FiltersViewContent() {
         nextDesiredHeights[key] = desiredHeight;
       }
       // Row geometry for whole-row snapping. Both rects move together when the
-      // chart is scrolled, so the offset between them is scroll-independent.
+      // chart is scrolled, so the offset between them is scroll-independent. A
+      // long list draws only the rows near its scroll position, so the first one
+      // drawn is not always the first in the list.
       const firstRowNode = chartSvgNode?.querySelector?.(".horizontal-bar-filter-row");
       const firstRowRect = firstRowNode?.getBoundingClientRect?.();
+      const firstRowIndex = Number(firstRowNode?.getAttribute?.("data-row-index")) || 0;
       const svgRect = chartSvgNode?.getBoundingClientRect?.();
-      // The height applied to a card includes its border (border-box), so the
-      // chrome to subtract is measured from the outer height, not clientHeight.
-      const cardOuterChromeHeight =
-        Number(node?.offsetHeight) > 0 && chartViewportClientHeight > 0
-          ? Math.max(0, Number(node.offsetHeight) - chartViewportClientHeight)
-          : 0;
       // Measured only while the card is at its natural size: a stretched card
       // lays its content area out a little differently, so its chrome reads
       // slightly off. The natural-size reading is kept once taken.
@@ -1713,12 +1813,15 @@ function FiltersViewContent() {
         firstRowRect &&
         svgRect &&
         firstRowRect.height > 0 &&
-        cardOuterChromeHeight > 0
+        cardChromeHeight > 0
       ) {
         nextRowMetrics[key] = {
           rowHeight: Math.round(firstRowRect.height * 100) / 100,
-          firstRowOffset: Math.max(0, Math.round((firstRowRect.top - svgRect.top) * 100) / 100),
-          chromeHeight: cardOuterChromeHeight,
+          firstRowOffset: Math.max(
+            0,
+            Math.round((firstRowRect.top - svgRect.top - firstRowIndex * firstRowRect.height) * 100) / 100
+          ),
+          chromeHeight: cardChromeHeight,
         };
       }
 
@@ -1785,13 +1888,24 @@ function FiltersViewContent() {
         Math.abs(before.chromeHeight - after.chromeHeight) < 0.5
       );
     });
+    const changedStripKeys = Object.keys(nextStripHeights).filter(
+      (key) => nextStripHeights[key] !== (cardSelectedStripHeightByKey[key] || 0)
+    );
+    const hasNewStripHeights = changedStripKeys.length > 0;
     if (
-      !measurementGuard.recordPass(hasNewHeights || hasNewDesired || hasNewRowMetrics, {
+      !measurementGuard.recordPass(hasNewHeights || hasNewDesired || hasNewRowMetrics || hasNewStripHeights, {
         ...stableHeights,
         ...nextDesiredHeights,
       })
     ) {
       return undefined;
+    }
+
+    if (hasNewStripHeights) {
+      setCardSelectedStripHeightByKey((previousHeights) => ({
+        ...previousHeights,
+        ...Object.fromEntries(changedStripKeys.map((key) => [key, nextStripHeights[key]])),
+      }));
     }
 
     setCardNaturalHeightByKey((previousHeights) => {
@@ -1839,14 +1953,16 @@ function FiltersViewContent() {
     });
 
     return undefined;
-    // cardDesiredHeightByKey / cardRowMetricsByKey are read only to detect
-    // change; listing them would add two more self-feedback triggers.
+    // cardDesiredHeightByKey is read only to detect change; listing it would add
+    // one more self-feedback trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     ageAtDxDecileChartData,
     attributeConceptFilterSets,
     attributeDisplayChartDataByClass,
     cardNaturalHeightByKey,
+    // New row metrics change a card's height cap, and its natural height is read under that cap.
+    cardRowMetricsByKey,
     chartDataByClass,
     conceptDisplayChartDataByClass,
     omopFilterSets,
@@ -1862,6 +1978,15 @@ function FiltersViewContent() {
     // Folding or unfolding a section (e.g. a concept group) mounts or unmounts
     // cards; the new ones need measuring and the rest need re-leveling.
     collapsedSectionIds,
+    // Both change the height of a card's chrome or rows: the text size, and the reason under a total.
+    fontScale,
+    patientsWithValueByCard,
+    cardWidthRevision,
+    // A selection adds the strip that names it, or changes how many lines it takes.
+    cardSelectedStripHeightByKey,
+    selectedAttributeValuesByClass,
+    selectedConceptValuesByClass,
+    selectedOmopValuesByClass,
     // Stable ref object; listed for the exhaustive-deps rule only.
     measurementGuard,
   ]);
@@ -2790,6 +2915,8 @@ function FiltersViewContent() {
         const normalizedValues = Array.isArray(nextValues)
           ? [...new Set(nextValues.map((value) => String(value || "").trim()).filter(Boolean))]
           : [];
+        // The card may grow for its selected values; the sections keep their columns meanwhile.
+        pinSectionColumns();
         setter((previousSelections) => ({
           ...previousSelections,
           [className]: normalizedValues,
@@ -2797,7 +2924,7 @@ function FiltersViewContent() {
       });
     }
     return byClass.get(className);
-  }, []);
+  }, [pinSectionColumns]);
   const attributeExpansionHandlers = useRef(new Map());
   const handleAttributeParentExpansionChange = useCallback((className) => {
     const cache = attributeExpansionHandlers.current;
@@ -3037,8 +3164,11 @@ function FiltersViewContent() {
   // chrome dimensions. The previous 36px/120px estimate made short cards look
   // scrollable before measurement and fed false height pressure into packing.
   const ROW_HEIGHT_ESTIMATE = isCompactDensity ? 20 : 30;
-  const CARD_OVERHEAD_ESTIMATE = isCompactDensity ? 32 : 54;
-  const FILTER_CARD_VISIBLE_ROW_TARGET = isCompactDensity ? 7 : 5;
+  // The card's button, the list's padding and border, and the total under it (one line, plus one
+  // that says why it is not the number of patients).
+  const CARD_OVERHEAD_ESTIMATE = isCompactDensity ? 64 : 96;
+  // In a card that scrolls, the last of these rows is the "N more below" strip.
+  const FILTER_CARD_VISIBLE_ROW_TARGET = isCompactDensity ? 8 : 6;
   const FILTER_CARD_HEIGHT_TOLERANCE_PX = 8;
   // Short and medium cards remain content-sized. Long cards show a useful
   // density-specific number of complete rows, then scroll inside the chart.
@@ -3048,6 +3178,19 @@ function FiltersViewContent() {
     : CARD_OVERHEAD_ESTIMATE +
       FILTER_CARD_VISIBLE_ROW_TARGET * ROW_HEIGHT_ESTIMATE +
       FILTER_CARD_HEIGHT_TOLERANCE_PX;
+  // The same limit for one card, from its measured chrome and rows: text that is larger or wraps
+  // makes the card taller instead of taking rows away from it.
+  const getCardMaxHeightPx = (rowMetrics) =>
+    rowMetrics
+      ? Math.max(
+          FILTER_CARD_MAX_HEIGHT_PX,
+          Math.ceil(
+            rowMetrics.chromeHeight +
+              2 * rowMetrics.firstRowOffset +
+              FILTER_CARD_VISIBLE_ROW_TARGET * rowMetrics.rowHeight
+          ) + FILTER_CARD_HEIGHT_TOLERANCE_PX
+        )
+      : FILTER_CARD_MAX_HEIGHT_PX;
   const FILTER_SECTION_HEIGHT_CAP_PX = 700;
   const FILTER_CARD_CHART_HEIGHT_OFFSET_PX = 150;
   const CARD_CHART_HEIGHT_CAP_PX = 340;
@@ -3089,9 +3232,9 @@ function FiltersViewContent() {
       "& > .filter-section-grid": { maxHeight: "none" },
     };
   };
-  const getCardContentAreaSx = (sectionHeightCap = FILTER_SECTION_HEIGHT_CAP_PX, { fillHeight = false } = {}) => {
+  const getCardContentAreaSx = (sectionHeightCap = FILTER_SECTION_HEIGHT_CAP_PX, { fillHeight = false, growthPx = 0 } = {}) => {
     const resolvedSectionHeightCapPx = resolveSectionHeightCapPx(sectionHeightCap);
-    return stabilizeStyle(`content:${resolvedSectionHeightCapPx}:${fillHeight}`, {
+    return stabilizeStyle(`content:${resolvedSectionHeightCapPx}:${fillHeight}:${growthPx}`, {
       display: "flex",
       flexDirection: "column",
       gap: 0,
@@ -3101,7 +3244,9 @@ function FiltersViewContent() {
       // grow and the chart viewport fills the card. Otherwise "auto" so the card
       // collapses to its natural content height.
       height: fillHeight ? "100%" : "auto",
-      maxHeight: "var(--filter-section-height-cap)",
+      // The cap is the card's outer height, so its 1px borders come off, or the line at the
+      // bottom of the card would be cut.
+      maxHeight: "calc(var(--filter-section-height-cap) - 2px)",
       overflowY: "hidden",
       overflowX: "hidden",
       pr: 0,
@@ -3123,7 +3268,9 @@ function FiltersViewContent() {
         ...(fillHeight
           ? {}
           : {
-              maxHeight: `min(44vh, ${resolveCardChartHeightCapPx(resolvedSectionHeightCapPx)}px)`,
+              maxHeight: `calc(min(44vh, ${resolveCardChartHeightCapPx(
+                resolvedSectionHeightCapPx
+              )}px) + ${growthPx}px)`,
             }),
         overflowY: "hidden",
         overflowX: "hidden",
@@ -3137,6 +3284,32 @@ function FiltersViewContent() {
         overflowX: "hidden",
       },
     });
+  };
+  // How many of the wanted card columns fit in a section without a card going below its minimum width.
+  const capCardColumnsByWidth = (columnCount) => {
+    // Each section lane gets roughly an equal slice of the filter area. MUI
+    // Masonry then subtracts one full spacing value from EVERY child column
+    // (`width: calc(100% / columns - spacing)`), while the outer Masonry and
+    // the lane rule/padding consume more of that slice. Account for all three
+    // costs before deciding that another card column fits. The previous
+    // filterAreaWidth / laneCount estimate switched to two 209px cards at the
+    // 1024px breakpoint even though our declared minimum is 240px.
+    const approxLaneContentWidth =
+      filterAreaWidth > 0
+        ? Math.max(
+            0,
+            filterAreaWidth / Math.max(1, resolvedFilterSectionLayoutColumns) -
+              FILTER_PANEL_SPACING_PX -
+              (isCompactDensity ? 10 : 14)
+          )
+        : 0;
+    const minimumMasonryColumnFootprint =
+      FILTER_CARD_MIN_WIDTH_PX + FILTER_PANEL_SPACING_PX;
+    return capColumnsByWidth(
+      columnCount,
+      approxLaneContentWidth,
+      minimumMasonryColumnFootprint
+    );
   };
   const buildSectionLayout = (type, filters, classChartDataByClass, options = {}) => {
     const { maxColumns: maxColumnsOverride, planMasonryColumns = true } = options;
@@ -3168,15 +3341,20 @@ function FiltersViewContent() {
     const resolvedSectionMaxColumns = !isSmUp
       ? resolvedLayoutColumnCap
       : sectionHasOversizedCards
-      ? Math.max(resolvedLayoutColumnCap, classNames.length)
+      ? // Only as many columns as fit: a card narrower than the minimum cuts its counts off.
+        Math.max(resolvedLayoutColumnCap, capCardColumnsByWidth(classNames.length))
       : !isCompactPlusDensity
         ? Math.max(1, classNames.length)
         : resolvedLayoutColumnCap;
     const measuredCardHeightByClass = Object.fromEntries(
-      classNames.map((className) => [
-        className,
-        cardNaturalHeightByKey[getCardMeasureKey(getLayoutMeasureType(className), className)],
-      ])
+      classNames.map((className) => {
+        const measureKey = getCardMeasureKey(getLayoutMeasureType(className), className);
+        const naturalHeight = cardNaturalHeightByKey[measureKey];
+        // A long card grows by the strip that names its selected values. Columns are planned as if
+        // it had not, so that selecting a value never moves a card to another column.
+        const stripHeight = cardSelectedStripHeightByKey[measureKey] || 0;
+        return [className, naturalHeight > stripHeight ? naturalHeight - stripHeight : naturalHeight];
+      })
     );
     const rowCountByClass = Object.fromEntries(
       classNames.map((className) => {
@@ -3294,6 +3472,9 @@ function FiltersViewContent() {
     "--filter-section-height-cap": `${resolveSectionHeightCapPx(sectionHeightCap)}px`,
     "--filter-card-chart-height-cap": `${resolveCardChartHeightCapPx(sectionHeightCap)}px`,
     m: 0,
+    // MUI Masonry ends one and a half gaps below its last card: that card's own margin plus a gap
+    // it adds. Taking both back ends the grid at the card, so whatever follows sets its own gap.
+    mb: `-${FILTER_PANEL_SPACING_PX * 1.5}px`,
     width: "auto",
     maxWidth: "none",
     alignContent: "flex-start",
@@ -3318,29 +3499,7 @@ function FiltersViewContent() {
       !isCompactPlusDensity
         ? sectionColumnCaps
         : Math.min(sectionColumnCaps, Math.max(1, Number(resolvedSectionColumnCap) || 1));
-    // Each section lane gets roughly an equal slice of the filter area. MUI
-    // Masonry then subtracts one full spacing value from EVERY child column
-    // (`width: calc(100% / columns - spacing)`), while the outer Masonry and
-    // the lane rule/padding consume more of that slice. Account for all three
-    // costs before deciding that another card column fits. The previous
-    // filterAreaWidth / laneCount estimate switched to two 209px cards at the
-    // 1024px breakpoint even though our declared minimum is 240px.
-    const approxLaneContentWidth =
-      filterAreaWidth > 0
-        ? Math.max(
-            0,
-            filterAreaWidth / Math.max(1, resolvedFilterSectionLayoutColumns) -
-              FILTER_PANEL_SPACING_PX -
-              (isCompactDensity ? 10 : 14)
-          )
-        : 0;
-    const minimumMasonryColumnFootprint =
-      FILTER_CARD_MIN_WIDTH_PX + FILTER_PANEL_SPACING_PX;
-    return capColumnsByWidth(
-      breakpointCap,
-      approxLaneContentWidth,
-      minimumMasonryColumnFootprint
-    );
+    return capCardColumnsByWidth(breakpointCap);
   };
   const getFilterSectionColumnSx = (span = null) => {
     void span;
@@ -3442,32 +3601,18 @@ function FiltersViewContent() {
     return selectedByClass[filter.key]?.length || 0;
   };
   const getSectionContentId = (sectionId) => `filter-section-content-${sectionId}`;
-  // The heading of a section: its label folds the whole section, and a section with concept cards
-  // among others gets a second button for just those. The counts come from the selection state.
-  const renderSectionHeader = (filterSet, allFilters, drawState) => {
-    const conceptFilters = allFilters.filter((filter) => String(filter.type || "").toLowerCase() === "concepts");
-    const conceptGroup =
-      conceptFilters.length > 0 && conceptFilters.length < allFilters.length
-        ? {
-            id: getConceptGroupId(filterSet.id),
-            isCollapsed: drawState.isConceptGroupCollapsed,
-            cardCount: conceptFilters.length,
-            selectedCount: conceptFilters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0),
-          }
-        : null;
-    return (
-      <FilterSectionHeader
-        sectionId={filterSet.id}
-        label={filterSet.label}
-        contentId={getSectionContentId(filterSet.id)}
-        isCollapsed={drawState.isSetCollapsed}
-        onToggle={handleSectionToggle}
-        cardCount={allFilters.length}
-        selectedCount={allFilters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0)}
-        conceptGroup={conceptGroup}
-      />
-    );
-  };
+  const countSelectedValues = (filters) => filters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0);
+  const renderSectionHeader = (filterSet, allFilters, drawState) => (
+    <FilterSectionHeader
+      sectionId={filterSet.id}
+      label={filterSet.label}
+      contentId={getSectionContentId(filterSet.id)}
+      isCollapsed={drawState.isSetCollapsed}
+      onToggle={handleSectionToggle}
+      cardCount={allFilters.length}
+      selectedCount={countSelectedValues(allFilters)}
+    />
+  );
   // Helper: render the inner attribute cards (the children of the
   // .filter-section-grid Box) for a given attribute filter-set. Used both by
   // renderAttributeFilterSet (which wraps these in a Box with its own
@@ -3552,8 +3697,10 @@ function FiltersViewContent() {
       const measuredCardHeight = Number(measuredCardHeightByClass[className]) || 0;
       const resolvedSectionHeightCapPx = resolveSectionHeightCapPx(sectionHeightCap);
       const configuredCardHeightCapPx = getFilterMaxHeightPx("attributes", className);
-      const baseCardHeightCapPx = Math.min(
-        FILTER_CARD_MAX_HEIGHT_PX,
+      const rowMetrics = cardRowMetricsByKey[getCardMeasureKey(filterType, className)];
+      const selectedStripHeightPx = cardSelectedStripHeightByKey[getCardMeasureKey(filterType, className)] || 0;
+      const unselectedCardHeightCapPx = Math.min(
+        getCardMaxHeightPx(rowMetrics),
         configuredCardHeightCapPx == null
           ? resolvedSectionHeightCapPx
           : Math.min(resolvedSectionHeightCapPx, configuredCardHeightCapPx)
@@ -3578,10 +3725,14 @@ function FiltersViewContent() {
       // half and "there is more below" is obvious. Metrics are measured from
       // the DOM, so this holds at any font scale; until they exist the sizes
       // are left as computed.
-      const rowMetrics = cardRowMetricsByKey[getCardMeasureKey(filterType, className)];
+      // The strip that names the selected values is added on top, so the list keeps its rows.
+      const baseCardHeightCapPx = unselectedCardHeightCapPx + selectedStripHeightPx;
       const resolvedCardHeightCapPx =
         desiredCardHeight > baseCardHeightCapPx + 0.5
-          ? Math.min(baseCardHeightCapPx, snapCardHeightToWholeRows(baseCardHeightCapPx, rowMetrics))
+          ? Math.min(
+              baseCardHeightCapPx,
+              snapCardHeightToWholeRows(unselectedCardHeightCapPx, rowMetrics) + selectedStripHeightPx
+            )
           : baseCardHeightCapPx;
       // A stretched card showing all of its rows is left alone; otherwise it
       // stops at the last whole row that fits in the room it was given.
@@ -3599,7 +3750,8 @@ function FiltersViewContent() {
           : rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
           ? Math.max(
               resolvedCardHeightCapPx,
-              snapCardHeightToWholeRows(rawCardHeightOverride, rowMetrics)
+              snapCardHeightToWholeRows(rawCardHeightOverride - selectedStripHeightPx, rowMetrics) +
+                selectedStripHeightPx
             )
           : rawCardHeightOverride;
       // Stretched cards grow to natural desired height — see renderOmopFilterCard
@@ -3660,6 +3812,8 @@ function FiltersViewContent() {
             showBarBehindDots={showBarBehindDots}
             barLengthMode={barLengthMode}
             barLengthTotal={totalPatientCount}
+            patientCount={totalPatientCount}
+            patientsWithValue={patientsWithValueByCard[getCardKey(filterType, className)]}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={handleOpenPatientTab}
             onOpenFilterModal={handleOpenFilterModal}
@@ -3671,7 +3825,10 @@ function FiltersViewContent() {
             cardNaturalCapPx={resolvedCardHeightCapPx}
             cardHeightOverride={shouldApplyCardHeightOverride ? Math.round(boundedCardHeightOverride) : undefined}
             cardSx={getCardSx(classIndex)}
-            contentAreaSx={getCardContentAreaSx(sectionHeightCap, { fillHeight: shouldApplyCardHeightOverride })}
+            contentAreaSx={getCardContentAreaSx(sectionHeightCap, {
+              fillHeight: shouldApplyCardHeightOverride,
+              growthPx: selectedStripHeightPx,
+            })}
             isCompactDensity={isCompactDensity}
           />
         </Box>
@@ -3739,6 +3896,61 @@ function FiltersViewContent() {
     const columnCount = Math.max(1, getFilterGridColumnCount(cardHeights.length, setId));
     return Math.round(Math.max(totalHeight / columnCount, ...cardHeights));
   };
+  // A mixed section's concept cards: a button that folds them, and their own grid below it.
+  const renderConceptGroup = (filterSet, drawState, keyPrefix) => {
+    const { conceptFilters, isConceptGroupCollapsed } = drawState;
+    if (conceptFilters.length === 0) {
+      return null;
+    }
+    const contentId = `${getSectionContentId(filterSet.id)}-concepts`;
+    return (
+      <>
+        <FilterConceptGroupToggle
+          groupId={getConceptGroupId(filterSet.id)}
+          contentId={contentId}
+          cardNames={conceptFilters.map((filter) => filter.displayName || getFilterDisplayName("concepts", filter.key))}
+          selectedCount={countSelectedValues(conceptFilters)}
+          isCollapsed={isConceptGroupCollapsed}
+          onToggle={handleSectionToggle}
+        />
+        {isConceptGroupCollapsed
+          ? null
+          : renderAttributeGrid({ ...filterSet, filters: conceptFilters }, `${keyPrefix}:concepts`, contentId)}
+      </>
+    );
+  };
+  // The grid of a set's attribute and concept cards.
+  const renderAttributeGrid = (filterSet, keyPrefix, contentId) => {
+    const { filters } = filterSet;
+    const classChartDataByClass = Object.fromEntries(
+      filters.map((filter) => [filter.key, getAttributeFilterChartData(filter)])
+    );
+    const gridColumns = getFilterGridColumnCount(filters.length, filterSet.id);
+    const { sectionHeight, sectionHeightCap } = buildSectionLayout(
+      "attributes",
+      filters,
+      classChartDataByClass,
+      { maxColumns: gridColumns }
+    );
+    return (
+      <Box sx={{ ...getFilterSetSx(sectionHeight, sectionHeightCap), minWidth: 0 }}>
+        <Masonry
+          id={contentId}
+          className="filter-section-grid"
+          data-column-cap={JSON.stringify(gridColumns)}
+          data-section-height-cap={sectionHeightCap}
+          columns={gridColumns}
+          spacing={FILTER_PANEL_SPACING_UNITS}
+          defaultColumns={gridColumns}
+          defaultSpacing={FILTER_PANEL_SPACING_UNITS}
+          defaultHeight={toMasonryDefaultHeight(sectionHeight)}
+          sx={getFilterGridSx(sectionHeightCap)}
+        >
+          {renderAttributeFilterCards(filterSet, keyPrefix, { sectionHeightCap })}
+        </Masonry>
+      </Box>
+    );
+  };
   const renderOmopFilterSet = (
     filterSet,
     keyPrefix = "omop",
@@ -3762,14 +3974,14 @@ function FiltersViewContent() {
         </Box>
       );
     }
-    const inlineAttributeFilterSets = drawState.isConceptGroupCollapsed
-      ? allInlineAttributeFilterSets
-          .map((set) => ({
-            ...set,
-            filters: (set.filters || []).filter((filter) => String(filter.type || "").toLowerCase() !== "concepts"),
-          }))
-          .filter((set) => set.filters.length > 0)
-      : allInlineAttributeFilterSets;
+    // The concept cards are drawn below the others (see renderConceptGroup).
+    const mainFilterKeys = new Set(drawState.mainFilters.map((filter) => getCardKey(filter.type, filter.key)));
+    const inlineAttributeFilterSets = allInlineAttributeFilterSets
+      .map((set) => ({
+        ...set,
+        filters: (set.filters || []).filter((filter) => mainFilterKeys.has(getCardKey(filter.type, filter.key))),
+      }))
+      .filter((set) => set.filters.length > 0);
     const renderedFilters = filterSet.filters;
     const classChartDataByClass = {};
     renderedFilters.forEach((filter) => {
@@ -3840,8 +4052,10 @@ function FiltersViewContent() {
       const measuredCardHeight = Number(measuredCardHeightByClass[className]) || 0;
       const resolvedSectionHeightCapPx = resolveSectionHeightCapPx(sectionHeightCap);
       const configuredCardHeightCapPx = getFilterMaxHeightPx("omop", className);
-      const baseCardHeightCapPx = Math.min(
-        FILTER_CARD_MAX_HEIGHT_PX,
+      const rowMetrics = cardRowMetricsByKey[getCardMeasureKey("omop", className)];
+      const selectedStripHeightPx = cardSelectedStripHeightByKey[getCardMeasureKey("omop", className)] || 0;
+      const unselectedCardHeightCapPx = Math.min(
+        getCardMaxHeightPx(rowMetrics),
         configuredCardHeightCapPx == null
           ? resolvedSectionHeightCapPx
           : Math.min(resolvedSectionHeightCapPx, configuredCardHeightCapPx)
@@ -3864,10 +4078,14 @@ function FiltersViewContent() {
       // half and "there is more below" is obvious. Metrics are measured from
       // the DOM, so this holds at any font scale; until they exist the sizes
       // are left as computed.
-      const rowMetrics = cardRowMetricsByKey[getCardMeasureKey("omop", className)];
+      // The strip that names the selected values is added on top, so the list keeps its rows.
+      const baseCardHeightCapPx = unselectedCardHeightCapPx + selectedStripHeightPx;
       const resolvedCardHeightCapPx =
         desiredCardHeight > baseCardHeightCapPx + 0.5
-          ? Math.min(baseCardHeightCapPx, snapCardHeightToWholeRows(baseCardHeightCapPx, rowMetrics))
+          ? Math.min(
+              baseCardHeightCapPx,
+              snapCardHeightToWholeRows(unselectedCardHeightCapPx, rowMetrics) + selectedStripHeightPx
+            )
           : baseCardHeightCapPx;
       // A stretched card showing all of its rows is left alone; otherwise it
       // stops at the last whole row that fits in the room it was given.
@@ -3885,7 +4103,8 @@ function FiltersViewContent() {
           : rawCardHeightOverride > 0 && rawCardHeightOverride < desiredCardHeight - 1
           ? Math.max(
               resolvedCardHeightCapPx,
-              snapCardHeightToWholeRows(rawCardHeightOverride, rowMetrics)
+              snapCardHeightToWholeRows(rawCardHeightOverride - selectedStripHeightPx, rowMetrics) +
+                selectedStripHeightPx
             )
           : rawCardHeightOverride;
       // Stretched cards grow to their natural desired height (requestedCardHeightOverride
@@ -3932,6 +4151,8 @@ function FiltersViewContent() {
           showBarBehindDots={showBarBehindDots}
           barLengthMode={barLengthMode}
           barLengthTotal={totalPatientCount}
+          patientCount={totalPatientCount}
+          patientsWithValue={patientsWithValueByCard[getCardKey("omop", className)]}
           getPatientSummary={getPatientSummary}
           onOpenPatientDocumentView={handleOpenPatientTab}
           onOpenFilterModal={handleOpenFilterModal}
@@ -3943,7 +4164,10 @@ function FiltersViewContent() {
           cardNaturalCapPx={resolvedCardHeightCapPx}
           cardHeightOverride={shouldApplyCardHeightOverride ? Math.round(boundedCardHeightOverride) : undefined}
           cardSx={getCardSx(classIndex)}
-          contentAreaSx={getCardContentAreaSx(sectionHeightCap, { fillHeight: shouldApplyCardHeightOverride })}
+          contentAreaSx={getCardContentAreaSx(sectionHeightCap, {
+              fillHeight: shouldApplyCardHeightOverride,
+              growthPx: selectedStripHeightPx,
+            })}
           isCompactDensity={isCompactDensity}
         />
       );
@@ -4058,6 +4282,7 @@ function FiltersViewContent() {
                   })
                 )}
         </Masonry>
+        {renderConceptGroup(filterSet, drawState, keyPrefix)}
       </Box>
     );
   };
@@ -4077,48 +4302,20 @@ function FiltersViewContent() {
         </Box>
       );
     }
-    const filterSet =
-      drawState.drawnFilters === fullFilterSet.filters
-        ? fullFilterSet
-        : { ...fullFilterSet, filters: drawState.drawnFilters };
-    const renderedFilters = filterSet.filters;
-    const classChartDataByClass = {};
-    renderedFilters.forEach((filter) => {
-      classChartDataByClass[filter.key] = getAttributeFilterChartData(filter);
-    });
-    const attributeGridColumns = getFilterGridColumnCount(renderedFilters.length, filterSet.id);
-    const { sectionHeight, sectionHeightCap } = buildSectionLayout(
-      "attributes",
-      renderedFilters,
-      classChartDataByClass,
-      { maxColumns: attributeGridColumns }
-    );
-
     return (
       <Box
-        key={`${keyPrefix}:${filterSet.id}`}
+        key={`${keyPrefix}:${fullFilterSet.id}`}
         className="filter-set"
-        data-section-height-cap={sectionHeightCap}
-        sx={{
-          ...getFilterSetSx(sectionHeight, sectionHeightCap),
-          minWidth: 0,
-        }}
+        data-section-height-cap={resolveSectionHeightCapPx()}
+        sx={{ minWidth: 0 }}
       >
         {sectionHeader}
-        <Masonry
-          id={getSectionContentId(filterSet.id)}
-          className="filter-section-grid"
-          data-column-cap={JSON.stringify(attributeGridColumns)}
-          data-section-height-cap={sectionHeightCap}
-          columns={attributeGridColumns}
-          spacing={FILTER_PANEL_SPACING_UNITS}
-          defaultColumns={attributeGridColumns}
-          defaultSpacing={FILTER_PANEL_SPACING_UNITS}
-          defaultHeight={toMasonryDefaultHeight(sectionHeight)}
-          sx={getFilterGridSx(sectionHeightCap)}
-        >
-          {renderAttributeFilterCards(filterSet, keyPrefix, { sectionHeightCap })}
-        </Masonry>
+        {renderAttributeGrid(
+          { ...fullFilterSet, filters: drawState.mainFilters },
+          keyPrefix,
+          getSectionContentId(fullFilterSet.id)
+        )}
+        {renderConceptGroup(fullFilterSet, drawState, keyPrefix)}
       </Box>
     );
   };
@@ -4217,7 +4414,9 @@ function FiltersViewContent() {
               // The maximized drawer covers the filters, so they leave the Tab order until it
               // is back to its normal size. React 18 passes only the string form of `inert`.
               inert={isPatientGridDockVisible && isPatientGridDockMaximized ? "" : undefined}
-              sx={{ width: "100%", minWidth: 0, outline: "none" }}
+              // flow-root keeps the columns' negative margin inside, and clip keeps their headroom
+              // from making the page scroll further.
+              sx={{ width: "100%", minWidth: 0, outline: "none", display: "flow-root", overflowY: "clip" }}
             >
             {canRenderFilterSections ? (
               filterSectionsForDisplay.length > 0 ? (
@@ -4238,9 +4437,13 @@ function FiltersViewContent() {
                     m: 0,
                     width: "100%",
                     maxWidth: "100%",
+                    // The columns wrap at this height, which is only measured again after a card has
+                    // grown. The headroom keeps a growing card from pushing sections into a column
+                    // off the side of the page meanwhile; the margin takes it back out of the page.
                     height: balancedOuterLayout.height
-                      ? `${balancedOuterLayout.height}px !important`
+                      ? `${balancedOuterLayout.height + SECTION_COLUMN_HEADROOM_PX}px !important`
                       : undefined,
+                    mb: balancedOuterLayout.height ? `-${SECTION_COLUMN_HEADROOM_PX}px` : 0,
                     alignContent: "flex-start",
                     // Mounted-but-hidden until the first measurement pass settles
                     // (see hasSettledFirstLayout). visibility (not display) keeps
@@ -4374,6 +4577,12 @@ function FiltersViewContent() {
               showBarBehindDots={showBarBehindDots}
               barLengthMode={barLengthMode}
               barLengthTotal={totalPatientCount}
+              patientCount={totalPatientCount}
+              patientsWithValue={
+                activeFilterDetail
+                  ? patientsWithValueByCard[getCardKey(activeFilterDetail.type, activeFilterDetail.className)]
+                  : undefined
+              }
             />
           </Stack>
         </Box>

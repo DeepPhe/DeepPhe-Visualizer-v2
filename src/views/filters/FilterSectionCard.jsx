@@ -28,6 +28,8 @@ function FilterSectionCard({
   showBarBehindDots = false,
   barLengthMode = "scaled",
   barLengthTotal = null,
+  patientCount = null,
+  patientsWithValue = null,
   getPatientSummary = undefined,
   onOpenPatientDocumentView = undefined,
   onOpenFilterModal = undefined,
@@ -123,6 +125,7 @@ function FilterSectionCard({
             density={density}
             data={data}
             selectedValues={selectedValues}
+            keepSelectedInPlace
             onSelectionChange={onSelectionChange}
             onRowToggleExpand={onRowToggleExpand}
             fontScale={fontScale}
@@ -132,6 +135,8 @@ function FilterSectionCard({
             showBarBehindDots={showBarBehindDots}
             barLengthMode={barLengthMode}
             barLengthTotal={barLengthTotal}
+            patientCount={patientCount}
+            patientsWithValue={patientsWithValue}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={onOpenPatientDocumentView}
           />
@@ -161,6 +166,8 @@ FilterSectionCard.propTypes = {
   showBarBehindDots: PropTypes.bool,
   barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
   barLengthTotal: PropTypes.number,
+  patientCount: PropTypes.number,
+  patientsWithValue: PropTypes.number,
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   onOpenFilterModal: PropTypes.func,

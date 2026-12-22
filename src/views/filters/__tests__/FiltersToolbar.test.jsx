@@ -24,6 +24,19 @@ function render(element) {
   };
 }
 
+describe("FiltersToolbar count meaning", () => {
+  it.each([true, false])("says what the two numbers are as visible text (filters active: %p)", (hasActiveFilters) => {
+    const { container, unmount } = render(
+      <FiltersToolbar hasActiveFilters={hasActiveFilters} totalPatientCount={500} selectedPatientCount={24} />
+    );
+    expect(container.querySelector('[data-testid="count-meaning"]').textContent).toBe(
+      "Counts such as 48/185: the first number is the selected patients with that value, the second is all " +
+        "patients with that value. One number: both are the same, or no filter is on."
+    );
+    unmount();
+  });
+});
+
 describe("FiltersToolbar unit of analysis label", () => {
   [
     ["without active filters", { hasActiveFilters: false, totalPatientCount: 500, selectedPatientCount: 500 }],

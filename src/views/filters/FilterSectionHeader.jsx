@@ -3,7 +3,6 @@ import PropTypes from "prop-types";
 import { Box, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FILTER_SECTION_LABEL_SX } from "./layoutConfig";
-import ConceptMarker from "../../components/ConceptMarker";
 
 const toggleButtonSx = {
   display: "inline-flex",
@@ -42,25 +41,10 @@ const summarySx = {
   letterSpacing: "normal",
 };
 
-const conceptToggleSx = {
-  ...toggleButtonSx,
-  fontSize: "0.75rem",
-  fontWeight: 500,
-  letterSpacing: "normal",
-  textTransform: "none",
-  color: "text.secondary",
-  border: "1px solid",
-  borderColor: "divider",
-  borderRadius: 999,
-  px: 0.75,
-  py: 0.125,
-};
-
 const pluralize = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /**
- * Heading of one filter section. The section label is a button that folds the section; a section
- * that has concept cards among others also gets a second button for just those cards.
+ * Heading of one filter section. The section label is a button that folds the section.
  * The summary (card count, selected values) is computed by the caller from the selection state.
  */
 function FilterSectionHeader({
@@ -71,19 +55,9 @@ function FilterSectionHeader({
   onToggle,
   cardCount,
   selectedCount = 0,
-  conceptGroup = null,
 }) {
   const summaryId = `filter-section-summary-${sectionId}`;
   const showSummary = isCollapsed;
-  // The button's visible text, which its accessible name has to start with (WCAG 2.5.3).
-  const conceptText = conceptGroup?.isCollapsed
-    ? `Concepts: ${[
-        pluralize(conceptGroup.cardCount, "card"),
-        conceptGroup.selectedCount > 0 ? `${conceptGroup.selectedCount} selected` : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}`
-    : "Concepts";
   const summaryText = [
     pluralize(cardCount, "card"),
     selectedCount > 0 ? `${selectedCount} selected` : null,
@@ -112,21 +86,6 @@ function FilterSectionHeader({
           {summaryText}
         </Typography>
       ) : null}
-      {conceptGroup && !isCollapsed ? (
-        <Box
-          component="button"
-          type="button"
-          sx={conceptToggleSx}
-          aria-expanded={!conceptGroup.isCollapsed}
-          aria-controls={contentId}
-          aria-label={`${conceptText} in ${label}`}
-          onClick={() => onToggle(conceptGroup.id, conceptGroup.isCollapsed)}
-        >
-          <ExpandMoreIcon aria-hidden="true" focusable="false" sx={chevronSx(conceptGroup.isCollapsed)} />
-          <ConceptMarker sx={{ mr: 0.5 }} />
-          <span>{conceptText}</span>
-        </Box>
-      ) : null}
     </Box>
   );
 }
@@ -139,12 +98,6 @@ FilterSectionHeader.propTypes = {
   onToggle: PropTypes.func.isRequired,
   cardCount: PropTypes.number.isRequired,
   selectedCount: PropTypes.number,
-  conceptGroup: PropTypes.shape({
-    id: PropTypes.string.isRequired,
-    isCollapsed: PropTypes.bool.isRequired,
-    cardCount: PropTypes.number.isRequired,
-    selectedCount: PropTypes.number,
-  }),
 };
 
 export default React.memo(FilterSectionHeader);

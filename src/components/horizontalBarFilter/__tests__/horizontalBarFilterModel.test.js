@@ -3,10 +3,17 @@ import {
   createCustomSortIndexMap,
   formatCountLabel,
   normalizeChartData,
+  computeCardChipsLayout,
+  computeListCueLayout,
+  computeSelectedChipsLayout,
   computeSelectedSectionLayout,
+  countRowsBelow,
+  estimateChipLineCount,
+  getSelectedRowsInPickOrder,
   partitionRowsBySelection,
   shouldShowPatientDots,
   sortChartData,
+  sumRowCounts,
   toDotPatientIds,
 } from "../horizontalBarFilterModel";
 
@@ -197,7 +204,7 @@ describe("computeChartGeometry", () => {
       labelColumnWidth: 76,
       barStartX: 90,
       barMaxWidth: 258,
-      maxLabelCharacters: 8,
+      maxLabelCharacters: 5, // what fits in 76px beside the hierarchy inset
       verticalPaddingTop: 3,
       calculatedHeight: 66, // 3 rows * 20 + 6 padding
     });
@@ -231,6 +238,25 @@ describe("patient dot helpers", () => {
   });
 });
 
+describe("selected values under a card's list", () => {
+  it("lists them in the order they were picked, including one without a row", () => {
+    const rows = [
+      { label: "A", displayLabel: "Alpha", value: 1 },
+      { label: "B", displayLabel: "Beta", value: 2 },
+    ];
+    expect(getSelectedRowsInPickOrder(rows, ["B", "IA", "A"])).toEqual([
+      rows[1],
+      { label: "IA", displayLabel: "IA" },
+      rows[0],
+    ]);
+  });
+
+  it("keeps a line of chips at least 24px high and stops at 12 lines", () => {
+    expect(computeCardChipsLayout(30)).toEqual({ lineHeight: 26, maxHeight: 312 });
+    expect(computeCardChipsLayout(20)).toEqual({ lineHeight: 24, maxHeight: 288 });
+  });
+});
+
 describe("computeSelectedSectionLayout", () => {
   const layout = (props) =>
     computeSelectedSectionLayout({ rowHeight: 30, sharedHeight: 420, listContentHeight: 3000, ...props });
@@ -259,5 +285,110 @@ describe("computeSelectedSectionLayout", () => {
 
   it("always shows at least one value", () => {
     expect(layout({ selectedRowCount: 5, sharedHeight: 70 }).visibleRowCount).toBe(1);
+  });
+});
+
+describe("computeChartGeometry in a narrow chart", () => {
+  it.each([140, 160, 200])("keeps the bar and the count apart and inside a %ipx chart", (chartWidth) => {
+    const geometry = computeChartGeometry({
+      isCompactDensity: false,
+      safeFontScale: 1,
+      safeBarRegionScale: 1,
+      chartWidth,
+      maxLabelLength: 40,
+      maxCountLabelLength: 7,
+      hasHierarchyRows: true,
+      rowCount: 3,
+    });
+    expect(geometry.barMaxWidth).toBeGreaterThanOrEqual(0);
+    expect(geometry.barStartX + geometry.barMaxWidth).toBeLessThanOrEqual(geometry.countColumnStartX);
+    expect(geometry.countColumnStartX + 7 * geometry.textFontSize * 0.6).toBeLessThanOrEqual(chartWidth);
+  });
+});
+
+describe("partitionRowsBySelection with wholeGroupsOnly", () => {
+  const rows = [
+    row("Stage I", 5, { isExpandedParent: true }),
+    row("Stage IA", 2, { isChild: true }),
+    row("Stage II", 4),
+  ];
+  const labels = (partition) => Object.values(partition).filter(Array.isArray).map((part) => part.map((r) => r.label));
+
+  it("keeps a partly selected group in the list, so its other values stay reachable", () => {
+    const partition = partitionRowsBySelection(rows, new Set(["Stage IA", "Stage II"]), { wholeGroupsOnly: true });
+    expect(labels(partition)).toEqual(expect.arrayContaining([["Stage II"], ["Stage I", "Stage IA"]]));
+  });
+
+  it("moves a group whose every row is selected", () => {
+    const partition = partitionRowsBySelection(rows, new Set(["Stage I", "Stage IA"]), { wholeGroupsOnly: true });
+    expect(labels(partition)).toEqual(expect.arrayContaining([["Stage I", "Stage IA"], ["Stage II"]]));
+  });
+});
+
+describe("selected chips", () => {
+  it("wraps chips onto as many lines as their text needs", () => {
+    expect(estimateChipLineCount([], 200, 10)).toBe(0);
+    // Each chip is 5 * 5.2 + 40 = 66px wide: two to a 150px line.
+    expect(estimateChipLineCount(Array(4).fill("T1 48"), 150, 10)).toBe(2);
+    // A chip wider than the line still takes just one.
+    expect(estimateChipLineCount(["x".repeat(100)], 150, 10)).toBe(1);
+  });
+
+  const layoutFor = (count, sharedHeight) =>
+    computeSelectedChipsLayout({
+      chipLabels: Array(count).fill("T1 48"),
+      chartWidth: 200,
+      textFontSize: 10,
+      rowHeight: 30,
+      sharedHeight,
+      listContentHeight: 600,
+      isCompactDensity: false,
+      minListRows: 2,
+    });
+
+  it("grows to show every chip while the list keeps its rows", () => {
+    const layout = layoutFor(4, 300);
+    expect(layout.visibleLineCount).toBeGreaterThanOrEqual(2);
+    expect(layout.outerHeight % 30).toBe(0);
+    expect(300 - layout.outerHeight).toBeGreaterThanOrEqual(60);
+  });
+
+  it("scrolls rather than take the list's last rows", () => {
+    const layout = layoutFor(60, 300);
+    expect(300 - layout.outerHeight).toBe(60);
+  });
+});
+
+describe("the strip under a scrolling list", () => {
+  it("gives the list whole rows and the strip the rest", () => {
+    expect(computeListCueLayout({ availableHeight: 200, rowHeight: 30, verticalPaddingTop: 4 })).toEqual({
+      listHeight: 154, // 4 + 5 rows
+      cueHeight: 46,
+    });
+  });
+
+  it("counts the rows not fully in view below, down to none at the end", () => {
+    const at = (scrollTop) =>
+      countRowsBelow({ rowCount: 12, scrollTop, listHeight: 154, rowHeight: 30, verticalPaddingTop: 4 });
+    expect(at(0)).toBe(7);
+    expect(at(15)).toBe(7);
+    expect(at(30)).toBe(6);
+    expect(at(210)).toBe(0);
+  });
+});
+
+describe("sumRowCounts", () => {
+  it("counts a group once, not its values again", () => {
+    const rows = [
+      row("Stage I", 5, { includedValue: 3 }),
+      row("Stage IA", 2, { includedValue: 1, isChild: true }),
+      row("Stage II", 4, { includedValue: 0 }),
+    ];
+    expect(sumRowCounts(rows)).toEqual({ total: 9, included: 3 });
+  });
+
+  it("leaves the selected sum out until every row's count is in", () => {
+    expect(sumRowCounts([row("A", 5, { includedValue: 3 }), row("B", 4)])).toEqual({ total: 9, included: undefined });
+    expect(sumRowCounts([])).toEqual({ total: 0, included: undefined });
   });
 });

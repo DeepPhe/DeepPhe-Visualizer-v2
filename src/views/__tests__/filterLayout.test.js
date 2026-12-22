@@ -3,6 +3,7 @@ import {
   buildTallestAlignedLayout,
   estimateCardHeight,
   packColumnsInOrder,
+  packColumnsToFill,
   snapCardHeightToWholeRows,
 } from "../filterLayout";
 import {
@@ -716,11 +717,11 @@ describe("planning the Masonry's real columns", () => {
 
   it("levels exactly when the slack is not a whole number of rows, and never past the content", () => {
     const names = ["Cancer", "Location", "Topography, major"];
-    const build = (locationDesired) =>
+    const build = (locationDesired, topographyDesired = 890) =>
       buildFilterSectionLayout({
         classNames: names,
         measuredCardHeightByClass: { Cancer: 93, Location: 194, "Topography, major": 194 },
-        desiredCardHeightByClass: { Cancer: 93, Location: locationDesired, "Topography, major": 890 },
+        desiredCardHeightByClass: { Cancer: 93, Location: locationDesired, "Topography, major": topographyDesired },
         rowCountByClass: { Cancer: 1, Location: 20, "Topography, major": 29 },
         rowQuantumByClass: { Cancer: 30, Location: 30, "Topography, major": 30 },
         naturalGapPx: GAP,
@@ -731,7 +732,11 @@ describe("planning the Masonry's real columns", () => {
     // 93 + 16 + 194 = 303 beside Location's 194: 109px of slack, 3 rows and 19px.
     expect(build(650).scrollableCardStretchByClass.Location).toBe(303);
     // The 109px is more than Location has left to show: it stops at its content.
-    expect(build(250).scrollableCardStretchByClass.Location).toBe(250);
+    expect(build(250, 194).scrollableCardStretchByClass.Location).toBe(250);
+    // With a longer card to put there instead, that card takes the space and the columns end level.
+    const swapped = build(250);
+    expect(swapped.columnGroups).toEqual([["Cancer", "Location"], ["Topography, major"]]);
+    expect(swapped.scrollableCardStretchByClass).toEqual({ "Topography, major": 303 });
     // A column that is already level is left alone.
     const level = buildFilterSectionLayout({
       classNames: ["A", "B"],
@@ -955,5 +960,44 @@ describe("handing out free column space in whole rows", () => {
     expect(stretch.a - 196).toBeCloseTo(30, 5);
     expect(stretch.b - 196).toBeCloseTo(30, 5);
     expect(stretch.c - 196).toBeCloseTo(30, 5);
+  });
+});
+
+describe("packColumnsToFill", () => {
+  // The Patient section: only Age at Dx has rows out of view.
+  const names = ["Age at Dx", "Race", "Gender", "Ethnicity"];
+  const heights = { "Age at Dx": 280, Race: 237, Gender: 117, Ethnicity: 177 };
+  const growth = { "Age at Dx": 60 };
+
+  it("moves a card when the short column has nothing that can grow", () => {
+    expect(packColumnsInOrder(names, heights, 2, 16)).toEqual([
+      ["Age at Dx", "Ethnicity"],
+      ["Race", "Gender"],
+    ]);
+    expect(packColumnsToFill(names, heights, growth, 2, 16)).toEqual([
+      ["Age at Dx", "Gender"],
+      ["Race", "Ethnicity"],
+    ]);
+  });
+
+  it("keeps the first plan when a card in the short column can grow", () => {
+    expect(packColumnsToFill(names, heights, { Race: 200 }, 2, 16)).toEqual(
+      packColumnsInOrder(names, heights, 2, 16)
+    );
+  });
+
+  it("never makes the section taller, loses a card or changes the order within a column", () => {
+    const heightOf = (columns) =>
+      Math.max(...columns.map((column) => column.reduce((sum, name) => sum + sizes[name] + 16, -16)));
+    let sizes;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const cards = Array.from({ length: 3 + (seed % 6) }, (_, index) => `c${index}`);
+      sizes = Object.fromEntries(cards.map((name, index) => [name, 90 + ((seed * 37 + index * 71) % 200)]));
+      const columnCount = 2 + (seed % 2);
+      const columns = packColumnsToFill(cards, sizes, { c1: 50 }, columnCount, 16);
+      expect(columns.flat().sort()).toEqual([...cards].sort());
+      columns.forEach((column) => expect(column).toEqual(cards.filter((name) => column.includes(name))));
+      expect(heightOf(columns)).toBeLessThanOrEqual(heightOf(packColumnsInOrder(cards, sizes, columnCount, 16)) + 1);
+    }
   });
 });

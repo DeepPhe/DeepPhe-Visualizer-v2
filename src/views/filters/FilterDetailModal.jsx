@@ -53,6 +53,8 @@ export default function FilterDetailModal({
   showBarBehindDots,
   barLengthMode = "scaled",
   barLengthTotal = null,
+  patientCount = null,
+  patientsWithValue = null,
 }) {
   const title = activeFilterDetail?.classDisplayName || "Filter details";
   // The chart gets every row and the labels the search matched, so selected
@@ -135,6 +137,8 @@ export default function FilterDetailModal({
               showBarBehindDots={showBarBehindDots}
               barLengthMode={barLengthMode}
               barLengthTotal={barLengthTotal}
+              patientCount={patientCount}
+              patientsWithValue={patientsWithValue}
               getPatientSummary={getPatientSummary}
             />
           ) : (
@@ -171,4 +175,6 @@ FilterDetailModal.propTypes = {
   showBarBehindDots: PropTypes.bool,
   barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
   barLengthTotal: PropTypes.number,
+  patientCount: PropTypes.number,
+  patientsWithValue: PropTypes.number,
 };

@@ -19,6 +19,7 @@ Beside the title, a running count tells you the size of your cohort:
 - After you select filters, it reads ***N* of *total* patients selected**.
 - While a new result is being calculated, the count **dims** to show it is updating, then brightens when the new number is ready.
 - Beside it, **Unit of analysis: Patient** says what the counts on the page are counts of. Each patient is counted once per filter value, however many times the value appears in their records. Hover or focus the label for that explanation.
+- Below it, one line says what the two numbers of a count such as **48/185** are: the selected patients with that value, then all patients with that value.
 
 ### Controls
 
@@ -56,7 +57,11 @@ Only sections present in the current dataset appear. See [Filter categories](../
 
 ## Filter cards
 
-Each card shows the filter name, its values, a bar for relative frequency, and a patient count per value. A long card **scrolls internally** so it never pushes the rest of the page down, and it always ends on a whole row, so the last row you see is complete and the cut-off shows there is more below. Where a neighboring column has free space, a long card grows into it — one whole row at a time, and never taller than its own list — so space is not left empty while a card scrolls beside it. Short cards keep their natural size. Select the card header (**Details**) to open a larger, searchable, sortable list — see [Filter Details dialog](filter-details.md).
+Each card shows the filter name, its values, a bar for relative frequency, and a patient count per value. A long card **scrolls internally** so it never pushes the rest of the page down, and it always ends on a whole row, so the last row you see is complete. A strip under the list says how many values are out of view (**↓ 9 more below**) and reads **End of list** when you reach the bottom. Where a neighboring column has free space, a long card grows into it — one whole row at a time, and never taller than its own list — so space is not left empty while a card scrolls beside it. Short cards keep their natural size. When you select values in a long card, a **Selected** strip under its list names them, and the card grows to make room for it. Select the card header (**Details**) to open a larger, searchable, sortable list — see [Filter Details dialog](filter-details.md).
+
+The **Total** at the bottom of a card adds up its counts. It can differ from the number of patients, and when it does the card says why: some patients have none of the values, some have more than one, or both.
+
+Some sections have more cards that start folded. The **More cards** button at the end of the section names them; select it to show or hide them.
 
 The ER, PR and HER2 status cards show DeepPhe's result (Positive, Negative) for each patient, and "No value" when DeepPhe gave a status without a result.
 

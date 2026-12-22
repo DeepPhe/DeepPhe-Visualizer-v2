@@ -3,6 +3,7 @@ import {
   DISABLED_FILTER_ROW_EXPLANATION,
   UNIT_OF_ANALYSIS_DESCRIPTION,
   describeCancerCount,
+  describeCardTotal,
   describeDocumentCount,
   describeFilterRowCount,
   describeRelationBars,
@@ -35,6 +36,23 @@ describe("uiExplanations", () => {
     expect(describeFilterRowCount("Left", 238, 18, 18)).not.toContain("Also selecting");
     expect(describeFilterRowCount("Left", 238, 18)).not.toContain("Also selecting");
     expect(DISABLED_FILTER_ROW_EXPLANATION).toBe("Unavailable: no patients with this value match the other filters.");
+  });
+
+  it("explains a card's total only when it is not the number of patients", () => {
+    const explain = (total, patientsWithValue) => describeCardTotal({ total, patientCount: 400, patientsWithValue });
+    expect(explain(400, 400)).toBeNull();
+    expect(explain(300, 300)).toBe("Some patients have none");
+    expect(explain(450, 400)).toBe("Some patients have more than one");
+    expect(explain(450, 380)).toBe("Some patients have none, some more than one");
+    // A total that happens to equal the patient count can still hide both.
+    expect(explain(400, 350)).toBe("Some patients have none, some more than one");
+  });
+
+  it("goes by the total alone until the patients with a value are known", () => {
+    expect(describeCardTotal({ total: 300, patientCount: 400 })).toBe("Some patients have none");
+    expect(describeCardTotal({ total: 450, patientCount: 400 })).toBe("Some patients have more than one");
+    expect(describeCardTotal({ total: 400, patientCount: 400 })).toBeNull();
+    expect(describeCardTotal({ total: 400, patientCount: null })).toBeNull();
   });
 
   it("describes the unit of analysis", () => {

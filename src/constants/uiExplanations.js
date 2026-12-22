@@ -26,6 +26,14 @@ export const DEMOGRAPHIC_FIELD_EXPLANATIONS = Object.freeze({
 export const UNIT_OF_ANALYSIS_DESCRIPTION =
   "Each patient is counted once per filter value, however many times the value appears in their records.";
 
+/** The two numbers of a filter row's count, as the filter page's header explains them. */
+export const COUNT_MEANING = Object.freeze({
+  example: "48/185",
+  selected: "selected patients with that value",
+  all: "all patients with that value",
+  single: "One number: both are the same, or no filter is on.",
+});
+
 export const DISABLED_FILTER_ROW_EXPLANATION = "Unavailable: no patients with this value match the other filters.";
 
 /**
@@ -56,6 +64,28 @@ export function describeFilterRowCount(label, total, included, available) {
     }
   }
   return text;
+}
+
+/**
+ * Why the total under a filter card is not the number of patients, or null when nothing needs
+ * explaining. `patientsWithValue` is how many patients have at least one of the card's values. Until
+ * it is known the total itself decides: a total below the patient count means some have none, and
+ * one above it means some have more than one.
+ */
+export function describeCardTotal({ total, patientCount, patientsWithValue }) {
+  if (!Number.isFinite(patientCount) || patientCount <= 0) {
+    return null;
+  }
+  const isKnown = Number.isFinite(patientsWithValue);
+  const someHaveNone = (isKnown ? patientsWithValue : total) < patientCount;
+  const someHaveSeveral = total > (isKnown ? patientsWithValue : patientCount);
+  if (someHaveNone && someHaveSeveral) {
+    return "Some patients have none, some more than one";
+  }
+  if (someHaveNone) {
+    return "Some patients have none";
+  }
+  return someHaveSeveral ? "Some patients have more than one" : null;
 }
 
 export const EPISODE_KEY_LABEL = "Shape and color = episode:";
@@ -105,7 +135,7 @@ export const RESET_SELECTION_NOTHING_SELECTED =
   "Nothing is selected: no document is open, no fact is chosen, and no Event Timeline bar is clicked, so there is nothing to clear.";
 
 /**
- * The "C" marker on concept filter cards and on each section's Concepts toggle.
+ * The "C" marker on concept filter cards.
  * Concept filters come from DeepPhe's concept groups (concepts found in the
  * notes, grouped by semantic type); attribute filters come from the values
  * DeepPhe assigned to a cancer or tumor.

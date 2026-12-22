@@ -97,6 +97,84 @@ export function packColumnsInOrder(
   return columns.filter((column) => column.items.length > 0).map((column) => column.items);
 }
 
+// Less empty space than this under a column is not worth moving a card for.
+const MIN_FILL_IMPROVEMENT_PX = 24;
+// A section with more arrangements than this keeps the first plan.
+const MAX_COLUMN_PLANS = 4096;
+
+/**
+ * packColumnsInOrder, then a second look at what it leaves empty. Its columns can end at different
+ * heights with nothing in the short one that can grow, because the long cards all landed in the
+ * tall one. In that case this looks for the arrangement with the least empty space that no card can
+ * fill. Cards stay in reading order within their column, columns fill from the left, and the
+ * section never gets taller.
+ *
+ * `growthByClass` is how much taller each card can get before it shows all of its rows.
+ */
+export function packColumnsToFill(classNames, heightByClass, growthByClass, columnCount, gapPx = 0) {
+  const firstPlan = packColumnsInOrder(classNames, heightByClass, columnCount, gapPx);
+  const count = Math.max(1, Math.floor(Number(columnCount) || 1));
+  if (firstPlan.length < 2 || count ** (classNames.length - 1) > MAX_COLUMN_PLANS) {
+    return firstPlan;
+  }
+  const gap = Math.max(0, Number(gapPx) || 0);
+  const heights = classNames.map((className) => Math.max(0, Number(heightByClass?.[className]) || 0));
+  const growths = classNames.map((className) => Math.max(0, Number(growthByClass?.[className]) || 0));
+  const firstColumnOf = classNames.map((className) => firstPlan.findIndex((column) => column.includes(className)));
+
+  const measure = (columnOf) => {
+    const totals = Array(count).fill(0);
+    const growth = Array(count).fill(0);
+    const isUsed = Array(count).fill(false);
+    columnOf.forEach((column, index) => {
+      totals[column] += heights[index] + (isUsed[column] ? gap : 0);
+      growth[column] += growths[index];
+      isUsed[column] = true;
+    });
+    const tallest = Math.max(...totals);
+    return {
+      tallest,
+      empty: totals.reduce((sum, total, column) => sum + Math.max(0, tallest - total - growth[column]), 0),
+      moved: columnOf.filter((column, index) => column !== firstColumnOf[index]).length,
+    };
+  };
+
+  const first = measure(firstColumnOf);
+  if (first.empty < MIN_FILL_IMPROVEMENT_PX) {
+    return firstPlan;
+  }
+  let best = { ...first, columnOf: firstColumnOf };
+  const isBetter = (plan) => {
+    if (Math.abs(plan.empty - best.empty) > LAYOUT_EPSILON) {
+      return plan.empty < best.empty;
+    }
+    if (Math.abs(plan.tallest - best.tallest) > LAYOUT_EPSILON) {
+      return plan.tallest < best.tallest;
+    }
+    return plan.moved < best.moved;
+  };
+  const visit = (columnOf, usedColumns) => {
+    if (columnOf.length === classNames.length) {
+      const plan = measure(columnOf);
+      if (plan.tallest <= first.tallest + LAYOUT_EPSILON && isBetter(plan)) {
+        best = { ...plan, columnOf };
+      }
+      return;
+    }
+    for (let column = 0; column < Math.min(count, usedColumns + 1); column += 1) {
+      visit([...columnOf, column], Math.max(usedColumns, column + 1));
+    }
+  };
+  visit([], 0);
+
+  if (first.empty - best.empty < MIN_FILL_IMPROVEMENT_PX) {
+    return firstPlan;
+  }
+  return Array.from({ length: count }, (_, column) =>
+    classNames.filter((_className, index) => best.columnOf[index] === column)
+  ).filter((column) => column.length > 0);
+}
+
 export function buildTallestAlignedLayout(
   classNames,
   baseCardHeightByClass,
@@ -675,17 +753,26 @@ export function buildFilterSectionLayout({
     Math.floor(Number(masonryColumnCount) || 0) >= 2 &&
     normalizedClassNames.length > 1 &&
     normalizedClassNames.some((className) => scrollableCardByClass[className]);
+  const occupiedHeightByClass = Object.fromEntries(
+    normalizedClassNames.map((className) => {
+      // Unmeasured long cards are estimated at their full length, but
+      // they render capped, and the cap is what occupies the column.
+      const isMeasured = measuredCardHeightByClass[className] > 0;
+      const base = baseCardHeightByClass[className];
+      return [className, isMeasured ? base : Math.min(base, stackableCardMaxHeight)];
+    })
+  );
   const forcedColumnGroups = plansMasonryColumns
-    ? packColumnsInOrder(
+    ? packColumnsToFill(
         normalizedClassNames,
+        occupiedHeightByClass,
         Object.fromEntries(
-          normalizedClassNames.map((className) => {
-            // Unmeasured long cards are estimated at their full length, but
-            // they render capped, and the cap is what occupies the column.
-            const isMeasured = measuredCardHeightByClass[className] > 0;
-            const base = baseCardHeightByClass[className];
-            return [className, isMeasured ? base : Math.min(base, stackableCardMaxHeight)];
-          })
+          normalizedClassNames.map((className) => [
+            className,
+            scrollableCardByClass[className]
+              ? Math.max(0, desiredCardHeightByClass[className] - occupiedHeightByClass[className])
+              : 0,
+          ])
         ),
         masonryColumnCount,
         naturalGapPx
