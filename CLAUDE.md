@@ -117,9 +117,47 @@ When tracking down a bug:
 
 ---
 
+## Test data: the real API on the 500-patient database
+
+Test against the real DeepPhe data API (`dphe-data-api`, a sibling checkout) serving the 500 fake patients, `fake_patient1` … `fake_patient500`. Don't use the mock API in `mock-api/` for testing. It's a fallback for a clean clone and CI, and by default it serves only the 7 patients vendored in `mock-api/fixtures/`.
+
+| Piece | Where |
+|---|---|
+| Real API | `/Volumes/Samsung-Ext/dev/deep/dphe-data-api` (Node 24+, `node server.js`) |
+| Database | PostgreSQL 18 database `dphe_demo500` on `localhost:5432` (user/password `dphe`/`dphe`). It runs natively as a Homebrew service, not in Docker |
+| Where the database came from | The public demo's dump, `/Volumes/Samsung-Ext/dev/deep/DeepPhe-Visualizer-Docker-Demo/db/dphe-500.sql.gz`, which includes the demographic and cancer lookups |
+| The same patients as JSON | `/Volumes/Samsung-Ext/dev/deep/dphe-2/dphe_output_500/json` (one folder per patient, with the same document ids as the database) |
+
+- **Start the database** if it isn't running (`/usr/local/opt/postgresql@18/bin/pg_isready -h localhost -p 5432`). It starts at login, so it's normally up already:
+  ```bash
+  brew services start postgresql@18
+  ```
+  To reload it from the dump, drop and recreate `dphe_demo500` (owner `dphe`), then run `gzcat <dump> | psql -h localhost -U dphe -d dphe_demo500 -v ON_ERROR_STOP=1`, using `/usr/local/opt/postgresql@18/bin/psql`. Restart the API afterwards.
+- **Start the real API** as a plain Node process on 3333, the port the app expects:
+  ```bash
+  cd /Volumes/Samsung-Ext/dev/deep/dphe-data-api && PORT=3333 DATABASE_URL=postgresql://dphe:dphe@localhost:5432/dphe_demo500 node server.js
+  ```
+  In `.claude/launch.json` this is `viz2-data-api`. The API caches the database in memory, so restart it after the database is reloaded.
+- **Before you reuse an API already running on 3333**, check that it's the real one on the 500 patients. Both of these should hold: `/patients` is a mock-only route, and patient 460 exists only in the 500 set.
+  ```bash
+  curl -s -o /dev/null -w '%{http_code}\n' localhost:3333/v1/deepphe-api/deepphe/patients               # 404
+  curl -s -o /dev/null -w '%{http_code}\n' localhost:3333/v1/deepphe-api/deepphe/patient/fake_patient460  # 200
+  ```
+- **Don't use Docker for local testing.** The database, the API and the app all run natively. Docker uses a lot of memory and disk, and `npm run demo` runs the mock API with the 7 vendored patients on 3333. The `dphe-db-pipeline` Postgres container on 55432 and its `dphe_fake500` database aren't the test database: `dphe_fake500` has no demographic lookups, so the cohort page reads "All 0 patients" against it. Use Docker only when asked to, or when the Docker setup itself is what's being tested.
+- **Browser checks, screenshots and layout scripts** (`npm run capture:screenshots`, `npm run test:layout-bottoms`, and checking work in the preview) run against the app backed by the real API. The cohort page should read "All 500 patients", with the Age at Dx, Race, Gender and Ethnicity cards filled in.
+- **Jest tests** can't reach the database. A test that reads patient JSON from disk reads it from the JSON folder above (set `DEEPPHE_TEST_DATA_DIR` to override), not from `mock-api/fixtures/`. A test that builds small records inline is fine as it is.
+- **Known gaps in this data. These are not app bugs:**
+  - Every patient is female and has breast cancer, so the Gender and Cancer cards each have a single bar.
+  - The patient page reads birth date and gender from `public/data/demographics/patient_demographics.json`, not the API, and that file has only 8 records. So most patients have no birth date or gender on the patient page, even though the cohort page's demographic cards are filled.
+  - The database also holds `patient_X`, a sample patient from the pipeline's bundled examples. The cohort page counts 500 patients.
+  - The static Event Timeline sample (`public/data/event-timelines/fake_patient1.tsv`) uses concept ids from an older run. The Event Timeline falls back to matching on class, text and negation, so it still works for `fake_patient1` on this data (see `mock-api/README.md`).
+- **Use the mock API** only when the real API can't do the job, such as changes under `mock-api/` itself. Start it with `FIXTURE_DIR=/Volumes/Samsung-Ext/dev/deep/dphe-2/dphe_output_500/json` so it serves the same 500 patients, and say in your report that you used it.
+
+---
+
 ## Dev server ports when fixing a GitHub issue
 
-Several sessions work on this repo at once, so the default ports (3000 for the app, 3333 for the mock API) collide. When you're fixing a GitHub issue, run the app's dev server on **6000 + the issue number**: issue #23 → `6023`, issue #7 → `6007`.
+Several sessions work on this repo at once, so the default ports (3000 for the app, 3333 for the data API) collide. When you're fixing a GitHub issue, run the app's dev server on **6000 + the issue number**: issue #23 → `6023`, issue #7 → `6007`.
 
 - Add a `.claude/launch.json` entry for it, named `issue-<N>-dev`. Leave out `autoPort` so a clash fails instead of moving to a random port, and leave out `--prefix` so it runs in your own checkout or worktree:
   ```json
@@ -127,5 +165,5 @@ Several sessions work on this repo at once, so the default ports (3000 for the a
     "runtimeArgs": ["PORT=6023", "BROWSER=none", "npm", "start"], "port": 6023 }
   ```
   Take the entry out of `launch.json` before you commit.
-- Mock API: reuse the one on 3333 if it's already running (`lsof -nP -iTCP:3333 -sTCP:LISTEN`). If your fix needs its own (a different `FIXTURE_DIR`, or changes under `mock-api/`), run it on 7000 + the issue number with `PORT=7<NNN>`, and add `REACT_APP_DEEPPHE_API_LOCATION=http://localhost:7<NNN>` to your dev server's `runtimeArgs`.
+- API: reuse the one on 3333 if it's already running and is the real API on the 500 patients (see "Test data" above). If it isn't, or your fix needs its own (changes in `dphe-data-api`, or a database other than `dphe_demo500`), run the real API on 7000 + the issue number with `PORT=7<NNN>` and the `DATABASE_URL` above, and add `REACT_APP_DEEPPHE_API_LOCATION=http://localhost:7<NNN>` to your dev server's `runtimeArgs`.
 - Chrome refuses to open ports 6566, 6665–6669, 6679 and 6697. If your issue number lands on one, use the next free port that isn't on that list.
