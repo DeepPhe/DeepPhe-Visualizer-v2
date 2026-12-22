@@ -14,6 +14,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import AccessibilityMenu from "../components/AccessibilityMenu";
+import FeedbackWidget from "../components/FeedbackWidget";
 import ReducedMotionStyles from "../components/ReducedMotionStyles";
 import PatientSearchForm from "../components/patient/PatientSearchForm";
 import PatientDemographicsCard from "../components/patient/PatientDemographicsCard";
@@ -679,6 +680,7 @@ export default function PatientView() {
                   reducedMotion={reducedMotion}
                   onToggleReducedMotion={toggleReducedMotion}
                 />
+                <FeedbackWidget />
               </Stack>
             </Stack>
           </Paper>

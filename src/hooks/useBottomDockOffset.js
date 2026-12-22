@@ -2,9 +2,9 @@ import { useLayoutEffect } from "react";
 
 /**
  * CSS variable holding how far a panel docked at the bottom of the window (the
- * patient drawer) reaches up from the bottom edge, in px. The floating Feedback
- * button in the bottom corner adds it to its own offset so the panel never
- * covers it. Unset when nothing is docked.
+ * patient drawer) reaches up from the bottom edge, in px. The page's scroll
+ * padding uses it to keep focused controls clear of the panel (see
+ * useStickyTopOffset). Unset when nothing is docked.
  */
 export const BOTTOM_DOCK_VAR = "--dphe-bottom-dock";
 

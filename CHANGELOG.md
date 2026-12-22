@@ -24,8 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unknown patient ID**: the Patient View now says that no patient was found. Before, it
   showed an empty patient under the ID you typed
 - **Accessibility (WCAG 2.2 AA audit)**:
-  - Keyboard: the focused control is no longer hidden behind the toolbar, the drawer or the
-    Feedback button, and the focus is no longer lost when a patient tab opens or closes or
+  - Keyboard: the focused control is no longer hidden behind the toolbar or the
+    drawer, and the focus is no longer lost when a patient tab opens or closes or
     when the first document closes. The Cohort Explorer starts with a skip link
   - Zoom: at 400% the toolbar scrolls away and filter cards stack in one column
   - Patient Document Timeline: each episode has its own marker shape as well as a color, and
@@ -103,8 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The improved Cancer and Tumor Detail keeps its height down: TNM reads as one
   row ("T1 M0") rather than three, rows with nothing to compare (nothing
   documented, or a tumor only repeating its cancer) fold behind a count, and in
-  the patient drawer the panel opens folded to its header, which reports how
-  many attributes differ. Nothing is dropped: the completeness count still
+  the patient drawer the panel opens folded to its header. Nothing is dropped: the completeness count still
   counts every field, and one click shows the folded rows
 - A **Beta** option on the **View** control: Improved with the cancer comparison
   flipped so the cancers are rows and the attributes are columns, sized to their
@@ -114,6 +113,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- **Feedback** is a button in the header bar of the Cohort Explorer and the Patient View.
+  It no longer floats over the page
+- **Cancer and Tumor Detail** in the patient drawer: the demographics sit beside the cancer
+  table instead of above it, and the "attributes differ" count is gone
+- **Document Viewer** opens at 75% of the window's width (was at most 1040 pixels)
 - The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a
   full audit (43 of 55 criteria met, 1 not met, 11 that do not apply), and says how to
   report a problem in place of a blank email address

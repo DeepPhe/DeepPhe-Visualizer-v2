@@ -4,10 +4,6 @@
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-export function describeDifferingCount(count) {
-  return `${plural(count, "attribute")} where the cancers do not all have the same value. A missing value counts as different.`;
-}
-
 export function describeCancerCount(count) {
   return `DeepPhe identified ${plural(count, "separate cancer")} for this patient, compared side by side below. Each cancer lists its own tumors.`;
 }

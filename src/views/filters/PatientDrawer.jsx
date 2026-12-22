@@ -37,8 +37,8 @@ export default function PatientDrawer({
   setIsExpanded = undefined,
   setIsMaximized = undefined,
 }) {
-  // Lift the Feedback button above this drawer. Not when
-  // maximized: the drawer then fills the window and there is no room above it.
+  // Keep focused controls scrolled clear of this drawer. Not when maximized:
+  // the drawer then fills the window and there is no room above it.
   const dockRef = useRef(null);
   useBottomDockOffset(dockRef, isVisible && !isMaximized);
   // True once the fold-away animation has finished. Until then the panels stay drawn, so the
