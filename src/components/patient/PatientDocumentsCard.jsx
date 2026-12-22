@@ -56,6 +56,7 @@ import {
   describeDocumentCount,
   DOCUMENT_RING_EXPLANATIONS,
   DOCUMENT_RING_KEY_LABEL,
+  SHOW_DOCUMENT_RINGS,
   RESET_SELECTION_EXPLANATION,
   RESET_SELECTION_NOTHING_SELECTED,
   EPISODE_KEY_LABEL,
@@ -678,7 +679,7 @@ export default function PatientDocumentsCard({
   // Zoom/pan controls live in the card header, on the same line as the title.
   // Only meaningful when the zoomable chart is shown (not the collapsed-timestamp
   // dropdown mode and with at least one dated report).
-  // Anything that draws a ring: the open document, a selected fact, or clicked
+  // Anything selected: the open document, a selected fact, or clicked
   // Event Timeline bars. Reset selection clears all three.
   const hasSelection =
     Boolean(String(selectedDocumentId || "").trim()) ||
@@ -741,7 +742,7 @@ export default function PatientDocumentsCard({
           ))}
         </Stack>
       ) : null}
-      <DocumentRingKey typeScale={typeScale} colors={timelineColors} />
+      {SHOW_DOCUMENT_RINGS ? <DocumentRingKey typeScale={typeScale} colors={timelineColors} /> : null}
     </Stack>
   ) : null;
 
@@ -1069,7 +1070,8 @@ export default function PatientDocumentsCard({
                       {visiblePoints.map((point) => {
                         const isSelected = point.id === selectedDocumentId;
                         const isRelevant =
-                          relatedIdSet.has(point.id) || eventRelatedIdSet.has(point.id);
+                          SHOW_DOCUMENT_RINGS &&
+                          (relatedIdSet.has(point.id) || eventRelatedIdSet.has(point.id));
                         const pointX = transformX(point.x);
                         const pointLabel = getPointAriaLabel(point, { isRelevant });
 
@@ -1094,7 +1096,7 @@ export default function PatientDocumentsCard({
                               />
                             ) : null}
 
-                            {isSelected ? (
+                            {SHOW_DOCUMENT_RINGS && isSelected ? (
                               // Prominent hollow ring marking the document currently
                               // open in the viewer — ~3x a normal dot so it's easy to
                               // spot, but see-through so it never hides neighbors.

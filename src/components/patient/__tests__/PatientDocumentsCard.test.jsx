@@ -222,60 +222,32 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
-  it("marks relevant documents with one accessible gold ring", () => {
+  it("draws no rings and no ring key, while the open document's dot stays larger", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentsCard
         timelineData={buildTimelineData()}
+        selectedDocumentId="doc-1"
         relatedDocumentIds={["doc-1", "doc-2"]}
         eventRelatedDocumentIds={["doc-2"]}
       />
     );
-
     const point = (id) => container.querySelector(`[data-document-id="${id}"].patient-timeline-point`);
-    const ringsFor = (id) =>
-      container.querySelectorAll(`.patient-timeline-relevant-ring[data-document-id="${id}"]`);
 
-    // Cited for the fact only, and in both lists: each gets exactly one ring.
-    expect(ringsFor("doc-1")).toHaveLength(1);
-    expect(ringsFor("doc-2")).toHaveLength(1);
-    expect(point("doc-1").dataset.relevant).toBe("true");
-    expect(point("doc-2").dataset.relevant).toBe("true");
-    expect(point("doc-1").getAttribute("aria-label")).toContain("Relevant document");
-    expect(point("doc-2").getAttribute("aria-label")).toContain("Relevant document");
-    expect(container.querySelector("circle[stroke-dasharray]:not([aria-hidden])")).toBeNull();
-
-    // The ring key explains every ring, with sample rings drawn like the chart's.
-    const ringKey = container.querySelector("[data-testid='document-timeline-ring-key']");
-    // Both keys sit in the header, beside the title, and not under the chart (#26).
-    const header = container.querySelector(".MuiCardHeader-content");
-    expect(header.contains(ringKey)).toBe(true);
-    expect(header.querySelector("[data-testid='document-timeline-episode-key']")).not.toBeNull();
+    expect(container.querySelector(".patient-timeline-relevant-ring")).toBeNull();
     expect(
-      container.querySelector(".MuiCardContent-root [data-testid='document-timeline-ring-key']")
-    ).toBeNull();
-    expect(ringKey.textContent).toContain("Rings:");
-    expect(ringKey.textContent).toContain("Open in viewer");
-    expect(ringKey.textContent).toContain("Relevant document");
-    expect(ringKey.textContent).not.toContain("Fact-linked");
-    expect(ringKey.textContent).not.toContain("Event-linked");
+      container.querySelectorAll("circle:not(.patient-timeline-point-hitbox)[stroke]")
+    ).toHaveLength(0);
+    expect(container.querySelector("[data-testid='document-timeline-ring-key']")).toBeNull();
+    expect(container.textContent).not.toMatch(/Rings:|Open in viewer|Relevant document/);
+    // The episode key stays in the header, beside the title (#26).
     expect(
       container
-        .querySelector("[data-testid='document-timeline-ring-key-relevant']")
-        .getAttribute("aria-label")
-    ).toContain("Solid gold ring");
-
-    unmount();
-  });
-
-  it("marks a document that is only in the event list as relevant, and others not", () => {
-    const { container, unmount } = renderComponent(
-      <PatientDocumentsCard timelineData={buildTimelineData()} eventRelatedDocumentIds={["doc-2"]} />
-    );
-    const doc2 = container.querySelector('[data-document-id="doc-2"].patient-timeline-point');
-    const doc1 = container.querySelector('[data-document-id="doc-1"].patient-timeline-point');
-    expect(doc2.dataset.relevant).toBe("true");
-    expect(doc1.dataset.relevant).toBe("false");
-    expect(doc1.getAttribute("aria-label")).not.toContain("Relevant document");
+        .querySelector(".MuiCardHeader-content")
+        .querySelector("[data-testid='document-timeline-episode-key']")
+    ).not.toBeNull();
+    // A relevant dot looks like any other; the open one has a thicker outline.
+    expect(point("doc-2").getAttribute("stroke-width")).toBe("1");
+    expect(point("doc-1").getAttribute("stroke-width")).toBe("2");
     unmount();
   });
 
@@ -322,7 +294,6 @@ describe("PatientDocumentsCard", () => {
 
     expect(readSpread()).toBeGreaterThan(baselineSpread + 1);
     expect(Number(selection().getAttribute("width"))).toBeLessThan(baselineSelectionWidth);
-    expect(container.querySelector(".patient-timeline-relevant-ring")).not.toBeNull();
 
     act(() => {
       container
@@ -753,7 +724,7 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
-  it("offers Reset selection, enabled only while something draws a ring", () => {
+  it("offers Reset selection, enabled only while something is selected", () => {
     const onResetSelection = jest.fn();
     const nothing = renderComponent(
       <PatientDocumentsCard timelineData={buildTimelineData()} onResetSelection={onResetSelection} />
