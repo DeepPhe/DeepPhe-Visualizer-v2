@@ -3,8 +3,8 @@ import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import CancerTumorSummaryCard from "../CancerTumorSummaryCard";
-import PatientViewPresentationProvider from "../PatientViewPresentationProvider";
-import { PATIENT_VIEW_PRESENTATION_STORAGE_KEY } from "../../../constants/patientViewPresentation";
+import CancerComparisonMatrix from "../CancerComparisonMatrix";
+import { buildCancerComparisonMatrix } from "../../../controllers/cancerComparison";
 
 function renderComponent(element) {
   const container = document.createElement("div");
@@ -65,7 +65,7 @@ describe("CancerTumorSummaryCard", () => {
     localStorage.clear();
   });
 
-  describe("improved view", () => {
+  describe("comparison matrix (the narrow-panel fallback of the table)", () => {
     const twoCancers = [
       cancers[0],
       {
@@ -91,15 +91,22 @@ describe("CancerTumorSummaryCard", () => {
     ];
 
 
+    const renderMatrix = (cancerList, props = {}) =>
+      renderComponent(
+        <CancerComparisonMatrix
+          matrix={buildCancerComparisonMatrix(cancerList)}
+          cancers={cancerList}
+          {...props}
+        />
+      );
+
     it("always shows every row, including ones no cancer documents", () => {
       // Neither cancer stages N or M, so the TNM row has nothing in it.
       const sparseCancers = twoCancers.map((cancer) => ({
         ...cancer,
         tnm: [{ data: { T: [], N: [], M: [] } }],
       }));
-      const { container, unmount } = renderComponent(
-        <CancerTumorSummaryCard cancers={sparseCancers} />
-      );
+      const { container, unmount } = renderMatrix(sparseCancers);
 
       try {
         const rowLabels = [...container.querySelectorAll("th[scope='row']")].map((n) => n.textContent);
@@ -115,9 +122,7 @@ describe("CancerTumorSummaryCard", () => {
 
     it("compares the cancers in one matrix instead of separate cards", () => {
       const onFactSelect = jest.fn();
-      const { container, unmount } = renderComponent(
-        <CancerTumorSummaryCard cancers={twoCancers} onFactSelect={onFactSelect} />
-      );
+      const { container, unmount } = renderMatrix(twoCancers, { onFactSelect });
 
       try {
         const matrix = container.querySelector("[data-testid='cancer-comparison-matrix']");
@@ -173,11 +178,8 @@ describe("CancerTumorSummaryCard", () => {
   });
 
 
-  describe("beta view", () => {
-    const renderBeta = (element) => {
-      localStorage.setItem(PATIENT_VIEW_PRESENTATION_STORAGE_KEY, "beta");
-      return renderComponent(<PatientViewPresentationProvider>{element}</PatientViewPresentationProvider>);
-    };
+  describe("compact view (the only view)", () => {
+    const renderBeta = (element) => renderComponent(element);
     const betaCancers = [
       cancers[0],
       {
@@ -283,5 +285,28 @@ describe("CancerTumorSummaryCard", () => {
     expect(container.querySelector("#cancer-panel-body")).toBeNull();
 
     unmount();
+  });
+});
+
+describe("CancerTumorSummaryCard header content", () => {
+  it("puts the caller's content in the title row, beside the title and before the badges", () => {
+    const { container, unmount } = renderComponent(
+      <CancerTumorSummaryCard
+        cancers={cancers}
+        headerContent={<span data-testid="beside-title">Gender female</span>}
+        onToggleExpanded={() => {}}
+      />
+    );
+
+    try {
+      const header = container.querySelector(".MuiCardHeader-root");
+      const title = header.querySelector(".MuiCardHeader-content");
+      expect(title.textContent).toContain("Cancer and Tumor Detail");
+      expect(title.querySelector("[data-testid='beside-title']")).not.toBeNull();
+      // The cancer count stays on the right, in the header's action area.
+      expect(header.querySelector(".MuiCardHeader-action").textContent).toContain("1 cancer");
+    } finally {
+      unmount();
+    }
   });
 });
