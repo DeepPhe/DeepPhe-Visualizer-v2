@@ -358,6 +358,13 @@ export async function loadPatientProfile(
     throw error;
   }
 
+  // The API answers an unknown ID with empty lists, not an error. Without this check the page
+  // would show a patient who doesn't exist, with every field "Unknown".
+  const isEmptyList = (payload) => Array.isArray(payload) && payload.length === 0;
+  if (isEmptyList(patientPayload) && isEmptyList(documentsPayload) && !cancersPayload && !conceptsPayload) {
+    throw new Error(`No patient was found with the ID "${normalizedPatientId}".`);
+  }
+
   const normalizedProfile = normalizePatientPayload({
     patientPayload,
     documentsPayload,

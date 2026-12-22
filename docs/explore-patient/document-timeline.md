@@ -13,7 +13,7 @@ The **Patient Document Timeline** plots a patient's notes over time so you can p
 
 - **Report types** are arranged as **rows** (for example, pathology, clinical notes).
 - Each **document** is a point positioned by its **date**.
-- **Episode colors** group documents that belong to the same care episode.
+- **Episode shapes and colors** group documents that belong to the same care episode.
 - A **document count** near the heading shows how many notes the patient has.
 
 ## Zoom into a date range

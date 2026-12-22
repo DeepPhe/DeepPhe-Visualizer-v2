@@ -4,7 +4,7 @@ import AccessibleForwardIcon from "@mui/icons-material/AccessibleForward";
 import { Chip, Tooltip } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 
-export default function AccessibilityBadge({ label = "WCAG 2.1 AA", to = "/accessibility", sx = {} }) {
+export default function AccessibilityBadge({ label = "Accessibility", to = "/accessibility", sx = {} }) {
   return (
     <Tooltip title="View accessibility statement">
       <Chip

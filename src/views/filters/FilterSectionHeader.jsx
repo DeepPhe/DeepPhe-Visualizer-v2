@@ -9,6 +9,8 @@ const toggleButtonSx = {
   display: "inline-flex",
   alignItems: "center",
   gap: 0.5,
+  // Smallest target WCAG 2.5.8 allows: the cards start right below.
+  minHeight: 24,
   m: 0,
   p: 0,
   border: 0,
@@ -73,6 +75,15 @@ function FilterSectionHeader({
 }) {
   const summaryId = `filter-section-summary-${sectionId}`;
   const showSummary = isCollapsed;
+  // The button's visible text, which its accessible name has to start with (WCAG 2.5.3).
+  const conceptText = conceptGroup?.isCollapsed
+    ? `Concepts: ${[
+        pluralize(conceptGroup.cardCount, "card"),
+        conceptGroup.selectedCount > 0 ? `${conceptGroup.selectedCount} selected` : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}`
+    : "Concepts";
   const summaryText = [
     pluralize(cardCount, "card"),
     selectedCount > 0 ? `${selectedCount} selected` : null,
@@ -108,21 +119,12 @@ function FilterSectionHeader({
           sx={conceptToggleSx}
           aria-expanded={!conceptGroup.isCollapsed}
           aria-controls={contentId}
-          aria-label={`Concepts in ${label}`}
+          aria-label={`${conceptText} in ${label}`}
           onClick={() => onToggle(conceptGroup.id, conceptGroup.isCollapsed)}
         >
           <ExpandMoreIcon aria-hidden="true" focusable="false" sx={chevronSx(conceptGroup.isCollapsed)} />
           <ConceptMarker sx={{ mr: 0.5 }} />
-          <span>
-            {conceptGroup.isCollapsed
-              ? `Concepts: ${[
-                  pluralize(conceptGroup.cardCount, "card"),
-                  conceptGroup.selectedCount > 0 ? `${conceptGroup.selectedCount} selected` : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}`
-              : "Concepts"}
-          </span>
+          <span>{conceptText}</span>
         </Box>
       ) : null}
     </Box>

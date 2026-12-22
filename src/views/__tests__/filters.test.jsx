@@ -131,12 +131,13 @@ function findButtonByText(text) {
 }
 
 function findOpenFilterButton(filterName) {
-  const expectedLabel = `open ${String(filterName || "").trim().toLowerCase()} filter`;
+  const name = String(filterName || "").trim().toLowerCase();
   return Array.from(document.querySelectorAll("button")).find((button) => {
     const ariaLabel = String(button.getAttribute("aria-label") || "")
       .trim()
       .toLowerCase();
-    return ariaLabel === expectedLabel;
+    // "<name> Details, open filter", or "<name> 2 selected, open filter".
+    return ariaLabel.startsWith(`${name} `) && /^(details|\d+ selected), open filter$/.test(ariaLabel.slice(name.length + 1));
   });
 }
 
@@ -196,10 +197,10 @@ function findResetAllFiltersButton(container) {
 }
 
 function getFilterTitleFromCardNode(cardNode) {
-  const openButton = cardNode?.querySelector?.('button[aria-label^="Open "]');
+  const openButton = cardNode?.querySelector?.('button[aria-label$="filter"]');
   const ariaLabel = String(openButton?.getAttribute?.("aria-label") || "").trim();
-  const match = ariaLabel.match(/^Open\s+(.+)\s+filter$/i);
-  return match ? match[1].trim() : "";
+  const match = ariaLabel.match(/^(.+) (?:Details|\d+ selected), open (concept )?filter$/i);
+  return match ? `${match[1]}${match[2] ? " concept" : ""}` : "";
 }
 
 function getConfiguredFilterTitlesForSection(sectionId) {
@@ -564,7 +565,7 @@ describe("FiltersView", () => {
 
       expect(patientGrid.getAttribute("data-column-cap")).toBe("3");
       expect(columns.length).toBe(3);
-      expect(firstColumn.querySelector('[aria-label="Open Age at Dx filter"]')).not.toBeNull();
+      expect(firstColumn.querySelector('[aria-label="Age at Dx Details, open filter"]')).not.toBeNull();
     } finally {
       unmount();
       Object.defineProperty(window, "matchMedia", {
@@ -705,7 +706,7 @@ describe("FiltersView", () => {
     }
   });
 
-  it("hides the accessibility button from the filter toolbar", async () => {
+  it("groups the accessibility settings behind one toolbar button and saves them", async () => {
     const { container, unmount } = renderComponent(<FiltersView />);
 
     try {
@@ -713,13 +714,33 @@ describe("FiltersView", () => {
         expect(findOpenFilterButton("Age at Dx")).not.toBeUndefined();
       });
 
-      const accessibilityAction = Array.from(container.querySelectorAll("a, button")).find((node) => {
-        const label = String(node.getAttribute("aria-label") || "").toLowerCase();
-        const text = String(node.textContent || "").toLowerCase();
-        return label.includes("accessibility") || text.includes("accessibility");
+      // Not loose in the toolbar any more.
+      expect(container.querySelector('[aria-label="Text size"]')).toBeNull();
+      expect(container.textContent).not.toContain("High contrast");
+
+      const menuButton = container.querySelector('[data-testid="accessibility-menu-button"]');
+      act(() => {
+        menuButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-      expect(accessibilityAction).toBeUndefined();
+      const panel = document.getElementById(menuButton.getAttribute("aria-controls"));
+      const contrastSwitch = panel.querySelector('input[type="checkbox"]');
+      expect(contrastSwitch.checked).toBe(false);
+      act(() => {
+        contrastSwitch.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(contrastSwitch.checked).toBe(true);
+      expect(localStorage.getItem("filterPageHighContrast")).toBe("true");
+
+      act(() => {
+        panel
+          .querySelector('[aria-label="Increase text size"]')
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      expect(panel.querySelector('[aria-label="Text size"]').textContent).toBe("110%");
+      expect(localStorage.getItem("filterPageFontScale")).toBe("1.1");
     } finally {
+      localStorage.removeItem("filterPageHighContrast");
+      localStorage.removeItem("filterPageFontScale");
       unmount();
     }
   });
@@ -1991,7 +2012,7 @@ describe("FiltersView", () => {
 
         const selectedPatientsTab = patientGridDrawer.querySelector("#drawer-tab-0");
         expect(String(selectedPatientsTab?.textContent || "")).toContain("Selected Patients (12)");
-        expect(selectedPatientsTab?.getAttribute("aria-label")).toContain("Filters: Gender (Female)");
+        expect(selectedPatientsTab?.getAttribute("aria-label")).toBe("Selected Patients (12) — Gender (Female)");
 
         const headerCells = Array.from(patientGridDrawer.querySelectorAll("thead th"));
         expect(headerCells.length).toBeGreaterThan(0);

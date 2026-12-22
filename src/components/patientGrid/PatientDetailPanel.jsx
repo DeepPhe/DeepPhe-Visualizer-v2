@@ -4,7 +4,7 @@ import { Box, Button, ButtonBase, Chip, Slider, Stack, Tooltip, Typography, useM
 import { alpha, useTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
-import { fadeSurface } from "../../utils/colorContrast";
+import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
 import { getSummaryDetailSections, groupSectionItems } from "../../controllers/patientSummary";
 
 // Responsive column counts for the detail Masonry. Kept as a named constant so
@@ -168,14 +168,15 @@ function FoldToggle({ hiddenCount, isOpen, onToggle, controlsId, noun, accentCol
       onClick={onToggle}
       aria-expanded={isOpen}
       aria-controls={controlsId}
-      aria-label={isOpen ? `Show fewer ${noun}` : `Show ${hiddenCount} more ${noun}`}
+      // Has the visible text in it, so voice control can find the button by it (WCAG 2.5.3).
+      aria-label={isOpen ? `Show fewer ${noun}` : `${hiddenCount} more ${noun}`}
       sx={{
         color: accentColor,
         fontSize: "0.75rem",
         fontWeight: 700,
         px: 0.75,
         py: 0.125,
-        minHeight: 22,
+        minHeight: 24,
         borderRadius: "6px",
         border: "1px solid",
         borderColor: "currentColor",
@@ -409,7 +410,7 @@ function DetailPanel({ row, onPatientOpen }) {
   const canShowDocumentViewerButton = typeof onPatientOpen === "function" && Boolean(patientId);
   const detailPanelHeader = (
     <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+      <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
         Patient Summary
       </Typography>
       {canShowDocumentViewerButton ? (
@@ -492,11 +493,12 @@ function DetailPanel({ row, onPatientOpen }) {
     );
   }
 
-  const accentColor = theme.custom?.barActive || theme.palette.primary.main;
+  const accentTone = theme.custom?.barActive || theme.palette.primary.main;
+  const accentColor = getTintedTextColor(theme, accentTone, 0.12);
   const badgeColorByChipColor = {
     error: {
       borderColor: alpha(theme.palette.error.main, 0.55),
-      color: theme.palette.error.main,
+      color: getTintedTextColor(theme, theme.palette.error.main, 0.1),
       bgcolor: alpha(theme.palette.error.main, 0.1),
     },
     default: {
@@ -506,17 +508,17 @@ function DetailPanel({ row, onPatientOpen }) {
     },
     warning: {
       borderColor: alpha(theme.palette.warning.main, 0.5),
-      color: theme.palette.warning.main,
+      color: getTintedTextColor(theme, theme.palette.warning.main, 0.1),
       bgcolor: alpha(theme.palette.warning.main, 0.1),
     },
     info: {
       borderColor: alpha(theme.palette.info.main, 0.5),
-      color: theme.palette.info.main,
+      color: getTintedTextColor(theme, theme.palette.info.main, 0.1),
       bgcolor: alpha(theme.palette.info.main, 0.1),
     },
     secondary: {
       borderColor: alpha(theme.palette.secondary.main, 0.48),
-      color: theme.palette.secondary.main,
+      color: getTintedTextColor(theme, theme.palette.secondary.main, 0.08),
       bgcolor: alpha(theme.palette.secondary.main, 0.08),
     },
   };
@@ -572,10 +574,10 @@ function DetailPanel({ row, onPatientOpen }) {
               }}
             >
               <Typography
-                component="div"
+                component="h4"
                 variant="caption"
                 sx={{
-                  bgcolor: alpha(accentColor, 0.12),
+                  bgcolor: alpha(accentTone, 0.12),
                   color: accentColor,
                   px: 0.75,
                   py: 0.125,

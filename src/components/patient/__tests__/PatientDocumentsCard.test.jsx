@@ -7,6 +7,8 @@ import PatientDocumentsCard, {
   getTimelineSvgColors,
   resolveResponsiveTickCount,
 } from "../PatientDocumentsCard";
+import { getEpisodeMarkerPath } from "../timeline/EpisodeMarker";
+import { EPISODE_ORDER } from "../../../utils/patientView/timelineChartLayout";
 import { THEME_OPTIONS, getThemeByKey } from "../../../themes";
 import { transformDocumentTimeline } from "../../../utils/patientView/transformDocumentTimeline";
 import { WCAG_AA_TEXT_CONTRAST, WCAG_UI_CONTRAST } from "../../../utils/colorContrast";
@@ -105,7 +107,7 @@ describe("PatientDocumentsCard", () => {
 
     const svg = container.querySelector('svg[aria-label="Patient document timeline chart"]');
     expect(svg).not.toBeNull();
-    expect(container.querySelectorAll("circle[data-document-id]")).toHaveLength(3);
+    expect(container.querySelectorAll(".patient-timeline-point")).toHaveLength(3);
     expect(container.querySelectorAll("select")).toHaveLength(0);
 
     // Height is content-sized: plotTop(8) + rows(2) * rowHeight(30) + axis
@@ -195,7 +197,7 @@ describe("PatientDocumentsCard", () => {
       <PatientDocumentsCard timelineData={buildTimelineData()} onSelectDocument={onSelectDocument} />
     );
 
-    const point = container.querySelector('circle[data-document-id="doc-2"]');
+    const point = container.querySelector('.patient-timeline-point[data-document-id="doc-2"]');
     expect(point).not.toBeNull();
 
     act(() => {
@@ -229,7 +231,7 @@ describe("PatientDocumentsCard", () => {
       />
     );
 
-    const point = (id) => container.querySelector(`circle[data-document-id="${id}"].patient-timeline-point`);
+    const point = (id) => container.querySelector(`[data-document-id="${id}"].patient-timeline-point`);
     const ringsFor = (id) =>
       container.querySelectorAll(`.patient-timeline-relevant-ring[data-document-id="${id}"]`);
 
@@ -269,8 +271,8 @@ describe("PatientDocumentsCard", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentsCard timelineData={buildTimelineData()} eventRelatedDocumentIds={["doc-2"]} />
     );
-    const doc2 = container.querySelector('circle[data-document-id="doc-2"].patient-timeline-point');
-    const doc1 = container.querySelector('circle[data-document-id="doc-1"].patient-timeline-point');
+    const doc2 = container.querySelector('[data-document-id="doc-2"].patient-timeline-point');
+    const doc1 = container.querySelector('[data-document-id="doc-1"].patient-timeline-point');
     expect(doc2.dataset.relevant).toBe("true");
     expect(doc1.dataset.relevant).toBe("false");
     expect(doc1.getAttribute("aria-label")).not.toContain("Relevant document");
@@ -286,8 +288,8 @@ describe("PatientDocumentsCard", () => {
     );
 
     const readSpread = () => {
-      const xs = [...container.querySelectorAll("circle[data-document-id]")].map((circle) =>
-        Number(circle.getAttribute("cx"))
+      const xs = [...container.querySelectorAll(".patient-timeline-point")].map((circle) =>
+        Number(circle.getAttribute("data-x"))
       );
       return Math.max(...xs) - Math.min(...xs);
     };
@@ -371,8 +373,8 @@ describe("PatientDocumentsCard", () => {
     );
 
     const readSpread = () => {
-      const xs = [...container.querySelectorAll("circle[data-document-id]")].map((circle) =>
-        Number(circle.getAttribute("cx"))
+      const xs = [...container.querySelectorAll(".patient-timeline-point")].map((circle) =>
+        Number(circle.getAttribute("data-x"))
       );
       return Math.max(...xs) - Math.min(...xs);
     };
@@ -736,7 +738,8 @@ describe("PatientDocumentsCard", () => {
     );
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.getAttribute("aria-controls")).toBe("timeline-panel-body");
+    // The body is not on the page now, so nothing may point at it.
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
     expect(
       container.querySelector('svg[aria-label="Patient document timeline chart"]')
     ).toBeNull();
@@ -777,5 +780,33 @@ describe("PatientDocumentsCard", () => {
     });
     expect(onResetSelection).toHaveBeenCalledTimes(1);
     selected.unmount();
+  });
+
+  it("draws a different marker shape for each episode, in the chart and in the key", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    const shape = (id) =>
+      container.querySelector(`.patient-timeline-point[data-document-id="${id}"]`).getAttribute("d");
+    expect(shape("doc-1")).toBe(shape("doc-2"));
+    expect(shape("doc-1")).not.toBe(shape("doc-3"));
+    const keyShapes = [...container.querySelectorAll("[data-episode-marker] path")].map((path) =>
+      path.getAttribute("d")
+    );
+    expect(keyShapes).toHaveLength(2);
+    expect(new Set(keyShapes).size).toBe(2);
+    const allShapes = EPISODE_ORDER.map((episode) => getEpisodeMarkerPath(episode, 4));
+    expect(new Set(allShapes).size).toBe(EPISODE_ORDER.length);
+    unmount();
+  });
+
+  it("exposes the chart as a group, so its documents and sliders are not hidden", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    const chart = container.querySelector('svg[aria-label="Patient document timeline chart"]');
+    expect(chart.getAttribute("role")).toBe("group");
+    expect(container.querySelector("h2").textContent).toBe("Patient Document Timeline");
+    unmount();
   });
 });

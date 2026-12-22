@@ -1,11 +1,19 @@
-import { getContrastRatio } from "@mui/material/styles";
+import { alpha, getContrastRatio } from "@mui/material/styles";
 import { THEME_OPTIONS, getThemeByKey } from "../../themes";
 import {
+  DIMMED_MARK_OPACITY,
+  getRelationMarkColors,
+} from "../../components/patient/EventRelationTimelineCard";
+import { applyHighContrast } from "../../views/filters/filterAppearance";
+import {
   WCAG_AA_TEXT_CONTRAST,
+  WCAG_UI_CONTRAST,
+  compositeColor,
   fadeSurface,
   getOverlaySurface,
   getReadableTextColor,
   getSafeContrastRatio,
+  getTintedTextColor,
 } from "../colorContrast";
 import {
   DEFAULT_GROUP_COLOR,
@@ -88,3 +96,32 @@ describe("surfaces over other content", () => {
     }
   );
 });
+
+describe.each(THEME_OPTIONS.flatMap(({ key }) => [[key, false], [key, true]]))(
+  "%s theme, high contrast %s",
+  (key, highContrast) => {
+    const theme = highContrast ? applyHighContrast(getThemeByKey(key)) : getThemeByKey(key);
+    const panel = compositeColor(theme.palette.background.paper, theme.palette.background.default);
+
+    it("keeps small labels readable on a tint of their own color", () => {
+      [
+        [theme.palette.warning.main, 0.12],
+        [theme.palette.error.main, 0.1],
+        [theme.palette.success.main, 0.16],
+        [theme.custom.barActive, 0.12],
+      ].forEach(([tone, tint]) => {
+        const surface = compositeColor(alpha(tone, tint), panel);
+        expect(getContrastRatio(getTintedTextColor(theme, tone, tint), surface)).toBeGreaterThanOrEqual(
+          WCAG_AA_TEXT_CONTRAST
+        );
+      });
+    });
+
+    it("keeps dimmed Event Timeline marks at 3:1", () => {
+      Object.values(getRelationMarkColors(theme)).forEach((color) => {
+        const drawn = compositeColor(alpha(compositeColor(color, panel), DIMMED_MARK_OPACITY), panel);
+        expect(getContrastRatio(drawn, panel)).toBeGreaterThanOrEqual(WCAG_UI_CONTRAST);
+      });
+    });
+  }
+);

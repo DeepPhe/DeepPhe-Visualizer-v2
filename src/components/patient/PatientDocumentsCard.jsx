@@ -48,6 +48,7 @@ import {
   TIMELINE_HEADER_WRAP_SX,
 } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import EpisodeMarkerIcon, { getEpisodeMarkerPath } from "./timeline/EpisodeMarker";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
@@ -213,15 +214,10 @@ function EpisodeFilterDropdown({
   return (
     <FormControl size="small" sx={{ minWidth: 260, flex: "1 1 260px", maxWidth: 380 }}>
       <InputLabel id={`${selectId}-label`} sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-        <Box
-          component="span"
-          sx={{
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            bgcolor: episode.color,
-            border: `1px solid ${alpha("#000", 0.35)}`,
-          }}
+        <EpisodeMarkerIcon
+          episodeLabel={episode.label}
+          color={episode.color}
+          strokeColor={episode.strokeColor}
         />
         {`${episode.label} (${episode.count})`}
       </InputLabel>
@@ -251,6 +247,7 @@ EpisodeFilterDropdown.propTypes = {
     label: PropTypes.string.isRequired,
     count: PropTypes.number.isRequired,
     color: PropTypes.string.isRequired,
+    strokeColor: PropTypes.string.isRequired,
   }).isRequired,
   points: PropTypes.arrayOf(PropTypes.object),
   value: PropTypes.string,
@@ -322,6 +319,7 @@ function DocumentRingKey({ typeScale, colors }) {
       flexWrap="wrap"
       useFlexGap
       data-testid="document-timeline-ring-key"
+      role="group"
       aria-label="What the rings around document dots mean"
     >
       <Typography variant="caption" color="text.secondary">
@@ -336,6 +334,7 @@ function DocumentRingKey({ typeScale, colors }) {
               spacing={0.5}
               alignItems="center"
               tabIndex={0}
+              role="note"
               aria-label={`${label}. ${explanation}`}
               data-testid={`document-timeline-ring-key-${key}`}
               sx={{ cursor: "help" }}
@@ -722,24 +721,18 @@ export default function PatientDocumentsCard({
           flexWrap="wrap"
           useFlexGap
           data-testid="document-timeline-episode-key"
-          aria-label="Document dot colors by episode"
+          role="group"
+          aria-label="Document marker shapes and colors by episode"
         >
           <Typography variant="caption" color="text.secondary">
             {EPISODE_KEY_LABEL}
           </Typography>
           {chartModel.episodes.map((episode) => (
             <Stack key={episode.key} direction="row" spacing={0.5} alignItems="center">
-              <Box
-                component="span"
-                aria-hidden
-                sx={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: "50%",
-                  bgcolor: timelineColors.episodeColor(episode.label, episode.color),
-                  border: 1,
-                  borderColor: "divider",
-                }}
+              <EpisodeMarkerIcon
+                episodeLabel={episode.label}
+                color={timelineColors.episodeColor(episode.label, episode.color)}
+                strokeColor={timelineColors.pointStrokeColor}
               />
               <Typography variant="caption" color="text.secondary">
                 {`${episode.label} (${episode.count})`}
@@ -775,7 +768,7 @@ export default function PatientDocumentsCard({
         title={
           <Box sx={TIMELINE_HEADER_TITLE_ROW_SX}>
             <Typography
-              component="span"
+              component="h2"
               variant="subtitle1"
               className="MuiCardHeader-title"
               sx={{ fontWeight: 700, lineHeight: 1.25, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) }}
@@ -895,6 +888,7 @@ export default function PatientDocumentsCard({
                     episode={{
                       ...episode,
                       color: timelineColors.episodeColor(episode.label, episode.color),
+                      strokeColor: timelineColors.pointStrokeColor,
                     }}
                     points={pointsByEpisode.get(episode.label) || []}
                     value={episodeSelections[episode.label] || EPISODE_SELECT_ALL}
@@ -926,7 +920,8 @@ export default function PatientDocumentsCard({
                 >
                   <svg
                     ref={svgRef}
-                    role="img"
+                    // Not "img": that hides the documents and sliders inside from screen readers.
+                    role="group"
                     aria-label="Patient document timeline chart"
                     viewBox={`0 0 ${chartModel.dimensions.svgWidth} ${chartHeight}`}
                     preserveAspectRatio="xMidYMid meet"
@@ -1114,15 +1109,18 @@ export default function PatientDocumentsCard({
                               />
                             ) : null}
 
-                            <circle
+                            <path
                               className="patient-timeline-point"
                               data-document-id={point.id}
                               data-episode={point.episodeLabel}
                               data-relevant={isRelevant ? "true" : "false"}
                               data-selected={isSelected ? "true" : "false"}
-                              cx={pointX}
-                              cy={point.y}
-                              r={isSelected ? typeScale.selectedRadius : typeScale.pointRadius}
+                              data-x={pointX}
+                              d={getEpisodeMarkerPath(
+                                point.episodeLabel,
+                                isSelected ? typeScale.selectedRadius : typeScale.pointRadius
+                              )}
+                              transform={`translate(${pointX} ${point.y})`}
                               fill={timelineColors.episodeColor(point.episodeLabel, point.episodeColor)}
                               fillOpacity={isSelected ? 0.95 : 0.72}
                               stroke={
@@ -1146,7 +1144,7 @@ export default function PatientDocumentsCard({
                               }}
                             >
                               <title>{pointLabel}</title>
-                            </circle>
+                            </path>
                           </g>
                         );
                       })}

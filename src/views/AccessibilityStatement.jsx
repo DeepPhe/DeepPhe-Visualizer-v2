@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   Box,
   Card,
@@ -18,26 +18,18 @@ import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import { ThemeProvider } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityBadge from "../components/AccessibilityBadge";
+import ReducedMotionStyles from "../components/ReducedMotionStyles";
+import WcagAuditTable from "../components/WcagAuditTable";
+import { isRealDataDeployment } from "../config";
+import { ACCESSIBILITY_CONFORMANCE, ACCESSIBILITY_ISSUES_URL } from "../constants/accessibility";
+import { WCAG_AUDIT_CRITERIA, WCAG_AUDIT_DATE, WCAG_RESULT } from "../constants/wcagAudit";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useFilterPagePreferences } from "../hooks/useFilterPagePreferences";
 import { THEME_OPTIONS, getThemeByKey } from "../themes";
+import { applyHighContrast } from "./filters/filterAppearance";
 
-const THEME_STORAGE_KEY = "filterPageTheme";
-
-function getInitialThemeKey() {
-  try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored && THEME_OPTIONS.some((option) => option.key === stored)) {
-      return stored;
-    }
-  } catch {
-    // localStorage unavailable
-  }
-
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
-    return "obsidian";
-  }
-
-  return "govuk";
-}
+const UNMET_CRITERIA = WCAG_AUDIT_CRITERIA.filter(({ result }) => result === WCAG_RESULT.NOT_MET);
+const OTHER_CRITERIA = WCAG_AUDIT_CRITERIA.filter(({ result }) => result !== WCAG_RESULT.NOT_MET);
 
 function ExternalToolCard({ title, href, description }) {
   return (
@@ -59,7 +51,7 @@ function ExternalToolCard({ title, href, description }) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          underline="hover"
+          underline="always"
           sx={{ wordBreak: "break-all" }}
         >
           {href}
@@ -70,19 +62,13 @@ function ExternalToolCard({ title, href, description }) {
 }
 
 export default function AccessibilityStatement() {
-  const [themeKey, setThemeKey] = useState(getInitialThemeKey);
-  const activeTheme = useMemo(() => getThemeByKey(themeKey), [themeKey]);
+  useDocumentTitle("Accessibility Statement");
+  const { themeKey, highContrast, reducedMotion, changeTheme } = useFilterPagePreferences();
+  const activeTheme = useMemo(() => {
+    const theme = getThemeByKey(themeKey);
+    return highContrast ? applyHighContrast(theme) : theme;
+  }, [highContrast, themeKey]);
   const custom = activeTheme.custom || {};
-
-  const handleThemeChange = (event) => {
-    const nextKey = String(event.target.value || "govuk");
-    setThemeKey(nextKey);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, nextKey);
-    } catch {
-      // localStorage unavailable
-    }
-  };
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
   const encodedCurrentUrl = encodeURIComponent(currentUrl);
@@ -124,6 +110,7 @@ export default function AccessibilityStatement() {
   return (
     <ThemeProvider theme={activeTheme}>
       <CssBaseline />
+      <ReducedMotionStyles forced={reducedMotion} />
       <Box
         sx={{
           minHeight: "100vh",
@@ -151,7 +138,7 @@ export default function AccessibilityStatement() {
                   <MuiLink component={RouterLink} to="/filters" underline="hover">
                     Back to Explorer
                   </MuiLink>
-                  <AccessibilityBadge label="Accessibility" />
+                  <AccessibilityBadge />
                 </Stack>
                 <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
                   <PaletteOutlinedIcon fontSize="small" sx={{ color: "text.secondary" }} />
@@ -168,7 +155,7 @@ export default function AccessibilityStatement() {
                       labelId="accessibility-theme-select-label"
                       id="accessibility-theme-select"
                       value={themeKey}
-                      onChange={handleThemeChange}
+                      onChange={(event) => changeTheme(event.target.value)}
                       label="Theme"
                       sx={{
                         height: 32,
@@ -190,9 +177,8 @@ export default function AccessibilityStatement() {
                   Accessibility Statement
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mt: 1.25 }}>
-                  DeepPhe-Viz is committed to ensuring digital accessibility for all users, including
-                  those who use assistive technologies. We strive to conform to WCAG 2.1 Level AA
-                  standards.
+                  DeepPhe-Viz is committed to ensuring digital accessibility for all users, including those who use
+                  assistive technologies. We aim to conform to {ACCESSIBILITY_CONFORMANCE.target}.
                 </Typography>
               </Paper>
 
@@ -201,15 +187,41 @@ export default function AccessibilityStatement() {
                   Conformance Status
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 1.25 }}>
-                  <strong>Target:</strong> WCAG 2.1 Level AA
+                  <strong>Target:</strong> {ACCESSIBILITY_CONFORMANCE.target}
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 0.5 }}>
-                  <strong>Status:</strong> Partially conformant
+                  <strong>Status:</strong> {ACCESSIBILITY_CONFORMANCE.status}
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 0.5 }}>
-                  <strong>Automated testing:</strong> axe-core accessibility checks are integrated into
-                  the development workflow.
+                  <strong>Audit:</strong> {ACCESSIBILITY_CONFORMANCE.review}
                 </Typography>
+                <Typography variant="body1" sx={{ mt: 0.5 }}>
+                  <strong>Automated testing:</strong> axe-core accessibility checks are integrated into the development
+                  workflow.
+                </Typography>
+              </Paper>
+
+              <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
+                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                  WCAG 2.2 Audit Report
+                </Typography>
+                <Typography variant="body1" sx={{ mt: 1.25 }}>
+                  On {WCAG_AUDIT_DATE} we checked every Level A and AA criterion on the Cohort Explorer, the Patient
+                  View, this page and the filter settings page, with their dialogs and panels, in all three themes, with
+                  high contrast on and off. The checks were automated scans, keyboard use, 200% and 400% zoom, text
+                  spacing, target sizes and contrast measurements in Chromium, with 500 synthetic patients. This is a
+                  self-assessment. It did not include a screen reader or other browsers.
+                </Typography>
+                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700, mt: 2 }}>
+                  Criteria not met ({UNMET_CRITERIA.length})
+                </Typography>
+                <WcagAuditTable caption="WCAG 2.2 criteria that are not met" criteria={UNMET_CRITERIA} />
+                <Box component="details" sx={{ mt: 2 }}>
+                  <Box component="summary" sx={{ cursor: "pointer", fontWeight: 700, py: 0.5 }}>
+                    Criteria that are met or do not apply ({OTHER_CRITERIA.length})
+                  </Box>
+                  <WcagAuditTable caption="WCAG 2.2 criteria that are met or do not apply" criteria={OTHER_CRITERIA} />
+                </Box>
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
@@ -223,14 +235,10 @@ export default function AccessibilityStatement() {
                     </Typography>
                   </li>
                   <li>
-                    <Typography variant="body1">
-                      Semantic HTML and proper heading hierarchy across key views
-                    </Typography>
+                    <Typography variant="body1">Semantic HTML and page landmarks across key views</Typography>
                   </li>
                   <li>
-                    <Typography variant="body1">
-                      Keyboard-navigable interactive chart controls
-                    </Typography>
+                    <Typography variant="body1">Keyboard-navigable interactive chart controls</Typography>
                   </li>
                   <li>
                     <Typography variant="body1">
@@ -239,7 +247,7 @@ export default function AccessibilityStatement() {
                   </li>
                   <li>
                     <Typography variant="body1">
-                      High-contrast theme options (Obsidian, Solstice, Vapor)
+                      High contrast, reduced motion and filter-card text size settings, in the Accessibility menu
                     </Typography>
                   </li>
                 </Box>
@@ -252,20 +260,17 @@ export default function AccessibilityStatement() {
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
                   <li>
                     <Typography variant="body1">
-                      Automated tools typically identify only a subset of accessibility issues; manual
-                      assistive-technology testing is ongoing.
+                      The app has not been tested with a screen reader yet. Automated tools find only some accessibility
+                      problems.
                     </Typography>
                   </li>
                   <li>
                     <Typography variant="body1">
-                      Complex SVG chart interactions may have limited support in some assistive
-                      technology combinations.
+                      Complex SVG chart interactions may have limited support in some assistive technology combinations.
                     </Typography>
                   </li>
                   <li>
-                    <Typography variant="body1">
-                      Data-dense views can create cognitive load for some users.
-                    </Typography>
+                    <Typography variant="body1">Data-dense views can create cognitive load for some users.</Typography>
                   </li>
                 </Box>
               </Paper>
@@ -308,8 +313,20 @@ export default function AccessibilityStatement() {
                   Feedback and Contact
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 1.25 }}>
-                  We welcome your feedback on the accessibility of DeepPhe-Viz. If you encounter
-                  accessibility barriers, please contact us at [EMAIL].
+                  We welcome your feedback on the accessibility of DeepPhe-Viz. If something is hard to use, tell us the
+                  page, the control, your browser and any assistive technology you use.
+                </Typography>
+                <Typography variant="body1" sx={{ mt: 1 }}>
+                  {isRealDataDeployment() ? (
+                    "Contact the team that runs DeepPhe-Viz at your institution."
+                  ) : (
+                    <>
+                      <MuiLink href={ACCESSIBILITY_ISSUES_URL} target="_blank" rel="noopener noreferrer">
+                        Report a problem on GitHub (opens in a new tab)
+                      </MuiLink>
+                      . Reports are public, so don&apos;t include patient information.
+                    </>
+                  )}
                 </Typography>
               </Paper>
 
@@ -319,17 +336,17 @@ export default function AccessibilityStatement() {
                 </Typography>
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
                   <li>
-                    <MuiLink href="https://www.w3.org/TR/WCAG21/" target="_blank" rel="noopener noreferrer">
-                      WCAG 2.1 Specification
+                    <MuiLink href="https://www.w3.org/TR/WCAG22/" target="_blank" rel="noopener noreferrer">
+                      WCAG 2.2 Specification
                     </MuiLink>
                   </li>
                   <li>
                     <MuiLink
-                      href="https://www.w3.org/WAI/WCAG21/Understanding/"
+                      href="https://www.w3.org/WAI/WCAG22/Understanding/"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Understanding WCAG 2.1
+                      Understanding WCAG 2.2
                     </MuiLink>
                   </li>
                   <li>

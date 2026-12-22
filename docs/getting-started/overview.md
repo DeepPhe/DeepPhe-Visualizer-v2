@@ -11,7 +11,7 @@ The **DeepPhe Patient Cohort Explorer** presents each available patient characte
 
 ## Main areas
 
-1. **Page toolbar** — the patient count, Home, display and accessibility controls, **Reset filters**, and the **Theme** menu. See [Screen overview and toolbar](../cohort-explorer/screen-overview.md).
+1. **Page toolbar** — the patient count, Home, display controls, **Reset filters**, and the **Theme** and **Accessibility** menus. See [Screen overview and toolbar](../cohort-explorer/screen-overview.md).
 2. **Filter sections** — related cards grouped under headings such as Patient, Cancer Type & Primary Site, Staging & Disease Extent, and Treatment & Interventions.
 3. **Filter cards** — selectable values, each with a bar and a patient count.
 4. **Selected Patients drawer** — the matching cohort and patient-level detail. It appears once you make a selection (or open a patient from a filter bar).
@@ -35,6 +35,6 @@ The exact cards depend on the data returned by the configured DeepPhe services.
 
 :::note
 
-Display and accessibility settings — such as theme, font size, and high contrast — change how the screen looks but never change your filters or the cohort.
+Display and accessibility settings — such as theme, text size, and high contrast — change how the screen looks but never change your filters or the cohort.
 
 :::

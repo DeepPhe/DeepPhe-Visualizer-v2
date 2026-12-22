@@ -7,6 +7,8 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
 import SearchIcon from "@mui/icons-material/Search";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
@@ -19,9 +21,11 @@ import {
   CircularProgress,
   Divider,
   FormControlLabel,
+  IconButton,
   InputAdornment,
   Menu,
   MenuItem,
+  Popover,
   Stack,
   Table,
   TableBody,
@@ -36,12 +40,14 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
+import { visuallyHidden } from "@mui/utils";
 import PropTypes from "prop-types";
 import { attributeColumnId, createColumns } from "./patientGrid/patientGridColumns";
 import { GRID_ATTRIBUTE_COLUMNS } from "../views/filters/patientSummaryNormalization";
 import { getSummaryCancers } from "../controllers/patientSummary";
 import PatientGridRow from "./patientGrid/PatientGridRow";
 import { exportFilteredSortedRowsToCsv } from "./patientGrid/patientGridExport";
+import { getOverlaySurface } from "../utils/colorContrast";
 
 function getClinicalSearchText(summary) {
   return getSummaryCancers(summary).flatMap((cancer) =>
@@ -52,6 +58,23 @@ function getClinicalSearchText(summary) {
   );
 }
 const DEFAULT_PAGE_SIZE = 10;
+const COLUMN_BUTTON_STEP_PX = 40;
+const DEFAULT_COLUMN_MIN_PX = 20;
+// TanStack's own default is Number.MAX_SAFE_INTEGER, which a screen reader would read out.
+const DEFAULT_COLUMN_MAX_PX = 1000;
+
+function getColumnLabel(column) {
+  const { header } = column.columnDef;
+  return typeof header === "string" ? header : column.id;
+}
+
+function getColumnLimits(column) {
+  return {
+    min: column.columnDef.minSize || DEFAULT_COLUMN_MIN_PX,
+    max: Math.min(column.columnDef.maxSize || DEFAULT_COLUMN_MAX_PX, DEFAULT_COLUMN_MAX_PX),
+  };
+}
+
 const SUMMARY_COLUMN_IDS = GRID_ATTRIBUTE_COLUMNS.map(attributeColumnId);
 
 function getCoreColumnVisibility() {
@@ -212,11 +235,28 @@ function PatientGrid({
   const visibleColumnCount = table.getVisibleLeafColumns().length;
   const totalColumnCount = columns.length;
   const isColumnMenuOpen = Boolean(columnMenuAnchorEl);
-  const hideableColumns = table.getAllLeafColumns().filter((column) => column.getCanHide());
+  const adjustableColumns = table
+    .getAllLeafColumns()
+    .filter((column) => column.getCanHide() || column.getCanResize());
+  const resizeColumn = (column, change) => {
+    const { min, max } = getColumnLimits(column);
+    const nextSize = Math.max(min, Math.min(max, column.getSize() + change));
+    setColumnSizing((previous) => ({ ...previous, [column.id]: nextSize }));
+  };
   const isSearchActive = Boolean(String(globalFilter || "").trim());
   const showToolbarTitle = Boolean(String(title || "").trim());
   const showToolbarSubtitle = Boolean(String(subtitle || "").trim());
   const showSummaryRow = !(embedded && compactHeader);
+  // Spoken when there is no visible summary row to announce changes (WCAG 4.1.3).
+  const statusMessage = isLoading
+    ? "Loading patients…"
+    : error
+    ? String(error)
+    : isSearchActive
+    ? filteredCount === 0
+      ? "No patients match your search."
+      : `${filteredCount.toLocaleString()} of ${loadedRowCount.toLocaleString()} loaded patients match your search.`
+    : `Showing ${loadedRowCount.toLocaleString()} of ${safeTotalCohortCount.toLocaleString()} patients.`;
   const shouldRenderGridBody = !collapsible || expanded;
   const showCollapsedHeaderSummary = Boolean(collapsible && collapsedHeaderSummary);
 
@@ -294,7 +334,10 @@ function PatientGrid({
               size="small"
               variant="outlined"
               startIcon={<ViewColumnIcon />}
-              aria-label="Toggle visible patient columns"
+              // Starts with the visible text, so voice control can find it by name (WCAG 2.5.3).
+              aria-label={`Columns ${visibleColumnCount}/${totalColumnCount}, choose visible columns`}
+              aria-haspopup="dialog"
+              aria-expanded={isColumnMenuOpen}
               onClick={(event) => setColumnMenuAnchorEl(event.currentTarget)}
             >
               {`Columns ${visibleColumnCount}/${totalColumnCount}`}
@@ -306,7 +349,7 @@ function PatientGrid({
               size="small"
               variant="outlined"
               startIcon={<FileDownloadIcon />}
-              aria-label="Export current patient page to CSV"
+              aria-label="Export page of patients to CSV"
               onClick={() => exportFilteredSortedRowsToCsv(table, `cohort-patients-page-${safeCurrentPage + 1}.csv`)}
             >
               Export page
@@ -334,17 +377,24 @@ function PatientGrid({
         </Box>
       ) : null}
 
-      <Menu
+      {/* A popover, not a menu: a menu may not hold checkboxes (WCAG 1.3.1, 4.1.2). */}
+      <Popover
         anchorEl={columnMenuAnchorEl}
         open={isColumnMenuOpen}
         onClose={() => setColumnMenuAnchorEl(null)}
-        keepMounted
-        PaperProps={{
-          sx: {
-            minWidth: 220,
-            bgcolor: "background.paper",
-            border: "1px solid",
-            borderColor: "divider",
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        slotProps={{
+          paper: {
+            role: "dialog",
+            "aria-label": "Patient table columns",
+            "data-testid": "patient-grid-columns-popover",
+            sx: {
+              minWidth: 300,
+              maxHeight: "min(70vh, 560px)",
+              bgcolor: getOverlaySurface,
+              border: "1px solid",
+              borderColor: "divider",
+            },
           },
         }}
       >
@@ -369,6 +419,9 @@ function PatientGrid({
           >
             All
           </Button>
+          <Button size="small" variant="text" onClick={() => setColumnSizing({})}>
+            Reset widths
+          </Button>
         </Stack>
         <Divider sx={{ borderColor: "divider" }} />
         <Box sx={{ px: 1.5, py: 0.75 }}>
@@ -386,27 +439,47 @@ function PatientGrid({
           />
         </Box>
         <Divider sx={{ borderColor: "divider" }} />
-        {hideableColumns.map((column) => {
-          const header = column.columnDef.header;
-          const label = typeof header === "string" ? header : column.id;
-
-          return (
-            <MenuItem key={column.id} dense disableRipple sx={{ py: 0 }}>
-              <FormControlLabel
-                sx={{ m: 0, width: "100%", py: 0.5 }}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={column.getIsVisible()}
-                    onChange={column.getToggleVisibilityHandler()}
-                  />
-                }
-                label={<Typography variant="body2">{label}</Typography>}
-              />
-            </MenuItem>
-          );
-        })}
-      </Menu>
+        <Box role="group" aria-label="Show and size columns" sx={{ px: 1.5, py: 0.5 }}>
+          {adjustableColumns.map((column) => {
+            const label = getColumnLabel(column);
+            return (
+              <Box key={column.id} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <FormControlLabel
+                  sx={{ m: 0, flex: "1 1 auto", py: 0.25 }}
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={column.getIsVisible()}
+                      disabled={!column.getCanHide()}
+                      onChange={column.getToggleVisibilityHandler()}
+                    />
+                  }
+                  label={<Typography variant="body2">{label}</Typography>}
+                />
+                {/* Resizing without dragging (WCAG 2.5.7). */}
+                {column.getCanResize() && column.getIsVisible() ? (
+                  <>
+                    <IconButton
+                      size="small"
+                      aria-label={`Narrower ${label} column`}
+                      onClick={() => resizeColumn(column, -COLUMN_BUTTON_STEP_PX)}
+                    >
+                      <RemoveIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      aria-label={`Wider ${label} column`}
+                      onClick={() => resizeColumn(column, COLUMN_BUTTON_STEP_PX)}
+                    >
+                      <AddIcon fontSize="small" />
+                    </IconButton>
+                  </>
+                ) : null}
+              </Box>
+            );
+          })}
+        </Box>
+      </Popover>
 
       {showSummaryRow ? (
         <Stack spacing={0.35} sx={{ mb: 1 }} aria-live="polite">
@@ -423,7 +496,11 @@ function PatientGrid({
             </Typography>
           ) : null}
         </Stack>
-      ) : null}
+      ) : (
+        <Box role="status" sx={visuallyHidden} data-testid="patient-grid-status">
+          {statusMessage}
+        </Box>
+      )}
 
       <Box
         id={collapsiblePanelId}
@@ -463,7 +540,7 @@ function PatientGrid({
                     const sortDirection = header.column.getIsSorted();
                     const columnMeta = header.column.columnDef.meta || {};
                     const headerDefinition = header.column.columnDef.header;
-                    const headerLabel = typeof headerDefinition === "string" ? headerDefinition : header.column.id;
+                    const headerLabel = getColumnLabel(header.column);
                     return (
                       <TableCell
                         key={header.id}
@@ -508,8 +585,8 @@ function PatientGrid({
                             tabIndex={0}
                             aria-label={`Resize ${headerLabel} column`}
                             aria-orientation="vertical"
-                            aria-valuemin={header.column.columnDef.minSize || 20}
-                            aria-valuemax={header.column.columnDef.maxSize || 1000}
+                            aria-valuemin={getColumnLimits(header.column).min}
+                            aria-valuemax={getColumnLimits(header.column).max}
                             aria-valuenow={header.column.getSize()}
                             data-testid={`patient-grid-column-resizer-${header.column.id}`}
                             onMouseDown={(event) => {
@@ -529,16 +606,7 @@ function PatientGrid({
                               event.stopPropagation();
                               const direction = event.key === "ArrowRight" ? 1 : -1;
                               const step = event.shiftKey ? 25 : 10;
-                              const minSize = header.column.columnDef.minSize || 20;
-                              const maxSize = header.column.columnDef.maxSize || 1000;
-                              const nextSize = Math.max(
-                                minSize,
-                                Math.min(maxSize, header.column.getSize() + direction * step)
-                              );
-                              setColumnSizing((previous) => ({
-                                ...previous,
-                                [header.column.id]: nextSize,
-                              }));
+                              resizeColumn(header.column, direction * step);
                             }}
                             sx={{
                               position: "absolute",

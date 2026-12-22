@@ -20,12 +20,12 @@ If nothing on the page matches, the table shows **No patients match your search.
 ## Sort and resize columns
 
 - Click a sortable column header to cycle its sort state (ascending, descending, and off). Sorting applies to the **loaded rows** only.
-- Drag the boundary on the right edge of a header to resize that column.
+- Drag the boundary on the right edge of a header to resize that column, or use the **−** and **+** buttons beside its name in the column chooser.
 - Hover a truncated cell to see its full value in a tooltip.
 
 ## Choose visible columns
 
-Open the column chooser to show or hide fields. Use **Toggle all columns** to turn every column on or off at once.
+Open the column chooser to show or hide fields. Use **Toggle all columns** to turn every column on or off at once, and **Reset widths** to undo any resizing.
 
 ![The column chooser with "Toggle all columns" and individual column checkboxes](../assets/screenshots/end-user/visible-patient-columns.png)
 

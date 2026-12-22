@@ -36,6 +36,8 @@ import {
 import { useTheme } from "@mui/material/styles";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CloseIcon from "@mui/icons-material/Close";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
 import {
   GROUP_FAMILY_BY_NAME,
   buildConfidenceHistogram,
@@ -68,6 +70,8 @@ const COLUMN_DEFAULT_PERCENT = 100 / 3;
 const COLUMN_MIN_LEFT_PX = 240;
 const COLUMN_MIN_RIGHT_PX = 320;
 const COLUMN_KEY_STEP_PERCENT = 2;
+// One press of the narrower/wider buttons, the way to resize without dragging (WCAG 2.5.7).
+const COLUMN_BUTTON_STEP_PERCENT = 5;
 const COLUMN_STORAGE_KEY = "dphe.documentViewer.conceptColumnPercent";
 const MIN_CONFIDENCE_PERCENT = 0;
 const MAX_CONFIDENCE_PERCENT = 100;
@@ -247,7 +251,7 @@ function ConceptDetailsTooltip({
       sx={{ width: width ? `${width}px` : "min(480px, 80vw)", py: 0.25 }}
       data-testid="concept-details-tooltip"
     >
-      <Typography variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, mb: 0.75 }}>
+      <Typography component="p" variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, mb: 0.75 }}>
         {conceptRow.label}
       </Typography>
       <Box component="dl" sx={{ m: 0, display: "grid", gap: 0.35 }}>
@@ -1549,6 +1553,11 @@ export default function PatientDocumentViewerCard({
   };
 
   const openHelpPopover = Boolean(helpAnchorEl);
+  // Only the open tab's panel is on the page, so only that tab may point at one.
+  const getTabProps = (index) => ({
+    id: `document-viewer-tab-${index}`,
+    "aria-controls": activeTab === index ? `document-viewer-tabpanel-${index}` : undefined,
+  });
 
   const cardSx = embedded
     ? {
@@ -1569,7 +1578,7 @@ export default function PatientDocumentViewerCard({
         <CardHeader
           title="Document Viewer"
           sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-          titleTypographyProps={{ variant: titleVariant, sx: { fontWeight: 700 } }}
+          titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
         />
         <Divider />
         <CardContent sx={embedded ? { px: 1.5, py: 1, "&:last-child": { pb: 1 } } : undefined}>
@@ -1591,7 +1600,7 @@ export default function PatientDocumentViewerCard({
         }
         subheader={<SelectionSummary context={selectionContext} />}
         sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-        titleTypographyProps={{ variant: titleVariant, sx: { fontWeight: 700 } }}
+        titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
         subheaderTypographyProps={{ component: "div", variant: "caption" }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
@@ -1683,7 +1692,7 @@ export default function PatientDocumentViewerCard({
                       : {}),
                   }}
                 >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
                     Concepts &amp; Filters
                   </Typography>
                   <SectionCollapseToggle
@@ -1738,6 +1747,33 @@ export default function PatientDocumentViewerCard({
                   >
                     100%
                   </Typography>
+                  {isWideLayout ? (
+                    <Stack direction="row" role="group" aria-label="Concept column width">
+                      {[
+                        { label: "Narrower concept column", step: -COLUMN_BUTTON_STEP_PERCENT, Icon: RemoveIcon },
+                        { label: "Wider concept column", step: COLUMN_BUTTON_STEP_PERCENT, Icon: AddIcon },
+                      ].map(({ label, step, Icon }) => {
+                        const isAtLimit =
+                          step < 0
+                            ? effectiveColumnPercent <= columnLimits.min
+                            : effectiveColumnPercent >= columnLimits.max;
+                        return (
+                          <Tooltip key={label} title={label}>
+                            <IconButton
+                              size="small"
+                              aria-label={label}
+                              // Not `disabled`: that would drop the keyboard focus at the limit.
+                              aria-disabled={isAtLimit}
+                              onClick={() => commitColumnPercent(effectiveColumnPercent + step)}
+                              sx={{ width: 26, height: 26, p: 0, opacity: isAtLimit ? 0.45 : 1 }}
+                            >
+                              <Icon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        );
+                      })}
+                    </Stack>
+                  ) : null}
                 </Stack>
               </Box>
               <Tabs
@@ -1746,12 +1782,11 @@ export default function PatientDocumentViewerCard({
                 variant="fullWidth"
                 aria-label="Document viewer controls"
               >
-                <Tab label="Concept List" id="document-viewer-tab-0" aria-controls="document-viewer-tabpanel-0" />
-                <Tab label="Group Filter" id="document-viewer-tab-1" aria-controls="document-viewer-tabpanel-1" />
+                <Tab label="Concept List" {...getTabProps(0)} />
+                <Tab label="Group Filter" {...getTabProps(1)} />
                 <Tab
                   label="Confidence Filter"
-                  id="document-viewer-tab-2"
-                  aria-controls="document-viewer-tabpanel-2"
+                  {...getTabProps(2)}
                 />
               </Tabs>
               <Divider />
@@ -2099,7 +2134,7 @@ export default function PatientDocumentViewerCard({
                       onConfidenceChange={handleConfidenceThresholdChange}
                     />
 
-                    <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                    <Typography component="p" variant="h6" sx={{ fontWeight: 700 }}>
                       Confidence: {minConfidencePercent}%
                     </Typography>
                   </Stack>
@@ -2214,7 +2249,7 @@ export default function PatientDocumentViewerCard({
         transformOrigin={{ vertical: "top", horizontal: "right" }}
       >
         <Box sx={{ p: 1.25, maxWidth: 260 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+          <Typography component="p" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
             Confidence Modes
           </Typography>
           <Typography variant="body2" color="text.secondary">

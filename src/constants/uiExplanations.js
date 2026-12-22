@@ -62,7 +62,7 @@ export function describeFilterRowCount(label, total, included, available) {
   return text;
 }
 
-export const EPISODE_KEY_LABEL = "Dot color = episode:";
+export const EPISODE_KEY_LABEL = "Shape and color = episode:";
 
 /**
  * The Event Timeline's caption count, in plain words. Relations in the same row

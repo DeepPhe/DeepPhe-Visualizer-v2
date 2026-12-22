@@ -33,7 +33,7 @@ async function gotoFilters(page) {
   await page.goto(filtersUrl, { waitUntil: "domcontentloaded" });
   await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
 
-  await page.getByRole("heading", { name: "Patient Cohort Explorer", exact: true }).first().waitFor({
+  await page.getByRole("heading", { name: "DeepPhe Patient Cohort Explorer", exact: true }).first().waitFor({
     state: "visible",
     timeout: 15000,
   });
