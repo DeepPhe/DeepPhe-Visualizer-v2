@@ -283,6 +283,7 @@ export default function CancerTumorSummaryCard({
   onToggleExpanded = undefined,
   collapsiblePanelId = undefined,
   sectionLabel = "Cancer and Tumor Detail",
+  headerContent = null,
 }) {
   const activeFactId = String(factSelection?.factId || "").trim();
   const normalizedCancers = useMemo(() => (Array.isArray(cancers) ? cancers : []), [cancers]);
@@ -317,16 +318,42 @@ export default function CancerTumorSummaryCard({
       }}
     >
       <CardHeader
-        title="Cancer and Tumor Detail"
+        disableTypography
+        title={
+          // The title and whatever the caller puts beside it (the patient's
+          // demographics) share one wrapping row, so the card needs no row of
+          // its own for them.
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              columnGap: 3,
+              rowGap: 0.75,
+              minWidth: 0,
+            }}
+          >
+            <Typography
+              variant="subtitle1"
+              component="span"
+              sx={{
+                fontWeight: 800,
+                fontSize: "0.95rem",
+                whiteSpace: "nowrap",
+                ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
+              }}
+            >
+              Cancer and Tumor Detail
+            </Typography>
+            {headerContent}
+          </Box>
+        }
         sx={{
           py: 0.45,
           px: 1,
+          "& .MuiCardHeader-content": { minWidth: 0 },
           "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
           ...(isImproved ? SECTION_HEADER_SX : {}),
-        }}
-        titleTypographyProps={{
-          variant: "subtitle1",
-          sx: { fontWeight: 800, fontSize: "0.95rem", ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) },
         }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
@@ -645,4 +672,5 @@ CancerTumorSummaryCard.propTypes = {
   onToggleExpanded: PropTypes.func,
   collapsiblePanelId: PropTypes.string,
   sectionLabel: PropTypes.string,
+  headerContent: PropTypes.node,
 };

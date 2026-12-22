@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Alert, Box, CircularProgress, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, CircularProgress, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import CancerTumorSummaryCard from "./patient/CancerTumorSummaryCard";
 import PatientDocumentsCard from "./patient/PatientDocumentsCard";
 import PatientDocumentDrawer from "./patient/PatientDocumentDrawer";
 import EventRelationTimelineCard from "./patient/EventRelationTimelineCard";
 import TimelineLinkProvider from "./patient/timeline/TimelineLinkProvider";
-import PatientViewPresentationToggle from "./patient/PatientViewPresentationToggle";
+import PatientOverviewStrip from "./patient/PatientOverviewStrip";
 import PatientSummaryCard from "./patient/PatientSummaryCard";
 import { getSummaryDetailSections } from "../controllers/patientSummary";
 import { getInstances } from "../controllers/omap";
@@ -20,7 +20,6 @@ import { findDocumentIdsForConceptIds } from "../utils/patientView/documentMenti
 import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getPatientSectionChrome, SECTION_RADIUS } from "./patient/patientSectionChrome";
-import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../constants/uiExplanations";
 import { formatDisplayDate } from "../utils/patientView/displayDate";
 
 /**
@@ -736,91 +735,6 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         ...(isImproved ? { bgcolor: sectionChrome.canvas } : {}),
       }}
     >
-      {patientOverviewEntries.length > 0 ? (
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 1.25,
-            px: 1.5,
-            py: 1,
-            mx: 1.5,
-            mt: 1.5,
-            // Contextual metadata, not a section: a pale fill and no border in
-            // the improved view.
-            ...(isImproved
-              ? {
-                  columnGap: 2,
-                  rowGap: 1,
-                  mb: 1.5,
-                  borderRadius: SECTION_RADIUS,
-                  bgcolor: sectionChrome.metaStrip,
-                }
-              : {
-                  mb: 1,
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                  bgcolor: "background.paper",
-                }),
-          }}
-        >
-          {patientOverviewEntries.map((entry, index) => (
-            <Box
-              key={`${entry.label || "patient-id"}-${entry.value}`}
-              sx={{
-                display: "flex",
-                alignItems: "baseline",
-                gap: 0.5,
-                // A subtle left divider (instead of a floating "·") keeps entries
-                // legible when they wrap onto multiple lines on narrow screens.
-                ...(index > 0
-                  ? {
-                      pl: isImproved ? 2 : 1.25,
-                      borderLeft: 1,
-                      borderColor: isImproved ? sectionChrome.rule : "divider",
-                    }
-                  : {}),
-                // Improved: the label sits over its value, like a field.
-                ...(isImproved
-                  ? { flexDirection: "column", alignItems: "flex-start", gap: 0.25 }
-                  : {}),
-              }}
-            >
-              {entry.label && DEMOGRAPHIC_FIELD_EXPLANATIONS[entry.label] ? (
-                <Tooltip title={DEMOGRAPHIC_FIELD_EXPLANATIONS[entry.label]}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    tabIndex={0}
-                    sx={{ cursor: "help", borderBottom: "1px dotted", borderColor: "text.disabled" }}
-                  >
-                    {entry.label}
-                  </Typography>
-                </Tooltip>
-              ) : entry.label ? (
-                <Typography variant="caption" color="text.secondary">
-                  {entry.label}
-                </Typography>
-              ) : null}
-              <Typography
-                variant="body2"
-                sx={{
-                  fontWeight: 600,
-                  fontFamily: entry.monospace ? "ui-monospace, monospace" : undefined,
-                }}
-              >
-                {entry.value}
-              </Typography>
-            </Box>
-          ))}
-          <Box sx={{ ml: "auto" }}>
-            <PatientViewPresentationToggle dense />
-          </Box>
-        </Box>
-      ) : null}
-
       {false && patientSummarySections.length > 0 ? (
         <Box
           sx={{
@@ -1015,6 +929,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
             expanded={!collapsedSections.cancer}
             onToggleExpanded={() => toggleSection("cancer")}
             collapsiblePanelId={cancerPanelId}
+            headerContent={<PatientOverviewStrip entries={patientOverviewEntries} />}
           />
         </Box>
 

@@ -12,7 +12,6 @@ import { resetStaticEventRelationTimelineCacheForTests } from "../../../clients/
 import { TIMELINE_PLOT_INSET } from "../../../constants/timelineFrame";
 import { getTimelineTypeScale } from "../../../constants/patientViewTypography";
 import PatientViewPresentationProvider from "../PatientViewPresentationProvider";
-import PatientViewPresentationToggle from "../PatientViewPresentationToggle";
 
 // Composited panel background the timeline SVG sits on, per theme (the vapor
 // paper is a translucent white over its near-black page).
@@ -627,7 +626,6 @@ describe("EventRelationTimelineCard", () => {
     mockTimelineFetch();
     const { container, unmount } = renderComponent(
       <PatientViewPresentationProvider>
-        <PatientViewPresentationToggle />
         <EventRelationTimelineCard patientId="fake_patient1" concepts={CONCEPTS} />
       </PatientViewPresentationProvider>
     );

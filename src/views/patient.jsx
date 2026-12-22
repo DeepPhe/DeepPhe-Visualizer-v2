@@ -20,7 +20,6 @@ import PatientDocumentsCard from "../components/patient/PatientDocumentsCard";
 import PatientDocumentDrawer from "../components/patient/PatientDocumentDrawer";
 import EventRelationTimelineCard from "../components/patient/EventRelationTimelineCard";
 import TimelineLinkProvider from "../components/patient/timeline/TimelineLinkProvider";
-import PatientViewPresentationToggle from "../components/patient/PatientViewPresentationToggle";
 import PatientSummaryCard from "../components/patient/PatientSummaryCard";
 import {
   loadPatientFilterSummary,
@@ -637,7 +636,6 @@ export default function PatientView() {
               </Stack>
 
               <Stack direction="row" spacing={1.25} alignItems="center">
-                <PatientViewPresentationToggle />
                 {isLoading ? <CircularProgress size={20} aria-label="Loading patient" /> : null}
               </Stack>
             </Stack>
