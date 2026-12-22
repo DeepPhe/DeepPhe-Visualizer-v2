@@ -1212,7 +1212,7 @@ describe("FiltersView", () => {
       expect(mStageCard).not.toBeNull();
       expect(mStageCard.hasAttribute("data-card-height-override")).toBe(false);
       expect(Number.parseFloat(String(mStageCard.style.minHeight || "0"))).toBe(0);
-      expect(Number(mStageCard.getAttribute("data-card-height-cap"))).toBe(212);
+      expect(Number(mStageCard.getAttribute("data-card-height-cap"))).toBe(284);
     } finally {
       unmount();
       Object.defineProperty(window, "matchMedia", {
@@ -1232,9 +1232,9 @@ describe("FiltersView", () => {
     window.localStorage.setItem("filterPageCompactMode", "standard");
     const naturalHeightByTitle = {
       "Disease Stage Qualifier": 804,
-      "M Stage": 114,
-      "T Stage": 114,
-      "N Stage": 114,
+      "M Stage": 174,
+      "T Stage": 174,
+      "N Stage": 174,
     };
     const rowsFor = (count, prefix) =>
       Array.from({ length: count }, (_, index) => ({ value: `${prefix} ${index + 1}`, count: count - index }));
@@ -1282,7 +1282,7 @@ describe("FiltersView", () => {
       // The long card grew into the room beside its short siblings, never past
       // its own content (804), and exactly to the bottom of the other column.
       const stretched = Number(longCard.getAttribute("data-card-height-override"));
-      expect(stretched).toBeGreaterThan(212);
+      expect(stretched).toBeGreaterThan(284);
       expect(stretched).toBeLessThanOrEqual(804);
       ["T Stage", "N Stage", "M Stage"].forEach((title) => {
         expect(findFilterCardByTitle(title).hasAttribute("data-card-height-override")).toBe(false);
@@ -1789,8 +1789,12 @@ describe("FiltersView", () => {
       expect(requestedSummaryIds).toEqual(expect.arrayContaining(["p1", "p2", "p3", "p5"]));
     });
 
-    // The client path never falls back to the server included-counts batch.
-    expect(fetchDeepPheFilterCountBatch).not.toHaveBeenCalled();
+    // The client path never falls back to the server included-counts batch. The only batch asks, per
+    // card, for the patients with any of its values.
+    fetchDeepPheFilterCountBatch.mock.calls.flatMap(([queries]) => queries).forEach((query) => {
+      expect(query.filters).toHaveLength(1);
+      expect(query.filters[0].instances.length).toBeGreaterThan(1);
+    });
 
     unmount();
   });

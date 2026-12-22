@@ -183,12 +183,17 @@ export function getHiddenCardKeys(sections, collapsedSectionIds) {
 /**
  * What to draw for one filter set given the collapse state.
  *  - `isSetCollapsed`: draw the heading only.
- *  - `drawnFilters`: the set's filters that get drawn (without the concept cards while the concept group is collapsed).
+ *  - `mainFilters`: the set's cards; its concept cards are not among them unless it has nothing else.
+ *  - `conceptFilters`: the concept cards of a mixed set, drawn below the others, unless
+ *    `isConceptGroupCollapsed`.
  */
 export function getSectionDrawState(setId, filters, collapsedSectionIds) {
-  const isSetCollapsed = collapsedSectionIds.has(setId);
-  const isConceptGroupCollapsed = collapsedSectionIds.has(getConceptGroupId(setId));
-  const drawnFilters =
-    isSetCollapsed || !isConceptGroupCollapsed ? filters : filters.filter((filter) => !isConceptFilter(filter));
-  return { isSetCollapsed, isConceptGroupCollapsed, drawnFilters };
+  const conceptFilters = filters.filter(isConceptFilter);
+  const isMixed = conceptFilters.length > 0 && conceptFilters.length < filters.length;
+  return {
+    isSetCollapsed: collapsedSectionIds.has(setId),
+    isConceptGroupCollapsed: collapsedSectionIds.has(getConceptGroupId(setId)),
+    mainFilters: isMixed ? filters.filter((filter) => !isConceptFilter(filter)) : filters,
+    conceptFilters: isMixed ? conceptFilters : [],
+  };
 }

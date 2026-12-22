@@ -157,13 +157,25 @@ describe("getHiddenCardKeys and getSectionDrawState", () => {
     ];
     const open = getSectionDrawState("cancer-type", filters, new Set());
     expect(open.isSetCollapsed).toBe(false);
-    expect(open.drawnFilters).toBe(filters);
+    expect(open.isConceptGroupCollapsed).toBe(false);
+    expect(open.mainFilters.map((filter) => filter.key)).toEqual(["Histology"]);
+    expect(open.conceptFilters.map((filter) => filter.key)).toEqual(["Neoplasm"]);
 
     const conceptsFolded = getSectionDrawState("cancer-type", filters, new Set(["cancer-type#concepts"]));
-    expect(conceptsFolded.drawnFilters.map((filter) => filter.key)).toEqual(["Histology"]);
+    expect(conceptsFolded.isConceptGroupCollapsed).toBe(true);
+    expect(conceptsFolded.mainFilters.map((filter) => filter.key)).toEqual(["Histology"]);
+    // Still returned: the toggle names them.
+    expect(conceptsFolded.conceptFilters.map((filter) => filter.key)).toEqual(["Neoplasm"]);
 
     const setFolded = getSectionDrawState("cancer-type", filters, new Set(["cancer-type"]));
     expect(setFolded.isSetCollapsed).toBe(true);
+  });
+
+  it("has no concept group in a set of only concept cards", () => {
+    const filters = [{ key: "Neoplasm", type: "concepts" }];
+    const drawn = getSectionDrawState("cancer-type", filters, new Set());
+    expect(drawn.mainFilters).toEqual(filters);
+    expect(drawn.conceptFilters).toEqual([]);
   });
 });
 

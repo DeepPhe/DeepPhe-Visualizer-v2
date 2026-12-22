@@ -688,15 +688,47 @@ describe("HorizontalBarFilter Selected container", () => {
     unmount();
   });
 
-  it("scrolls the container to a value added past the rows it shows", async () => {
-    const { container, unmount } = render({ initialSelected: ["A", "B", "C", "D"] });
+  it("shows every selected value as a chip once they no longer fit as rows", async () => {
+    const { container, unmount } = render({ initialSelected: ["A", "B", "C"] });
+    expect(container.querySelector(".horizontal-bar-filter-selected-chips")).toBeNull();
 
     await clickAsync(getRowOverlay(container, "M"));
-    // Half of 240px is four 30px rows: the header and three values.
-    expect(container.querySelector(".horizontal-bar-filter-selected-scroller").scrollTop).toBe(60);
-    expect(container.querySelector(".horizontal-bar-filter-selected-scroll-hint")).not.toBeNull();
+    await clickAsync(getRowOverlay(container, "N"));
+    expect(container.querySelector(".horizontal-bar-filter-selected-chips")).not.toBeNull();
+    expect(getSelectedHeader(container)).toBe("Selected (5)");
+    expect(getSelectedLabels(container).sort()).toEqual(["A", "B", "C", "M", "N"]);
+
+    // A chip takes its value back out of the filter.
+    const chip = getRowOverlay(container, "M");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(chip.getAttribute("aria-label")).toBe("M: 13 patients with this value. Selected.");
+    await clickAsync(chip);
+    expect(getSelectedLabels(container)).not.toContain("M");
+    expect(getListLabels(container)).toContain("M");
 
     unmount();
+  });
+
+  it.each([
+    [300, "Scroll to see all"],
+    [100, undefined],
+  ])("says to scroll only when some chips are out of view (%ipx of chips in 100px)", (contentHeight, hint) => {
+    const isScroller = (node) => node.classList.contains("horizontal-bar-filter-selected-chips");
+    const scrollHeight = jest.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function get() {
+      return isScroller(this) ? contentHeight : 0;
+    });
+    const clientHeight = jest.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function get() {
+      return isScroller(this) ? 100 : 0;
+    });
+    try {
+      const { container, unmount } = render({ initialSelected: LETTER_LABELS.slice(0, 8) });
+      expect(container.querySelector(".horizontal-bar-filter-selected-chips")).not.toBeNull();
+      expect(container.querySelector(".horizontal-bar-filter-selected-scroll-hint")?.textContent).toBe(hint);
+      unmount();
+    } finally {
+      scrollHeight.mockRestore();
+      clientHeight.mockRestore();
+    }
   });
 
   it.each(["Enter", " "])("keeps focus on a value toggled with %p", async (key) => {
@@ -728,6 +760,102 @@ describe("HorizontalBarFilter Selected container", () => {
     await waitFor(() => expect(document.activeElement?.getAttribute("data-row-label")).toBe("Row 35"));
     expect(getSelectedHeader(container)).toBeUndefined();
     expect(viewport.scrollTop).toBeGreaterThan(700);
+
+    unmount();
+  });
+});
+
+describe("HorizontalBarFilter selected values kept in place", () => {
+  const render = (props = {}) =>
+    renderComponent(
+      <ControlledBarFilter title="Procedures" data={LETTER_ROWS} height={240} keepSelectedInPlace {...props} />
+    );
+  const getChips = (container) => [...container.querySelectorAll(".horizontal-bar-filter-selected-chip")];
+  const getChipLabels = (container) => getChips(container).map((chip) => chip.getAttribute("data-row-label"));
+  const getChip = (container, label) =>
+    getChips(container).find((chip) => chip.getAttribute("data-row-label") === label);
+  const getListRow = (container, label) =>
+    [...container.querySelectorAll(".horizontal-bar-filter-svg .horizontal-bar-filter-row-overlay")].find(
+      (row) => row.getAttribute("data-row-label") === label
+    );
+
+  it("leaves a clicked value where it is and names it under the list", async () => {
+    const { container, unmount } = render();
+    const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
+    viewport.scrollTop = 150;
+    const rowTop = getListRow(container, "G").getAttribute("y");
+    expect(getChips(container)).toHaveLength(0);
+
+    await clickAsync(getListRow(container, "G"));
+
+    expect(getListLabels(container)).toEqual(LETTER_LABELS);
+    expect(getListRow(container, "G").getAttribute("y")).toBe(rowTop);
+    expect(getListRow(container, "G").getAttribute("aria-pressed")).toBe("true");
+    expect(viewport.scrollTop).toBe(150);
+    expect(getSelectedHeader(container)).toBeUndefined();
+    expect(getChipLabels(container)).toEqual(["G"]);
+    expect(container.querySelector(".horizontal-bar-filter-selected-strip").getAttribute("aria-label")).toBe(
+      "Selected values, Procedures"
+    );
+
+    unmount();
+  });
+
+  it("names every selected value, in the order they were picked", async () => {
+    const { container, unmount } = render();
+    const picks = ["M", "B", "K", "A", "N", "C", "H"];
+    for (const label of picks) {
+      await clickAsync(getListRow(container, label));
+    }
+
+    expect(getChipLabels(container)).toEqual(picks);
+    expect(getListLabels(container)).toEqual(LETTER_LABELS);
+
+    unmount();
+  });
+
+  it("has nothing under a list that fits, where every selected row is on screen", () => {
+    const { container, unmount } = render({ data: LETTER_ROWS.slice(0, 5), initialSelected: ["C"] });
+    expect(getChips(container)).toHaveLength(0);
+    unmount();
+  });
+
+  it("names a selected value that has no row, such as one in a folded group", () => {
+    const { container, unmount } = render({ initialSelected: ["Stage IA"] });
+    expect(getChipLabels(container)).toEqual(["Stage IA"]);
+    unmount();
+  });
+
+  it("removes a value with its chip and moves the keyboard focus to the next one", async () => {
+    const { container, unmount } = render({ initialSelected: ["B", "M", "D"] });
+
+    await focusAsync(getChip(container, "M"));
+    await pressKey(getChip(container, "M"), "Enter");
+    expect(getChipLabels(container)).toEqual(["B", "D"]);
+    expect(getListRow(container, "M").getAttribute("aria-pressed")).toBe("false");
+    expect(document.activeElement).toBe(getChip(container, "D"));
+
+    // After the last chip the one before it takes the focus, then the list.
+    await pressKey(getChip(container, "D"), " ");
+    expect(document.activeElement).toBe(getChip(container, "B"));
+    await pressKey(getChip(container, "B"), "Enter");
+    expect(getChips(container)).toHaveLength(0);
+    expect(document.activeElement).toBe(getListRow(container, "A"));
+
+    unmount();
+  });
+
+  it("ignores the second click of a double-click on a chip, which lands on the next chip", async () => {
+    const { container, unmount } = render({ initialSelected: ["B", "M", "D"] });
+    const clickChip = (label, detail) =>
+      act(async () => {
+        getChip(container, label).dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+        await Promise.resolve();
+      });
+
+    await clickChip("B", 1);
+    await clickChip("M", 2);
+    expect(getChipLabels(container)).toEqual(["M", "D"]);
 
     unmount();
   });
@@ -869,6 +997,59 @@ describe("HorizontalBarFilter bar length mode", () => {
       0.25,
       3
     );
+    unmount();
+  });
+});
+
+describe("HorizontalBarFilter list end and total", () => {
+  const cueText = (container) => container.querySelector(".horizontal-bar-filter-more-cue")?.textContent;
+  const totalText = (container) => container.querySelector(".horizontal-bar-filter-total-count")?.textContent;
+  const explanation = (container) =>
+    container.querySelector(".horizontal-bar-filter-total-explanation")?.textContent;
+
+  it("counts the values below a scrolling list and says when the end is reached", async () => {
+    const { container, unmount } = renderComponent(<HorizontalBarFilter data={LETTER_ROWS} height={240} />);
+    const below = Number(cueText(container).match(/(\d+) more below/)[1]);
+    expect(below).toBeGreaterThan(0);
+    expect(below).toBeLessThan(LETTER_ROWS.length);
+
+    const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
+    await act(async () => {
+      viewport.scrollTop = 1000;
+      viewport.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(cueText(container)).toBe("End of list");
+    unmount();
+  });
+
+  it("has no strip under a list that shows everything", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter data={LETTER_ROWS.slice(0, 3)} height={240} />
+    );
+    expect(cueText(container)).toBeUndefined();
+    unmount();
+  });
+
+  it("adds up the counts and says why the total is not the number of patients", () => {
+    const rows = [
+      { label: "Left", value: 238, includedValue: 18 },
+      { label: "Right", value: 200, includedValue: 9 },
+    ];
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter data={rows} height={240} patientCount={500} patientsWithValue={420} />
+    );
+    expect(totalText(container)).toBe("27/438");
+    expect(explanation(container)).toBe("Some patients have none, some more than one");
+    unmount();
+  });
+
+  it("explains nothing when the total is the number of patients", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter data={[{ label: "Female", value: 500 }]} height={240} patientCount={500} patientsWithValue={500} />
+    );
+    expect(totalText(container)).toBe("500");
+    expect(explanation(container)).toBeUndefined();
     unmount();
   });
 });

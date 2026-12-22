@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Filter cards**:
+  - Each card ends with a **Total** of its counts and, when that is not the number of
+    patients, the reason: some patients have none of the values, some more than one, or both
+  - A line under the page title says what the two numbers of a count such as 48/185 are
+  - A selected value stays in its place in a long card's list, so nothing moves when you pick
+    one. The card names all of its selected values in a strip under the list, and grows to fit
+    it; click a value there to remove it
+  - A long list says how many values are below, and when the end is reached
+  - The cards behind a section's **Concepts** button are now below its other cards, under a
+    **More cards** button that names them
 - **Selected Patients drawer**: starts as a slim bar, so a selection no longer covers the
   cards; click anywhere on the bar (or choose a tab) to open it, and again to fold it. It
   eases open and shut, remembers how you left it, and uses a chevron instead of the
@@ -19,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   five with a "+ N more" button; concept groups fold the same way
 
 ### Fixed
+- **Filter cards**: in a section with several long lists, the cards could get so narrow that
+  their counts were cut off
+- **Filter cards**: selecting several values in a long card hid some of them in a small box and
+  cut off the rows below it
+- **Filter page**: when a card grew, whole columns could jump off the side of the page for a moment
+- **Filter page**: extra space below each section's cards, most noticeable above "More cards"
+- **Filter page**: after the window was resized, some cards stayed taller than their content and
+  the cards beside them no longer lined up
 - **Selected Patients drawer**: the mouse wheel did nothing over the table at normal size,
   so an expanded patient summary could not be scrolled to the end
 - **Unknown patient ID**: the Patient View now says that no patient was found. Before, it
@@ -146,12 +164,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Filter bars match their counts once there is a selection.** For a count such
   as 20/500, the solid bar is now the 20 selected patients, in front of an
   outlined bar for all 500 with the value. Before, the solid bar showed the 500
-- **Selected values come first in a long filter.** On a filter card and in its
-  **Details** dialog, a list long enough to scroll moves each value to a
-  **Selected (n)** container above the list as soon as it is picked. The
-  container does not scroll with the list, and it stays in view while searching.
-  Both parts follow the chosen sort order. A list that fits keeps its order.
-  Selecting a value from the keyboard keeps focus on it
+- **Selected values come first in a long filter's Details dialog.** A list long
+  enough to scroll moves each value to a **Selected (n)** container above the
+  list as soon as it is picked. The container does not scroll with the list, and
+  it stays in view while searching. Too many values to show as rows become chips
+  with the value and its count. Both parts follow the chosen sort order. A list
+  that fits keeps its order. Selecting a value from the keyboard keeps focus on it
 - All confidence sliders start at 0%, showing every finding: **Patient Summary** (was
   100%) and the patient table's detail panel (was 50%), like the Document Viewer
 - **Standard theme is now "pearl-gray clinical light mode".** Still light, but

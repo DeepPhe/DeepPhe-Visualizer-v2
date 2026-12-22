@@ -33,9 +33,13 @@ For example `12/40` means:
 - **40** patients in the whole dataset have that value (the denominator), and
 - **12** of your currently selected patients have it (the numerator).
 
+The line under the page title says the same. A single number means both are equal, or that no filter is active.
+
 Both numbers count patients, each patient once. The numerator therefore never exceeds the number of selected patients or the denominator. This holds on every card, including the card where you made a selection.
 
 Hover a value for the same figures in words. On an unselected value in a card that already has a selection, the hover text also says how many patients selecting it as well would add, because values in one card combine with OR. A value that matches no patients under the other cards' filters is [disabled](selecting-filters.md#values-that-cant-add-anyone-are-disabled).
+
+The **Total** at the bottom of a card is the sum of its counts. A patient with two of the values is in it twice, and a patient with none isn't in it, so it can be higher or lower than the number of patients. The card says which of these applies.
 
 ## In the Selected Patients drawer
 

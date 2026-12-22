@@ -7,7 +7,7 @@ sidebar_label: Selecting filters
 
 ## Select a value
 
-Click a value's label or bar. Selected values are highlighted, and the card header reports how many values are selected. In a card with more values than fit, a value moves to a **Selected (n)** container above the list as soon as you pick it.
+Click a value's label or bar. Selected values are highlighted, and the card header reports how many values are selected. The value stays where it is in the list. A card with more values than fit also names your selections in a **Selected** strip under the list, in the order you picked them, so you can see them all wherever the list is scrolled. The card grows to make room for it. Click a value in the strip to remove it.
 
 ![The Age at Dx card with one value selected and a "1 selected" header](../assets/screenshots/end-user/active-filter-selection.png)
 
@@ -28,7 +28,7 @@ The cohort must satisfy the race selection **and** the stage selection.
 
 ## Read the counts and bars once you have a selection
 
-Each value's count becomes two numbers, such as **20/500**: 20 of the selected patients have the value, out of the 500 patients in the whole dataset who have it. The bar shows the same two numbers. The **solid** part is the selected patients, and the **outlined** part behind it is everyone with the value.
+Each value's count becomes two numbers, such as **20/500**: 20 of the selected patients have the value, out of the 500 patients in the whole dataset who have it. The bar shows the same two numbers. The **solid** part is the selected patients, and the **outlined** part behind it is everyone with the value. A value with one number has the same count for both. The line under the page title repeats what the two numbers mean, and the **Total** at the bottom of each card has the same two.
 
 ## Values that can't add anyone are disabled
 

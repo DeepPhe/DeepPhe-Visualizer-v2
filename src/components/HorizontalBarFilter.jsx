@@ -5,23 +5,35 @@ import { countRender, profilePropsComparator, useRenderCause } from "../utils/re
 import { Box, Tooltip, Typography, useTheme } from "@mui/material";
 import PatientSummaryTooltip from "./PatientSummaryTooltip";
 import BarFilterHeader from "./horizontalBarFilter/BarFilterHeader";
+import SelectedValueChips from "./horizontalBarFilter/SelectedValueChips";
 import {
   HIERARCHY_CHILD_INDENT,
   HIERARCHY_ICON_HIT_WIDTH,
   LEFT_PADDING,
   RIGHT_PADDING,
+  MIN_CARD_LIST_ROWS,
+  computeCardChipsLayout,
   computeChartGeometry,
+  computeListCueLayout,
+  computeSelectedChipsLayout,
   computeSelectedSectionLayout,
+  countRowsBelow,
   createCustomSortIndexMap,
   formatCountLabel,
+  getSelectedRowsInPickOrder,
   normalizeChartData,
   partitionRowsBySelection,
   shouldShowPatientDots,
   sortChartData,
+  sumRowCounts,
   toDotPatientIds,
   truncateLabel,
 } from "./horizontalBarFilter/horizontalBarFilterModel";
-import { DISABLED_FILTER_ROW_EXPLANATION, describeFilterRowCount } from "../constants/uiExplanations";
+import {
+  DISABLED_FILTER_ROW_EXPLANATION,
+  describeCardTotal,
+  describeFilterRowCount,
+} from "../constants/uiExplanations";
 
 const SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 const VALUE_SORT_MODES = ["value-desc", "value-asc"];
@@ -146,11 +158,22 @@ function findRowOverlay(container, label) {
   return Array.from(overlays).find((node) => node.getAttribute("data-row-label") === label) || null;
 }
 
+// Rows just outside the visible part of a long list are drawn too, so the first row is not enough.
+function findFirstRowInView(viewport) {
+  const top = viewport?.getBoundingClientRect().top;
+  return Array.from(viewport?.querySelectorAll(".horizontal-bar-filter-row-overlay[tabindex='0']") || []).find(
+    (node) => node.getBoundingClientRect().top >= top
+  );
+}
+
 function HorizontalBarFilter({
   title = "",
   data = [],
   listedLabels = null,
   selectedValues = [],
+  // Keeps selected values in their place in a long list and names them in a strip under it, instead
+  // of moving them into a container above it.
+  keepSelectedInPlace = false,
   onSelectionChange,
   onRowToggleExpand,
   onSortDimensionChange = NOOP,
@@ -170,6 +193,8 @@ function HorizontalBarFilter({
   showBarBehindDots = false,
   barLengthMode = "scaled",
   barLengthTotal = null,
+  patientCount = null,
+  patientsWithValue = null,
   getPatientSummary,
   onOpenPatientDocumentView,
   barRegionScale = 1,
@@ -201,6 +226,7 @@ function HorizontalBarFilter({
   // room the two share and does not change when a value moves between them.
   const chartFrameRef = useRef(null);
   const selectedScrollerRef = useRef(null);
+  const [hasHiddenChips, setHasHiddenChips] = useState(false);
   const scrollFrameRef = useRef(null);
   const [chartWidth, setChartWidth] = useState(FALLBACK_CHART_WIDTH);
   const [frameClientHeight, setFrameClientHeight] = useState(0);
@@ -216,6 +242,9 @@ function HorizontalBarFilter({
   const pendingToggleRef = useRef(null);
   const [toggleRequest, setToggleRequest] = useState(0);
   const lastToggledLabelRef = useRef(null);
+  // The chip to focus once a removed one is gone, so the keyboard keeps its place.
+  const pendingChipFocusRef = useRef(null);
+  const previousListHeightRef = useRef(0);
   const [summaryTooltipState, setSummaryTooltipState] = useState({
     open: false,
     anchorEl: null,
@@ -264,7 +293,10 @@ function HorizontalBarFilter({
     }
 
     const updateSize = () => {
-      setChartWidth(Math.max(MIN_CHART_WIDTH, Math.floor(element.clientWidth)));
+      // The minimum stands in for a container with no width yet. A chart drawn wider than its
+      // container would have its counts cut off.
+      const measuredWidth = Math.floor(element.clientWidth);
+      setChartWidth(measuredWidth > 0 ? measuredWidth : MIN_CHART_WIDTH);
       setFrameClientHeight(Math.max(0, Math.floor(frame.clientHeight - LIST_BORDER_HEIGHT)));
     };
 
@@ -381,6 +413,15 @@ function HorizontalBarFilter({
     () => sortedData.reduce((currentMax, row) => Math.max(currentMax, row.displayLabel.length), 0),
     [sortedData]
   );
+  const { totalLabel, totalSum } = useMemo(() => {
+    const sums = sumRowCounts(sortedData);
+    return { totalLabel: formatCountLabel(sums.total, sums.included), totalSum: sums.total };
+  }, [sortedData]);
+  const totalExplanation = describeCardTotal({
+    total: totalSum,
+    patientCount: patientCount ?? Number.NaN,
+    patientsWithValue: patientsWithValue ?? Number.NaN,
+  });
   const maxCountLabelLength = useMemo(
     () =>
       sortedData.reduce(
@@ -429,15 +470,49 @@ function HorizontalBarFilter({
   const sharedHeight = fillContainer
     ? frameClientHeight || Math.min(calculatedHeight, 420)
     : viewportHeight;
+  // The test is on all the rows, so neither the Selected container nor a search changes the answer.
+  const isScrollable = calculatedHeight > sharedHeight;
   // In a filter long enough to scroll, selected values leave the list for a
   // container above it that does not scroll with it. A filter that fits keeps
-  // its order, because every selected row is already on screen. The test is on
-  // all the rows, so neither the container nor a search changes the answer.
-  const { selectedRows, otherRows } = useMemo(
+  // its order, because every selected row is already on screen. They stay rows
+  // while they all fit; past that they become chips, so all of them can be seen.
+  const selectedGroups = useMemo(
     () => partitionRowsBySelection(sortedData, selectedSet),
     [selectedSet, sortedData]
   );
-  const pinsSelectedRows = selectedRows.length > 0 && calculatedHeight > sharedHeight;
+  const pinsSelectedRows =
+    !keepSelectedInPlace && selectedGroups.selectedRows.length > 0 && isScrollable;
+  // Kept in place, a selected row can be scrolled out of view, so the strip names all of them.
+  const stripRows = useMemo(
+    () =>
+      keepSelectedInPlace && isScrollable && safeSelectedValues.length > 0
+        ? getSelectedRowsInPickOrder(sortedData, safeSelectedValues)
+        : [],
+    [isScrollable, keepSelectedInPlace, safeSelectedValues, sortedData]
+  );
+  // The strip under the list that says how many values are out of view takes at least one row.
+  const selectableHeight = isScrollable ? sharedHeight - rowHeight : sharedHeight;
+  // The height is fixed, so the two share it evenly.
+  const minListRows = Math.max(MIN_CARD_LIST_ROWS, Math.ceil(selectableHeight / rowHeight / 2));
+  const listChromeHeight = calculatedHeight - sortedData.length * rowHeight;
+  const selectedRowsSection = computeSelectedSectionLayout({
+    selectedRowCount: pinsSelectedRows ? selectedGroups.selectedRows.length : 0,
+    rowHeight,
+    sharedHeight: selectableHeight,
+    listContentHeight: Math.max(1, selectedGroups.otherRows.length) * rowHeight + listChromeHeight,
+    isCompactDensity,
+    minListRows,
+  });
+  const usesSelectedChips = !selectedRowsSection.fitsAllRows;
+  const { selectedRows, otherRows } = useMemo(() => {
+    if (!usesSelectedChips) {
+      return selectedGroups;
+    }
+    return {
+      selectedRows: sortedData.filter((row) => selectedSet.has(row.label)),
+      otherRows: partitionRowsBySelection(sortedData, selectedSet, { wholeGroupsOnly: true }).otherRows,
+    };
+  }, [selectedGroups, selectedSet, sortedData, usesSelectedChips]);
   const listedLabelSet = useMemo(
     () => (listedLabels ? new Set([...listedLabels].map((label) => String(label).trim())) : null),
     [listedLabels]
@@ -451,16 +526,26 @@ function HorizontalBarFilter({
     [selectedRows, selectedSet]
   );
   // At least one row high, to leave room for the "no values" message.
-  const chartHeight =
-    Math.max(1, listRows.length) * rowHeight + (calculatedHeight - sortedData.length * rowHeight);
-  const selectedSection = computeSelectedSectionLayout({
-    selectedRowCount: pinsSelectedRows ? selectedRows.length : 0,
-    rowHeight,
-    sharedHeight,
-    listContentHeight: chartHeight,
-    isCompactDensity,
-  });
-  const listViewportHeight = Math.max(0, sharedHeight - selectedSection.outerHeight);
+  const chartHeight = Math.max(1, listRows.length) * rowHeight + listChromeHeight;
+  const selectedSection = usesSelectedChips
+    ? computeSelectedChipsLayout({
+        chipLabels: selectedRows.map(
+          (row) => `${row.displayLabel} ${formatCountLabel(row.value, row.includedValue)}`
+        ),
+        chartWidth,
+        textFontSize,
+        rowHeight,
+        sharedHeight: selectableHeight,
+        listContentHeight: chartHeight,
+        isCompactDensity,
+        minListRows,
+      })
+    : selectedRowsSection;
+  const cardChipsLayout = computeCardChipsLayout(rowHeight);
+  const listRoomHeight = Math.max(0, sharedHeight - selectedSection.outerHeight);
+  const { listHeight: listViewportHeight, cueHeight } = isScrollable
+    ? computeListCueLayout({ availableHeight: listRoomHeight, rowHeight, verticalPaddingTop })
+    : { listHeight: listRoomHeight, cueHeight: 0 };
   const shouldVirtualizeRows =
     listRows.length > 30 && listViewportHeight > 0 && chartHeight > listViewportHeight;
   const visibleRowRange = useMemo(() => {
@@ -485,6 +570,15 @@ function HorizontalBarFilter({
     shouldVirtualizeRows,
     verticalPaddingTop,
   ]);
+  const rowsBelowAt = (nextScrollTop) =>
+    countRowsBelow({
+      rowCount: listRows.length,
+      scrollTop: nextScrollTop,
+      listHeight: listViewportHeight,
+      rowHeight,
+      verticalPaddingTop,
+    });
+  const rowsBelowCount = cueHeight > 0 ? rowsBelowAt(scrollTop) : 0;
   const visibleRows = useMemo(
     () =>
       listRows
@@ -581,7 +675,7 @@ function HorizontalBarFilter({
     }
   };
   const handleViewportScroll = (event) => {
-    if (!shouldVirtualizeRows) {
+    if (cueHeight <= 0) {
       return;
     }
 
@@ -593,9 +687,14 @@ function HorizontalBarFilter({
     clearScrollFrame();
     scrollFrameRef.current = schedule(() => {
       scrollFrameRef.current = null;
-      setScrollTop((previousScrollTop) =>
-        Math.abs(previousScrollTop - nextScrollTop) > 1 ? nextScrollTop : previousScrollTop
-      );
+      setScrollTop((previousScrollTop) => {
+        // Without virtualized rows only the number of values out of view depends on the scroll
+        // position, so the chart is drawn again only when that number changes.
+        const isUnchanged = shouldVirtualizeRows
+          ? Math.abs(previousScrollTop - nextScrollTop) <= 1
+          : rowsBelowAt(previousScrollTop) === rowsBelowAt(nextScrollTop);
+        return isUnchanged ? previousScrollTop : nextScrollTop;
+      });
     });
   };
 
@@ -608,6 +707,12 @@ function HorizontalBarFilter({
     const nextValues = isSelecting
       ? [...new Set([...safeSelectedValues, label])]
       : safeSelectedValues.filter((value) => value !== label);
+    if (keepSelectedInPlace) {
+      // The row stays where it is, so scroll, focus and hover have nothing to catch up with.
+      lastToggledLabelRef.current = label;
+      onSelectionChange(nextValues);
+      return;
+    }
 
     // The list row to hold still while the toggled one moves out of or into the
     // list: the next row down when selecting, so the values still to be read
@@ -617,7 +722,9 @@ function HorizontalBarFilter({
     if (isSelecting) {
       const nextSelectedSet = new Set(nextValues);
       const remainingLabels = new Set(
-        partitionRowsBySelection(sortedData, nextSelectedSet).otherRows.map((row) => row.label)
+        partitionRowsBySelection(sortedData, nextSelectedSet, {
+          wholeGroupsOnly: usesSelectedChips,
+        }).otherRows.map((row) => row.label)
       );
       const toggledIndex = listRows.findIndex((row) => row.label === label);
       anchorIndex = listRows.findIndex(
@@ -644,6 +751,20 @@ function HorizontalBarFilter({
     onSelectionChange(nextValues);
   };
 
+  const handleStripChipRemove = (event, label) => {
+    // The second click of a double-click lands on the chip that moved into the removed one's place.
+    if (event.type === "click" && event.detail > 1 && lastToggledLabelRef.current !== label) {
+      return;
+    }
+    const index = stripRows.findIndex((row) => row.label === label);
+    pendingChipFocusRef.current = {
+      removedLabel: label,
+      nextLabel: (stripRows[index + 1] || stripRows[index - 1])?.label,
+      hadFocus: document.activeElement === event.currentTarget,
+    };
+    handleToggleSelection(label);
+  };
+
   const handleRowClick = (event, label) => {
     // The second click of a double-click lands on whichever row took the place
     // of the one that just moved. It was not meant for that row.
@@ -652,6 +773,45 @@ function HorizontalBarFilter({
     }
     handleToggleSelection(label, { hadFocus: document.activeElement === event.currentTarget });
   };
+
+  // A removed chip takes the focus with it. Give it to the chip that follows, or, after the last one,
+  // to the first row on screen.
+  useLayoutEffect(() => {
+    const pending = pendingChipFocusRef.current;
+    if (!pending || selectedSet.has(pending.removedLabel)) {
+      return;
+    }
+    pendingChipFocusRef.current = null;
+    if (!pending.hadFocus) {
+      return;
+    }
+    const nextChip =
+      pending.nextLabel && findRowOverlay(selectedScrollerRef.current, pending.nextLabel);
+    const target = nextChip || findFirstRowInView(chartContainerRef.current);
+    target?.focus({ preventScroll: true });
+  }, [selectedSet]);
+
+  // A card stretched into free space has no room to grow for the strip, so its list gives up rows at
+  // the bottom. If the value just picked was one of them, scroll it back into view.
+  useLayoutEffect(() => {
+    const previousListHeight = previousListHeightRef.current;
+    previousListHeightRef.current = listViewportHeight;
+    const viewport = chartContainerRef.current;
+    if (!keepSelectedInPlace || !viewport || listViewportHeight >= previousListHeight) {
+      return;
+    }
+    const index = listRows.findIndex((row) => row.label === lastToggledLabelRef.current);
+    const rowBottom = verticalPaddingTop + (index + 1) * rowHeight;
+    const viewportTop = Number(viewport.scrollTop) || 0;
+    if (
+      index >= 0 &&
+      rowBottom > viewportTop + listViewportHeight &&
+      rowBottom <= viewportTop + previousListHeight + 1
+    ) {
+      viewport.scrollTop = rowBottom - listViewportHeight;
+      setScrollTop(Number(viewport.scrollTop) || 0);
+    }
+  }, [keepSelectedInPlace, listRows, listViewportHeight, rowHeight, verticalPaddingTop]);
 
   // A new search starts at its first match, not wherever the list was scrolled.
   const listedKey = listedLabelSet ? [...listedLabelSet].join("\n") : null;
@@ -666,6 +826,12 @@ function HorizontalBarFilter({
     }
     setScrollTop(0);
   }, [listedKey]);
+  // The chips' line count is an estimate, so whether some are out of view is measured.
+  const drawsChips = usesSelectedChips || stripRows.length > 0;
+  useLayoutEffect(() => {
+    const scroller = selectedScrollerRef.current;
+    setHasHiddenChips(Boolean(drawsChips && scroller && scroller.scrollHeight > scroller.clientHeight + 1));
+  }, [chartWidth, drawsChips, selectedRows, selectedSection.outerHeight, stripRows, textFontSize]);
   // Scrolling is only tracked while rows are virtualized, so catch up when a
   // value moving back makes the list long enough to be.
   useLayoutEffect(() => {
@@ -713,8 +879,15 @@ function HorizontalBarFilter({
       ? selectedRows.findIndex((row) => row.label === label)
       : -1;
     const scroller = selectedScrollerRef.current;
-    if (selectedIndex >= 0 && scroller && !wasSelected) {
-      // Only matters once there are more selected values than the container shows.
+    if (selectedIndex >= 0 && scroller && !wasSelected && usesSelectedChips) {
+      // Only matters once there are more chips than the container shows.
+      const chip = findRowOverlay(scroller, label);
+      if (chip && chip.offsetTop + chip.offsetHeight > scroller.scrollTop + scroller.clientHeight) {
+        scroller.scrollTop = chip.offsetTop + chip.offsetHeight - scroller.clientHeight;
+      } else if (chip && chip.offsetTop < scroller.scrollTop) {
+        scroller.scrollTop = chip.offsetTop;
+      }
+    } else if (selectedIndex >= 0 && scroller && !wasSelected) {
       const rowTop = selectedIndex * rowHeight;
       const scrollerHeight = selectedSection.visibleRowCount * rowHeight;
       if (rowTop < scroller.scrollTop) {
@@ -768,6 +941,7 @@ function HorizontalBarFilter({
     selectedSection.visibleRowCount,
     selectedSet,
     toggleRequest,
+    usesSelectedChips,
     verticalPaddingTop,
   ]);
   const handleToggleExpandedRow = (row) => {
@@ -987,6 +1161,7 @@ function HorizontalBarFilter({
           isDisabled ? "is-disabled" : ""
         )}
         key={`${row.label}-${index}`}
+        data-row-index={index}
         style={{ pointerEvents: isDisabled ? "none" : undefined }}
         aria-disabled={isDisabled ? "true" : undefined}
       >
@@ -1617,7 +1792,7 @@ function HorizontalBarFilter({
                   <span id={selectedHeaderId} className="horizontal-bar-filter-selected-header">
                     {`Selected (${selectedValueCount})`}
                   </span>
-                  {selectedRows.length > selectedSection.visibleRowCount ? (
+                  {usesSelectedChips && hasHiddenChips ? (
                     <Box
                       component="span"
                       className="horizontal-bar-filter-selected-scroll-hint"
@@ -1627,14 +1802,26 @@ function HorizontalBarFilter({
                     </Box>
                   ) : null}
                 </Box>
+                {usesSelectedChips ? (
+                  <SelectedValueChips
+                    ref={selectedScrollerRef}
+                    rows={selectedRows}
+                    lineHeight={selectedSection.lineHeight}
+                    height={selectedSection.visibleLineCount * selectedSection.lineHeight}
+                    fontSize={textFontSize}
+                    countFontFamily={countFontFamily}
+                    accentColor={barActiveColor}
+                    focusColor={focusRing}
+                    onRemove={isInteractive ? handleRowClick : undefined}
+                    onRemoveByKey={(label) => handleToggleSelection(label, { isKeyboard: true })}
+                  />
+                ) : (
                 <Box
                   className="horizontal-bar-filter-selected-scroller"
                   ref={selectedScrollerRef}
                   sx={{
                     height: `${selectedSection.visibleRowCount * rowHeight}px`,
-                    overflowY:
-                      selectedRows.length > selectedSection.visibleRowCount ? "auto" : "hidden",
-                    overflowX: "hidden",
+                    overflow: "hidden",
                     scrollbarGutter: "stable",
                   }}
                 >
@@ -1649,6 +1836,7 @@ function HorizontalBarFilter({
                     {selectedRows.map((row, index) => renderRow(row, index, index * rowHeight))}
                   </svg>
                 </Box>
+                )}
               </Box>
             ) : null}
             <Box
@@ -1667,7 +1855,8 @@ function HorizontalBarFilter({
                       overflowX: "hidden",
                     }
                   : {
-                      maxHeight: listViewportHeight,
+                      boxSizing: "border-box",
+                      maxHeight: listViewportHeight + LIST_BORDER_HEIGHT,
                       overflowY: chartHeight > listViewportHeight ? "auto" : "hidden",
                       overflowX: "hidden",
                     }),
@@ -1700,8 +1889,98 @@ function HorizontalBarFilter({
                 ) : null}
               </svg>
             </Box>
+            {cueHeight > 0 ? (
+              <Box
+                className="horizontal-bar-filter-more-cue"
+                sx={{
+                  flex: "0 0 auto",
+                  height: `${cueHeight}px`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 0.5,
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  color: "text.secondary",
+                  fontSize: `${textFontSize}px`,
+                  lineHeight: 1,
+                }}
+              >
+                {rowsBelowCount > 0 ? (
+                  <>
+                    <Box component="span" aria-hidden="true">
+                      {"\u2193"}
+                    </Box>
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                      {`${rowsBelowCount.toLocaleString()} more below`}
+                    </Box>
+                  </>
+                ) : (
+                  "End of list"
+                )}
+              </Box>
+            ) : null}
           </Box>
         )}
+        {stripRows.length > 0 ? (
+          <Box
+            className="horizontal-bar-filter-selected-strip"
+            role="group"
+            aria-label={resolvedTitle ? `Selected values, ${resolvedTitle}` : "Selected values"}
+            sx={{
+              flex: "0 0 auto",
+              py: isCompactDensity ? 0.25 : 0.5,
+              borderTop: `1px solid ${theme.palette.divider}`,
+              borderBottom: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            <SelectedValueChips
+              ref={selectedScrollerRef}
+              rows={stripRows}
+              lineHeight={cardChipsLayout.lineHeight}
+              maxHeight={cardChipsLayout.maxHeight}
+              caption={hasHiddenChips ? `Selected (${stripRows.length}), scroll to see all` : "Selected"}
+              showCounts={false}
+              fontSize={textFontSize}
+              accentColor={barActiveColor}
+              focusColor={focusRing}
+              onRemove={isInteractive ? handleStripChipRemove : undefined}
+              onRemoveByKey={(label, event) => handleStripChipRemove(event, label)}
+            />
+          </Box>
+        ) : null}
+        {sortedData.length > 0 ? (
+          <Box
+            className="horizontal-bar-filter-total"
+            sx={{
+              flex: "0 0 auto",
+              pl: `${LEFT_PADDING}px`,
+              // Lines the total up with the counts, past the list's border.
+              pr: `${RIGHT_PADDING + LIST_BORDER_HEIGHT / 2}px`,
+              pt: isCompactDensity ? 0.25 : 0.5,
+              pb: isCompactDensity ? 0.25 : 0.5,
+              fontSize: `${textFontSize}px`,
+              lineHeight: 1.35,
+              color: "text.primary",
+            }}
+          >
+            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, fontWeight: 700 }}>
+              <span>Total</span>
+              <Box
+                component="span"
+                className="horizontal-bar-filter-total-count"
+                sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums" }}
+              >
+                {totalLabel}
+              </Box>
+            </Box>
+            {totalExplanation ? (
+              <Box className="horizontal-bar-filter-total-explanation" sx={{ color: "text.secondary" }}>
+                {totalExplanation}
+              </Box>
+            ) : null}
+          </Box>
+        ) : null}
       </Box>
       <PatientSummaryTooltip
         id={summaryTooltipId}
@@ -1735,6 +2014,7 @@ HorizontalBarFilter.propTypes = {
   // values stay in the Selected container either way. null lists every row.
   listedLabels: PropTypes.arrayOf(PropTypes.string),
   selectedValues: PropTypes.arrayOf(PropTypes.string),
+  keepSelectedInPlace: PropTypes.bool,
   onSelectionChange: PropTypes.func,
   onRowToggleExpand: PropTypes.func,
   onSortDimensionChange: PropTypes.func,
@@ -1754,6 +2034,10 @@ HorizontalBarFilter.propTypes = {
   showBarBehindDots: PropTypes.bool,
   barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
   barLengthTotal: PropTypes.number,
+  // All patients in the dataset, and how many of them have at least one of these values. Together
+  // they say why the card's total is not the number of patients. null while unknown.
+  patientCount: PropTypes.number,
+  patientsWithValue: PropTypes.number,
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   barRegionScale: PropTypes.number,

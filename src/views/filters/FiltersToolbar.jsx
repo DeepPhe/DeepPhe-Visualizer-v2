@@ -22,7 +22,7 @@ import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
 import FeedbackWidget from "../../components/FeedbackWidget";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
-import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
+import { COUNT_MEANING, UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
   SLACK_DISTRIBUTION_MODE,
@@ -451,6 +451,28 @@ export default function FiltersToolbar({
                 <FeedbackWidget />
               </Box>
             </Box>
+            <Typography
+              component="p"
+              variant="body2"
+              data-testid="count-meaning"
+              sx={{
+                alignSelf: "flex-start",
+                px: 1,
+                py: 0.25,
+                borderLeft: "4px solid",
+                borderLeftColor: "primary.main",
+                bgcolor: "action.hover",
+                color: "text.primary",
+              }}
+            >
+              {"Counts such as "}
+              <strong>{COUNT_MEANING.example}</strong>
+              {": the first number is the "}
+              <strong>{COUNT_MEANING.selected}</strong>
+              {", the second is "}
+              <strong>{COUNT_MEANING.all}</strong>
+              {`. ${COUNT_MEANING.single}`}
+            </Typography>
           </Box>
         </Paper>
       </Box>
