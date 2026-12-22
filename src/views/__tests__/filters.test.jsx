@@ -296,6 +296,8 @@ describe("FiltersView", () => {
     // layout tests still exercise the (kept) compact-plus packing/cap behavior,
     // so opt into it explicitly via the persisted preference.
     window.localStorage.setItem("filterPageCompactMode", "compact-plus");
+    // The drawer starts as a slim bar; most tests here read the table, so open it by default.
+    window.localStorage.setItem("filterPageDrawerExpanded", "true");
 
     getOmopSummary.mockResolvedValue({
       classes: ["AGE_AT_DX", "GENDER", "RACE", "ETHNICITY", "CANCER"],
@@ -2178,6 +2180,147 @@ describe("FiltersView", () => {
       unmount();
     }
   });
+
+  function mockPatientSet(patientIds) {
+    fetchDeepPheFilterCount.mockImplementation(({ includePatientIds }) =>
+      Promise.resolve({
+        count: patientIds.length,
+        patient_ids: includePatientIds ? patientIds : [],
+        timing: { queryMs: 4, bitmapMs: 1, resolveMs: 0.2, totalMs: 5.2, itemCounts: [patientIds.length] },
+      })
+    );
+    fetchDeepPheFilterSummary.mockImplementation(async (requestedPatientIds = []) =>
+      requestedPatientIds.map((patientId, index) => ({
+        patient_id: patientId,
+        demographics: {
+          age_at_dx: String(40 + index),
+          gender: "Female",
+          race: "White",
+          ethnicity: "Not Hispanic or Latino",
+          cancer_type: "Breast",
+        },
+        cancers: [{ classUri: "BreastCarcinoma", attributes: [], tumors: [] }],
+        concepts: [],
+      }))
+    );
+  }
+
+  it("starts the selected patients drawer as a slim bar and opens it on a click anywhere on the bar", async () => {
+    window.localStorage.removeItem("filterPageDrawerExpanded");
+    mockPatientSet(Array.from({ length: 12 }, (_, index) => `PATIENT-${String(index + 1).padStart(3, "0")}`));
+
+    const { container, unmount } = renderComponent(<FiltersView />);
+
+    try {
+      await waitFor(() => {
+        expect(findOpenFilterButton("Gender")).not.toBeUndefined();
+      });
+      await selectFilterValue("Gender", "Female");
+
+      await waitFor(() => {
+        expect(findPatientGridDrawerToggle(container)).not.toBeNull();
+      });
+
+      // Folded: the count and filters show on the bar, the table does not.
+      const toggle = findPatientGridDrawerToggle(container);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-label")).toBe("Expand selected patients drawer");
+      expect(container.querySelector("#drawer-tabpanel-0")?.hidden).toBe(true);
+      expect(String(container.querySelector("#drawer-tab-0")?.textContent || "")).toContain("Selected Patients (12)");
+
+      // A click on the bar's empty part opens it. The bar is the tab strip's parent row.
+      const bar = container.querySelector('[aria-label="Drawer window controls"]').parentElement;
+      await clickAsync(bar);
+
+      await waitFor(() => {
+        expect(findPatientGridDrawerToggle(container).getAttribute("aria-expanded")).toBe("true");
+        expect(container.querySelector("#drawer-tabpanel-0")?.hidden).toBe(false);
+      });
+      expect(window.localStorage.getItem("filterPageDrawerExpanded")).toBe("true");
+
+      // Clicking a button on the bar does not also toggle it through the bar's own handler.
+      const maximize = container.querySelector('[data-testid="patient-grid-drawer-maximize"]');
+      await clickAsync(maximize);
+      await clickAsync(maximize);
+      expect(findPatientGridDrawerToggle(container).getAttribute("aria-expanded")).toBe("true");
+
+      // The bar closes it again.
+      await clickAsync(bar);
+      await waitFor(() => {
+        expect(findPatientGridDrawerToggle(container).getAttribute("aria-expanded")).toBe("false");
+      });
+      expect(window.localStorage.getItem("filterPageDrawerExpanded")).toBe("false");
+    } finally {
+      unmount();
+    }
+  });
+
+  it("opens a folded drawer when its tab is chosen", async () => {
+    window.localStorage.setItem("filterPageDrawerExpanded", "false");
+    mockPatientSet(["PATIENT-001", "PATIENT-002"]);
+
+    const { container, unmount } = renderComponent(<FiltersView />);
+
+    try {
+      await waitFor(() => {
+        expect(findOpenFilterButton("Gender")).not.toBeUndefined();
+      });
+      await selectFilterValue("Gender", "Female");
+      await waitFor(() => {
+        expect(container.querySelector("#drawer-tab-0")).not.toBeNull();
+      });
+      expect(findPatientGridDrawerToggle(container).getAttribute("aria-expanded")).toBe("false");
+
+      await clickAsync(container.querySelector("#drawer-tab-0"));
+
+      await waitFor(() => {
+        expect(findPatientGridDrawerToggle(container).getAttribute("aria-expanded")).toBe("true");
+      });
+    } finally {
+      unmount();
+    }
+  });
+
+  it("keeps your place in the list when maximizing changes the page size", async () => {
+    mockPatientSet(Array.from({ length: 120 }, (_, index) => `PATIENT-${String(index + 1).padStart(3, "0")}`));
+
+    const { container, unmount } = renderComponent(<FiltersView />);
+    const drawerText = () => String(findPatientGridDrawer(container)?.textContent || "").replace(/\s+/g, " ");
+    const nextPageButton = () => container.querySelector('button[aria-label="Go to next page"]');
+
+    try {
+      await waitFor(() => {
+        expect(findOpenFilterButton("Gender")).not.toBeUndefined();
+      });
+      await selectFilterValue("Gender", "Female");
+      await waitFor(() => {
+        expect(drawerText()).toContain("1–10 of 120 patients");
+      });
+
+      // Rows 51–60 (page 6 at ten a page) are in the second block of forty.
+      for (let page = 1; page < 6; page += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        await clickAsync(nextPageButton());
+        // eslint-disable-next-line no-await-in-loop
+        await waitFor(() => {
+          expect(drawerText()).toContain(`${page * 10 + 1}–${page * 10 + 10} of 120 patients`);
+        });
+      }
+
+      await clickAsync(container.querySelector('[data-testid="patient-grid-drawer-maximize"]'));
+      await waitFor(() => {
+        expect(drawerText()).toContain("41–80 of 120 patients");
+      });
+
+      // Restoring lands on the page that holds the first row now on screen (row 41).
+      await clickAsync(container.querySelector('[data-testid="patient-grid-drawer-maximize"]'));
+      await waitFor(() => {
+        expect(drawerText()).toContain("41–50 of 120 patients");
+      });
+    } finally {
+      unmount();
+    }
+  }, 20000);
 
   it("expands compact cancer short codes to display labels", async () => {
     getOmopSummary.mockResolvedValue({

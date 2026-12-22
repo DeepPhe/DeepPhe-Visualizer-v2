@@ -60,6 +60,7 @@ describe("useFilterPagePreferences — defaults", () => {
     expect(result.current.isCompactPlusDensity).toBe(false);
     expect(result.current.stackGapPx).toBe(12);
     expect(result.current.slackDistributionMode).toBe("proportional");
+    expect(result.current.isDrawerExpanded).toBe(false);
 
     unmount();
   });
@@ -118,6 +119,24 @@ describe("useFilterPagePreferences — mutations", () => {
     expect(result.current.reducedMotion).toBe(true);
 
     unmount();
+  });
+
+  it("remembers whether the selected patients drawer was left open", () => {
+    const { result, unmount } = renderHook(useFilterPagePreferences);
+
+    act(() => result.current.setIsDrawerExpanded(true));
+    expect(result.current.isDrawerExpanded).toBe(true);
+    expect(localStorage.getItem("filterPageDrawerExpanded")).toBe("true");
+
+    act(() => result.current.setIsDrawerExpanded((previous) => !previous));
+    expect(result.current.isDrawerExpanded).toBe(false);
+    expect(localStorage.getItem("filterPageDrawerExpanded")).toBe("false");
+    unmount();
+
+    localStorage.setItem("filterPageDrawerExpanded", "true");
+    const reopened = renderHook(useFilterPagePreferences);
+    expect(reopened.result.current.isDrawerExpanded).toBe(true);
+    reopened.unmount();
   });
 
   it("only accepts whitelisted stack gap and slack values", () => {

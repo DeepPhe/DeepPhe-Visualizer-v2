@@ -19,7 +19,7 @@ These settings are stored by your browser between visits.
 
 - Move between controls with **Tab** and **Shift+Tab**. A visible **focus indicator** shows the active control.
 - Activate a focused button or filter value with **Enter** or **Space**.
-- Close dialogs, and exit or collapse the Selected Patients drawer, with **Escape**.
+- Close dialogs, and exit the maximized Selected Patients drawer or fold it, with **Escape**.
 
 Specific interactions that are keyboard-operable:
 

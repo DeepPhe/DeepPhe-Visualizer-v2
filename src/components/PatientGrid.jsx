@@ -441,7 +441,11 @@ function PatientGrid({
             maxHeight: embedded ? "none" : 560,
             overflowX: "auto",
             overflowY: "auto",
-            overscrollBehavior: "contain",
+            // Inside the Selected Patients drawer the table box is often as tall as its rows,
+            // so it has nothing to scroll. "contain" would then swallow the wheel before it
+            // reached the drawer panel that can scroll. "auto" hands the wheel up when this box
+            // is at its limit; the stand-alone grid keeps its own contained scroller.
+            overscrollBehavior: embedded ? "auto" : "contain",
             scrollbarGutter: "stable",
             flex: embedded ? "1 1 auto" : undefined,
             minHeight: embedded ? 0 : undefined,

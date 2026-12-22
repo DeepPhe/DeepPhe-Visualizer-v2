@@ -29,7 +29,7 @@ This describes patients matching the selected cancer, stage, and gender criteria
 
 ## 3. Check the result
 
-The **Selected Patients** drawer appears at the bottom of the window. Its count shows the current cohort size.
+The **Selected Patients** drawer appears as a slim bar at the bottom of the window. Its count shows the current cohort size.
 
 ![Active filter selection](../assets/screenshots/end-user/active-filter-selection.png)
 
@@ -37,7 +37,7 @@ If the result reaches zero, the drawer explains why — see [Understand cohort r
 
 ## 4. Review matching patients
 
-Expand the Selected Patients drawer to inspect the current page. You can search the loaded rows, sort columns, change visible columns, expand a row for detail, and open a patient. See [The Selected Patients table](../cohort-explorer/patients-table.md).
+Click the bar to open the Selected Patients drawer and inspect the current page. You can search the loaded rows, sort columns, change visible columns, expand a row for detail, and open a patient. See [The Selected Patients table](../cohort-explorer/patients-table.md).
 
 ## 5. Save the current page
 

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Selected Patients drawer**: starts as a slim bar, so a selection no longer covers the
+  cards; click anywhere on the bar (or choose a tab) to open it, and again to fold it. It
+  eases open and shut, remembers how you left it, and uses a chevron instead of the
+  ambiguous + / - for Collapse / Expand. Double-clicking the bar no longer maximizes it
+  (the Maximize button still does). Maximizing or restoring keeps you on the page that
+  holds the first patient you were reading instead of going back to page 1
+- **Patient Summary in the drawer**: values of one attribute are grouped under a single
+  heading with a count (for example "Treatments (20)"), and a list of more than five shows
+  five with a "+ N more" button; concept groups fold the same way
+
+### Fixed
+- **Selected Patients drawer**: the mouse wheel did nothing over the table at normal size,
+  so an expanded patient summary could not be scrolled to the end
+
 ### Added
 - **Filter page**: a "Unit of analysis: Patient" label beside the patient count, with an
   explanation on hover and focus and for screen readers

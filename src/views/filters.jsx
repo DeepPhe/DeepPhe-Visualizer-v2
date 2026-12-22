@@ -296,6 +296,8 @@ function FiltersViewContent() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    isDrawerExpanded: isPatientGridDockExpanded,
+    setIsDrawerExpanded: setIsPatientGridDockExpanded,
     changeTheme,
     changeFontScale,
     toggleHighContrast,
@@ -520,7 +522,6 @@ function FiltersViewContent() {
   const [isPatientGridPageLoading, setIsPatientGridPageLoading] = useState(false);
   const [patientGridPageError, setPatientGridPageError] = useState("");
   const [patientGridPageRetryToken, setPatientGridPageRetryToken] = useState(0);
-  const [isPatientGridDockExpanded, setIsPatientGridDockExpanded] = useState(true);
   const [isPatientGridDockMaximized, setIsPatientGridDockMaximized] = useState(false);
   const [cardNaturalHeightByKey, setCardNaturalHeightByKey] = useState({});
   // Unbounded natural content height per card — the chart's actual desired
@@ -2430,8 +2431,18 @@ function FiltersViewContent() {
   // set actually changes — not on every filter count that returns the same set.
   const patientGridDrawerTableLoading = isPatientGridPageLoading || isCohortCountPending;
 
+  // Page numbers mean different rows at 10 and at 40 per page. When only the page size changes
+  // (maximizing or restoring the drawer), land on the page that holds the first row you were
+  // reading instead of going back to page 1. A different patient set starts at page 1.
+  const patientGridPagingRef = useRef({ size: patientGridPageSize, key: patientIdsForResultKey, page: 0 });
+  patientGridPagingRef.current.page = currentPatientGridPage;
   useEffect(() => {
-    setCurrentPatientGridPage(0);
+    const previous = patientGridPagingRef.current;
+    const isSizeOnlyChange =
+      previous.key === patientIdsForResultKey && previous.size !== patientGridPageSize && previous.size > 0;
+    const nextPage = isSizeOnlyChange ? Math.floor((previous.page * previous.size) / patientGridPageSize) : 0;
+    patientGridPagingRef.current = { size: patientGridPageSize, key: patientIdsForResultKey, page: nextPage };
+    setCurrentPatientGridPage(nextPage);
     patientGridPageCacheRef.current = new Map();
     setPatientGridPageCache(new Map());
     setPatientGridPageError("");
@@ -2444,7 +2455,10 @@ function FiltersViewContent() {
     }
 
     if (currentPatientGridPage >= totalPatientGridPages) {
-      setCurrentPatientGridPage(Math.max(0, totalPatientGridPages - 1));
+      // Compare with the latest page, not this render's: the effect above may have just moved it.
+      setCurrentPatientGridPage((previousPage) =>
+        previousPage >= totalPatientGridPages ? Math.max(0, totalPatientGridPages - 1) : previousPage
+      );
     }
   }, [currentPatientGridPage, totalPatientGridPages]);
 
@@ -2595,7 +2609,7 @@ function FiltersViewContent() {
 
       setIsPatientGridDockExpanded(true);
     },
-    [MAX_OPEN_PATIENT_TABS]
+    [MAX_OPEN_PATIENT_TABS, setIsPatientGridDockExpanded]
   );
 
   const handleClosePatientTab = useCallback((patientId, event) => {
@@ -4144,7 +4158,7 @@ function FiltersViewContent() {
         }}
       >
         <Box component="main" aria-labelledby="filters-page-title">
-          <Stack spacing={2} sx={{ pb: patientGridDrawerBottomPadding }}>
+          <Stack spacing={2} sx={{ pb: patientGridDrawerBottomPadding, transition: "padding-bottom 0.2s ease" }}>
             <FiltersToolbar
               spacingUnits={FILTER_PANEL_SPACING_UNITS}
               totalPatientCount={totalPatientCount}

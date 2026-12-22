@@ -263,3 +263,134 @@ describe("PatientGrid detail panel actions", () => {
     unmount();
   });
 });
+
+describe("PatientGrid detail panel long lists", () => {
+  const values = (prefix, count) => Array.from({ length: count }, (_, index) => ({ value: `${prefix} ${index + 1}` }));
+
+  async function renderExpandedRow(raw) {
+    const row = { ...baseRow, patientId: "TEST-ID-LONG", _raw: raw };
+    const view = renderComponent(<PatientGrid embedded data={[row]} totalCohortCount={1} cohortSize={1} />);
+    await act(async () => {
+      view.container
+        .querySelector('button[aria-label="Expand row details"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+    return view;
+  }
+
+  const clickButton = async (button) => {
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await Promise.resolve();
+    });
+  };
+
+  it("groups an attribute's values under one heading with a count and folds past five", async () => {
+    const { container, unmount } = await renderExpandedRow({
+      cancers: [
+        {
+          classUri: "InvasiveBreastCarcinoma",
+          attributes: [
+            { name: "Laterality", values: [{ value: "Left" }] },
+            { name: "Treatments", values: values("Drug", 8) },
+          ],
+          tumors: [],
+        },
+      ],
+    });
+
+    const group = await (async () => {
+      let found = null;
+      await waitFor(() => {
+        found = container.querySelector('[role="group"][aria-label="Treatments, 8 findings"]');
+        expect(found).not.toBeNull();
+      });
+      return found;
+    })();
+
+    // One heading with the count, the first five values, no repeated "Treatments:" prefix.
+    expect(group.textContent).toContain("Treatments(8)");
+    expect(group.textContent).toContain("Drug 5");
+    expect(group.textContent).not.toContain("Drug 6");
+    expect(group.textContent).not.toContain("Treatments: Drug");
+    // A lone attribute keeps its single line.
+    expect(container.textContent).toContain("Laterality: Left");
+    expect(container.querySelector('[role="group"][aria-label^="Laterality"]')).toBeNull();
+
+    const toggle = container.querySelector('button[aria-label="Show 3 more Treatments"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle.textContent).toBe("+ 3 more");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    await clickButton(toggle);
+    expect(group.textContent).toContain("Drug 8");
+    const openToggle = container.querySelector('button[aria-label="Show fewer Treatments"]');
+    expect(openToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(openToggle.getAttribute("aria-controls"))).not.toBeNull();
+
+    await clickButton(openToggle);
+    expect(group.textContent).not.toContain("Drug 6");
+    unmount();
+  });
+
+  it("shows up to five values with no fold control", async () => {
+    const { container, unmount } = await renderExpandedRow({
+      cancers: [
+        { classUri: "InvasiveBreastCarcinoma", attributes: [{ name: "Procedures", values: values("Proc", 5) }], tumors: [] },
+      ],
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('[role="group"][aria-label="Procedures, 5 findings"]')).not.toBeNull();
+    });
+    expect(container.textContent).toContain("Proc 5");
+    expect(container.querySelector('button[aria-label^="Show"]')).toBeNull();
+    unmount();
+  });
+
+  it("folds a long concept group the same way", async () => {
+    const concepts = Array.from({ length: 7 }, (_, index) => ({
+      id: `c${index}`,
+      dpheGroup: "Finding",
+      preferredText: `Finding ${index + 1}`,
+    }));
+    const { container, unmount } = await renderExpandedRow({ concepts });
+
+    const toggle = await (async () => {
+      let found = null;
+      await waitFor(() => {
+        found = container.querySelector('button[aria-label="Show 2 more findings in Finding"]');
+        expect(found).not.toBeNull();
+      });
+      return found;
+    })();
+
+    expect(container.textContent).toContain("Finding 5");
+    expect(container.textContent).not.toContain("Finding 6");
+    await clickButton(toggle);
+    expect(container.textContent).toContain("Finding 7");
+    unmount();
+  });
+
+  it("lets the mouse wheel reach the drawer when the embedded table has nothing to scroll", () => {
+    // Emotion writes its rules into the stylesheet objects, so read the rule for the table's box.
+    const overscrollOf = (container) => {
+      const tableBox = container.querySelector(".MuiTableContainer-root");
+      const boxClass = Array.from(tableBox.classList).find((name) => name.startsWith("css-"));
+      const rule = Array.from(document.styleSheets)
+        .flatMap((sheet) => Array.from(sheet.cssRules || []))
+        .find((cssRule) => cssRule.selectorText === `.${boxClass}`);
+      return rule?.style.getPropertyValue("overscroll-behavior");
+    };
+
+    const embedded = renderComponent(<PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />);
+    // "contain" would stop the wheel at this box, which is as tall as its rows and cannot scroll.
+    expect(overscrollOf(embedded.container)).toBe("auto");
+    embedded.unmount();
+
+    const standalone = renderComponent(<PatientGrid data={[baseRow]} totalCohortCount={1} cohortSize={1} />);
+    expect(overscrollOf(standalone.container)).toBe("contain");
+    standalone.unmount();
+  });
+});

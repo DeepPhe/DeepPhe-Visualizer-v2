@@ -72,7 +72,7 @@ Had you started the other way around — filtering on "HER2 status is present," 
 
 ## Step 4 — Review and export the cohort
 
-Expand the **Selected Patients** drawer to work the table.
+Click the **Selected Patients** bar to open the drawer and work the table.
 
 ![The Selected Patients table for the Trastuzumab cohort, with the Biomarkers column, the column chooser, and the CSV export control](../assets/screenshots/end-user/therapy-cohort-table.png)
 

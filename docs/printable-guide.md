@@ -31,7 +31,7 @@ When a value represents **20 or fewer** patients, each patient is a **dot**. **H
 
 ## 3. Review patient results
 
-Open the **Selected Patients drawer**. It loads **10 patients per page** (**40** when maximized).
+Click the **Selected Patients** bar to open the drawer. It loads **10 patients per page** (**40** when maximized).
 
 - **Search** and **sort** apply to the **loaded page** only.
 - Click a row to **expand** it; only one row is expanded at a time.

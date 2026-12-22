@@ -13,6 +13,10 @@ The **Selected Patients drawer** holds the patient-level view of your cohort: a 
 
 The drawer becomes available when there is something to show — that is, when filters are active and a result is being resolved, **or** when you have opened a patient from a [patient dot](patient-dots.md). A patient tab keeps the drawer visible even if no filters are active.
 
+## Open and close the drawer
+
+The drawer arrives as a **slim bar** at the bottom of the window, showing the patient count and your filters, so your cards stay in view while you select. **Click anywhere on the bar** to open it, and click the bar again to fold it back. Choosing a tab on a folded bar opens the drawer on that tab. The drawer remembers how you left it, so it reopens the same way next time.
+
 ## Above the drawer
 
 The active-filter summary lists your current filter selections, each with a per-filter count, so you can see what defines the cohort at a glance.
@@ -23,13 +27,15 @@ The drawer opens on the **Selected Patients** table. Opening an individual patie
 
 ## Window controls
 
-![The drawer's minimize and maximize window controls](../assets/screenshots/end-user/drawer-window-controls.png)
+![The drawer's collapse and maximize window controls](../assets/screenshots/end-user/drawer-window-controls.png)
 
-- **Minimize** collapses the drawer to its summary line.
-- **Restore** reopens a minimized drawer.
-- **Maximize** expands the drawer to fill most of the window; **Restore** returns it to normal size.
-- **Double-click** an empty part of the drawer header to toggle the maximized state.
-- **Escape** exits the maximized state, or collapses an expanded drawer.
+- **Collapse / Expand** (the chevron at the right of the bar) folds the drawer to its bar or opens it. This is the keyboard-friendly form of clicking the bar.
+- **Maximize** fills most of the window; **Restore** returns it to normal size.
+- **Escape** exits the maximized state, or folds an open drawer.
+
+## Scrolling
+
+Scroll with the mouse wheel or trackpad anywhere over the drawer. At normal size the whole drawer scrolls, so an expanded patient summary can be read to the end. When maximized, the table scrolls and its column headings stay in place.
 
 ## Page size
 
@@ -38,6 +44,6 @@ The drawer loads the cohort in pages:
 - **10 patients per page** at normal size.
 - **40 patients per page** when maximized.
 
-Because maximizing changes the page size, it reloads the current view and may reset you to the first page. Use the pagination controls to move between pages.
+Maximizing or restoring keeps your place: you land on the page that holds the first patient you were looking at. Use the pagination controls to move between pages.
 
 Next: work with the cohort table in [The Selected Patients table](patients-table.md).

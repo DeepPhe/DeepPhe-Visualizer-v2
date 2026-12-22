@@ -44,7 +44,7 @@ In **Staging & Disease Extent**, on the **Stage** card, select `Stage IV`.
 
 **What you see.** Three things change at once:
 
-1. The **Selected Patients** drawer opens at the bottom with **34** matching patients.
+1. The **Selected Patients** bar appears at the bottom showing **34** matching patients. Click it to open the table.
 2. The toolbar reports the active criteria: `Filters: Stage (Stage IV)`.
 3. **Every other card on the page repaints**, with each value now showing an in-cohort count over its total.
 
