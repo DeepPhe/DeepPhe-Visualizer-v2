@@ -26,6 +26,10 @@ Selections in different cards combine to **narrow** the cohort. For example:
 
 The cohort must satisfy the race selection **and** the stage selection.
 
+## Read the counts and bars once you have a selection
+
+Each value's count becomes two numbers, such as **20/500**: 20 of the selected patients have the value, out of the 500 patients in the whole dataset who have it. The bar shows the same two numbers. The **solid** part is the selected patients, and the **outlined** part behind it is everyone with the value.
+
 ## Values that can't add anyone are disabled
 
 As you add criteria, some values match no patients under your criteria on the other cards. Those values are **dimmed and cannot be selected**, because choosing one would add no patients. This prevents accidental empty results.

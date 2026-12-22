@@ -11,7 +11,8 @@ const SHOW_BAR_BEHIND_DOTS_STORAGE_KEY = "filterPageShowBarBehindDots";
 const BAR_LENGTH_MODE_STORAGE_KEY = "filterPageBarLengthMode";
 
 // Scaled: the largest value in a card fills the track. Absolute: a bar is the
-// value's share of all patients in the dataset.
+// value's share of all patients in the dataset. In both, with a selection, the solid bar is the
+// selected patients with the value, in front of an outlined bar for the value's total.
 export const BAR_LENGTH_MODE = {
   SCALED: "scaled",
   ABSOLUTE: "absolute",

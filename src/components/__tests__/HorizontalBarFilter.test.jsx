@@ -821,6 +821,59 @@ describe("HorizontalBarFilter bar length mode", () => {
     ]);
   });
 
+  // Both modes: "20/500" is a short solid bar in front of an outlined bar for the 500.
+  it.each([
+    ["scaled", [20 / 500, 11 / 500], [1, 391 / 500]],
+    ["absolute", [20 / 1000, 11 / 1000], [500 / 1000, 391 / 1000]],
+  ])("draws the selected patients in front of the value's total in %s mode", (mode, solid, total) => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter
+        title="Gender"
+        data={[
+          { label: "female", value: 500, includedValue: 20 },
+          { label: "male", value: 391, includedValue: 11 },
+        ]}
+        barLengthMode={mode}
+        barLengthTotal={1000}
+      />
+    );
+    const widths = (selector) =>
+      [...container.querySelectorAll(selector)]
+        .map((bar) => Number(bar.getAttribute("width")))
+        .sort((a, b) => b - a);
+    const [track] = widths(".horizontal-bar-filter-row-bar-track");
+    expectShares(widths(".horizontal-bar-filter-row-bar").map((width) => width / track), solid);
+    // The outline is inset by half its stroke on each side.
+    expectShares(
+      widths(".horizontal-bar-filter-row-total-bar").map((width) => (width + 1) / track),
+      total
+    );
+    unmount();
+  });
+
+  it("draws only the outlined total when none of the selected patients have the value", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter title="Gender" data={[{ label: "female", value: 500, includedValue: 0 }]} />
+    );
+    expect(container.querySelector(".horizontal-bar-filter-row-bar").getAttribute("width")).toBe("0");
+    expect(container.querySelector(".horizontal-bar-filter-row-total-bar")).not.toBeNull();
+    unmount();
+  });
+
+  it("draws no total bar when the whole value is selected, or with no selection", () => {
+    const { container, unmount } = renderComponent(
+      <HorizontalBarFilter
+        title="Cancer"
+        data={[
+          { label: "Breast", value: 218, includedValue: 218 },
+          { label: "Lung", value: 40 },
+        ]}
+      />
+    );
+    expect(container.querySelector(".horizontal-bar-filter-row-total-bar")).toBeNull();
+    unmount();
+  });
+
   it("stays scaled until the patient total has loaded", () => {
     expectShares(barShares({ barLengthMode: "absolute", barLengthTotal: null }), [
       1,
