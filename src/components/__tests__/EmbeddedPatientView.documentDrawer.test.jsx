@@ -268,11 +268,14 @@ describe("EmbeddedPatientView document drawer layout", () => {
       expect(rowStack).not.toBeNull();
       expect(rowStack.children).toHaveLength(4);
       expect(Array.from(rowStack.children).map((node) => node.getAttribute("data-testid"))).toEqual([
-        "patient-cancer-panel",
+        "patient-overview-row",
         "patient-timeline-panel",
         "patient-event-relation-panel",
         "patient-summary-panel",
       ]);
+      // Demographics come first, when there are any, beside the cancer panel.
+      const overviewRow = container.querySelector('[data-testid="patient-overview-row"]');
+      expect(overviewRow.lastElementChild.getAttribute("data-testid")).toBe("patient-cancer-panel");
       expect(container.querySelector('[data-testid="patient-left-rail"]')).toBeNull();
       expect(container.querySelector('[data-testid="patient-right-rail"]')).toBeNull();
       expect(container.querySelector('[data-testid="patient-document-panel"]')).toBeNull();

@@ -287,38 +287,3 @@ describe("CancerTumorSummaryCard", () => {
     unmount();
   });
 });
-
-describe("CancerTumorSummaryCard aside", () => {
-  const renderWithAside = (props) =>
-    renderComponent(
-      <CancerTumorSummaryCard
-        cancers={cancers}
-        asideContent={<span data-testid="demographics">Gender female</span>}
-        onToggleExpanded={() => {}}
-        {...props}
-      />
-    );
-
-  it("puts the caller's content beside the cancers, not in the title row", () => {
-    const { container, unmount } = renderWithAside();
-    try {
-      expect(container.querySelectorAll("[data-testid='demographics']")).toHaveLength(1);
-      expect(container.querySelector(".MuiCardHeader-root [data-testid='demographics']")).toBeNull();
-      const header = container.querySelector(".MuiCardHeader-root");
-      expect(header.querySelector(".MuiCardHeader-action").textContent).toContain("1 cancer");
-      expect(header.textContent).not.toContain("differ");
-    } finally {
-      unmount();
-    }
-  });
-
-  it("moves it into the title row while the card is folded, and keeps it with no cancers", () => {
-    const folded = renderWithAside({ expanded: false });
-    expect(folded.container.querySelector(".MuiCardHeader-root [data-testid='demographics']")).not.toBeNull();
-    folded.unmount();
-
-    const empty = renderWithAside({ cancers: [] });
-    expect(empty.container.querySelector("[data-testid='demographics']")).not.toBeNull();
-    empty.unmount();
-  });
-});

@@ -89,3 +89,9 @@ p {
 .value-count-list strong {
   font-variant-numeric: tabular-nums;
 }
+
+/* MUI keeps a fully transparent input behind each Select. It is never seen or focused, but
+   contrast checkers such as WAVE report it as very low contrast, so hide it outright. */
+.MuiSelect-nativeInput {
+  visibility: hidden;
+}

@@ -6,8 +6,8 @@ import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../../constants/uiExplanations";
 /**
  * The patient's demographics as label-over-value fields in one wrapping row:
  * first and last encounter, birth date, gender, age at diagnosis,
- * race/ethnicity and cancer types. It draws no surface of its own, so it sits
- * beside the Cancer and Tumor Detail table instead of taking a row of its own.
+ * race/ethnicity and cancer types. It draws no surface or title of its own;
+ * PatientDemographicsPanel gives it both.
  */
 export default function PatientOverviewStrip({ entries = [] }) {
   if (entries.length === 0) {

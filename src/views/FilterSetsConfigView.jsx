@@ -21,7 +21,6 @@ import {
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import { ThemeProvider } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
@@ -312,34 +311,31 @@ export default function FilterSetsConfigView() {
                       >
                         Export Config
                       </Button>
-                      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                        <PaletteOutlinedIcon fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-                        <FormControl
-                          size="small"
-                          sx={{
-                            minWidth: 130,
-                            fontSize: "0.75rem",
-                            height: 32,
-                            bgcolor: "background.paper",
-                          }}
+                      <FormControl
+                        size="small"
+                        sx={{
+                          minWidth: 130,
+                          fontSize: "0.75rem",
+                          height: 32,
+                          bgcolor: "background.paper",
+                        }}
+                      >
+                        <InputLabel id="filter-sets-config-theme-select-label">Theme</InputLabel>
+                        <Select
+                          labelId="filter-sets-config-theme-select-label"
+                          id="filter-sets-config-theme-select"
+                          value={themeKey}
+                          onChange={handleThemeChange}
+                          label="Theme"
+                          sx={{ height: 32, "& .MuiSelect-select": { py: 0.5 } }}
                         >
-                          <InputLabel id="filter-sets-config-theme-select-label">Theme</InputLabel>
-                          <Select
-                            labelId="filter-sets-config-theme-select-label"
-                            id="filter-sets-config-theme-select"
-                            value={themeKey}
-                            onChange={handleThemeChange}
-                            label="Theme"
-                            sx={{ height: 32, "& .MuiSelect-select": { py: 0.5 } }}
-                          >
-                            {THEME_OPTIONS.map((option) => (
-                              <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
-                                {option.label}
-                              </MenuItem>
-                            ))}
-                          </Select>
-                        </FormControl>
-                      </Box>
+                          {THEME_OPTIONS.map((option) => (
+                            <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                              {option.label}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
                     </Box>
                   </Box>
 

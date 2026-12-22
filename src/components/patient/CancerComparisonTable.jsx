@@ -9,13 +9,17 @@ import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerFactCell from "./CancerFactCell";
-import BesideContent from "./BesideContent";
 
 // Room each attribute column needs, and the cancer label column, in px. Below
 // what the visible columns need, the table would scroll sideways, so the
 // vertical matrix is used instead.
-const COLUMN_MIN_WIDTH_PX = 112;
+const COLUMN_MIN_WIDTH_PX = 88;
 const ROW_LABEL_WIDTH_PX = 132;
+
+/** The width, in px, the table needs to show these cancers without the vertical matrix. */
+export function getCancerTableWidth(cancers = []) {
+  return ROW_LABEL_WIDTH_PX + buildCancerComparisonTable(cancers).columns.length * COLUMN_MIN_WIDTH_PX;
+}
 
 const headerCellSx = {
   textAlign: "left",
@@ -32,14 +36,11 @@ const headerCellSx = {
  *
  * When the panel is too narrow for the columns it needs, it renders the vertical
  * CancerComparisonMatrix instead, so nothing is hidden off-screen.
- *
- * `aside` goes in the space the table leaves on its right.
  */
 export default function CancerComparisonTable({
   cancers = [],
   activeFactId = "",
   onFactSelect = undefined,
-  aside = null,
 }) {
   const table = useMemo(() => buildCancerComparisonTable(cancers), [cancers]);
   // 0 until measured (and in environments that can't measure): assume it fits.
@@ -92,11 +93,9 @@ export default function CancerComparisonTable({
 
   if (!table.hasData) {
     return (
-      <BesideContent aside={aside} fill>
-        <Typography variant="body2" color="text.secondary">
-          No cancer summary data available for this patient.
-        </Typography>
-      </BesideContent>
+      <Typography variant="body2" color="text.secondary">
+        No cancer summary data available for this patient.
+      </Typography>
     );
   }
 
@@ -105,7 +104,6 @@ export default function CancerComparisonTable({
 
   return (
     <Box ref={containerRef} sx={{ minWidth: 0 }}>
-      <BesideContent aside={aside} fill={tooNarrow}>
       {tooNarrow ? (
         <CancerComparisonMatrix
           cancers={cancers}
@@ -240,7 +238,6 @@ export default function CancerComparisonTable({
 
         </>
       )}
-      </BesideContent>
     </Box>
   );
 }
@@ -249,5 +246,4 @@ CancerComparisonTable.propTypes = {
   cancers: PropTypes.arrayOf(PropTypes.object),
   activeFactId: PropTypes.string,
   onFactSelect: PropTypes.func,
-  aside: PropTypes.node,
 };

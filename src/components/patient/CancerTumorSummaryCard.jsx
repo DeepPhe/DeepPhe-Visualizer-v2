@@ -16,7 +16,6 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerComparisonTable from "./CancerComparisonTable";
-import BesideContent from "./BesideContent";
 import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
@@ -285,7 +284,6 @@ export default function CancerTumorSummaryCard({
   onToggleExpanded = undefined,
   collapsiblePanelId = undefined,
   sectionLabel = "Cancer and Tumor Detail",
-  asideContent = null,
 }) {
   const activeFactId = String(factSelection?.factId || "").trim();
   const normalizedCancers = useMemo(() => (Array.isArray(cancers) ? cancers : []), [cancers]);
@@ -293,7 +291,6 @@ export default function CancerTumorSummaryCard({
   // beta turns it on its side (cancers as rows); the alpha view keeps the
   // per-cancer cards.
   const { isImproved, isBeta } = usePatientViewPresentation();
-  const showsTable = isBeta && normalizedCancers.length > 0;
   const comparison = useMemo(
     () => (isImproved ? buildCancerComparisonMatrix(normalizedCancers) : null),
     [isImproved, normalizedCancers]
@@ -316,32 +313,17 @@ export default function CancerTumorSummaryCard({
       <CardHeader
         disableTypography
         title={
-          // Folded, the card has no body to put the caller's content (the
-          // patient's demographics) in, so it goes beside the title.
-          <Box
+          <Typography
+            variant="subtitle1"
+            component="h2"
             sx={{
-              display: "flex",
-              alignItems: "center",
-              flexWrap: "wrap",
-              columnGap: 3,
-              rowGap: 0.75,
-              minWidth: 0,
+              fontWeight: 800,
+              fontSize: "0.95rem",
+              ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
             }}
           >
-            <Typography
-              variant="subtitle1"
-              component="h2"
-              sx={{
-                fontWeight: 800,
-                fontSize: "0.95rem",
-                whiteSpace: "nowrap",
-                ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
-              }}
-            >
-              Cancer and Tumor Detail
-            </Typography>
-            {expanded ? null : asideContent}
-          </Box>
+            Cancer and Tumor Detail
+          </Typography>
         }
         sx={{
           py: 0.45,
@@ -406,15 +388,12 @@ export default function CancerTumorSummaryCard({
               }),
         }}
       >
-        {/* The table measures the full width to choose its layout, so it places the aside itself. */}
-        <BesideContent aside={showsTable ? null : asideContent} fill>
         {normalizedCancers.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             No cancer summary data available for this patient.
           </Typography>
-        ) : showsTable ? (
+        ) : isBeta ? (
           <CancerComparisonTable
-            aside={asideContent}
             cancers={normalizedCancers}
             activeFactId={activeFactId}
             onFactSelect={onFactSelect}
@@ -638,7 +617,6 @@ export default function CancerTumorSummaryCard({
             ) : null}
           </Box>
         )}
-        </BesideContent>
       </CardContent>
         </>
       ) : null}
@@ -663,5 +641,4 @@ CancerTumorSummaryCard.propTypes = {
   onToggleExpanded: PropTypes.func,
   collapsiblePanelId: PropTypes.string,
   sectionLabel: PropTypes.string,
-  asideContent: PropTypes.node,
 };

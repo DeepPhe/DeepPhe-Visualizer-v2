@@ -17,7 +17,6 @@ import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
 import PercentIcon from "@mui/icons-material/Percent";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
-import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
@@ -394,54 +393,51 @@ export default function FiltersToolbar({
                 ) : null}
                   </>
                 ) : null}
-                <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                  <PaletteOutlinedIcon fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-                  <FormControl
-                    size="small"
+                <FormControl
+                  size="small"
+                  sx={{
+                    minWidth: 130,
+                    fontSize: "0.75rem",
+                    height: 32,
+                    bgcolor: "background.paper",
+                  }}
+                >
+                  <InputLabel
+                    id="theme-select-label"
+                    htmlFor="theme-select-input"
+                    sx={{ "&.MuiInputLabel-shrink": { color: "text.primary" } }}
+                  >
+                    Theme
+                  </InputLabel>
+                  <Select
+                    labelId="theme-select-label"
+                    id="theme-select"
+                    value={themeKey}
+                    onChange={onChangeTheme}
+                    label="Theme"
+                    inputProps={{
+                      id: "theme-select-input",
+                      "aria-label": "Theme",
+                      "aria-labelledby": "theme-select-label",
+                    }}
                     sx={{
-                      minWidth: 130,
-                      fontSize: "0.75rem",
                       height: 32,
-                      bgcolor: "background.paper",
+                      "& .MuiSelect-select": { py: 0.5 },
                     }}
                   >
-                    <InputLabel
-                      id="theme-select-label"
-                      htmlFor="theme-select-input"
-                      sx={{ "&.MuiInputLabel-shrink": { color: "text.primary" } }}
-                    >
-                      Theme
-                    </InputLabel>
-                    <Select
-                      labelId="theme-select-label"
-                      id="theme-select"
-                      value={themeKey}
-                      onChange={onChangeTheme}
-                      label="Theme"
-                      inputProps={{
-                        id: "theme-select-input",
-                        "aria-label": "Theme",
-                        "aria-labelledby": "theme-select-label",
-                      }}
-                      sx={{
-                        height: 32,
-                        "& .MuiSelect-select": { py: 0.5 },
-                      }}
-                    >
-                      {THEME_OPTIONS.map((option) => (
-                        <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
-                          {option.label}
-                        </MenuItem>
-                      ))}
-                      <MenuItem
-                        value={themeEditorMenuValue}
-                        sx={{ fontSize: "0.8rem", fontStyle: "italic", borderTop: 1, borderColor: "divider" }}
-                      >
-                        Theme Builder...
+                    {THEME_OPTIONS.map((option) => (
+                      <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                        {option.label}
                       </MenuItem>
-                    </Select>
-                  </FormControl>
-                </Box>
+                    ))}
+                    <MenuItem
+                      value={themeEditorMenuValue}
+                      sx={{ fontSize: "0.8rem", fontStyle: "italic", borderTop: 1, borderColor: "divider" }}
+                    >
+                      Theme Builder...
+                    </MenuItem>
+                  </Select>
+                </FormControl>
                 <AccessibilityMenu
                   fontScalePercentLabel={fontScalePercentLabel}
                   canDecreaseFontScale={canDecreaseFontScale}

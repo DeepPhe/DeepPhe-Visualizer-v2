@@ -511,8 +511,8 @@ export default function PatientSummaryCard({
                         component="h3"
                         variant="caption"
                         sx={{
-                          bgcolor: alpha(theme.palette.success.main, 0.13),
-                          color: getTintedTextColor(theme, theme.palette.success.main, 0.13),
+                          bgcolor: alpha(theme.palette.primary.main, 0.12),
+                          color: getTintedTextColor(theme, theme.palette.primary.main, 0.12),
                           px: 0.75,
                           py: 0.1,
                           borderRadius: "4px",
