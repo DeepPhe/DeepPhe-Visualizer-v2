@@ -1,0 +1,179 @@
+{
+  "specVersion": "0.1",
+  "status": "draft",
+  "headingSources": {
+    "deepphe-output": "The heading is a name in DeepPhe's output.",
+    "deepphe-code": "The heading and item order come from a list in DeepPhe's code: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES or BIOMARKERS in PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54).",
+    "deepphe-ontology": "The heading is the highest class above these items in DeepPhe's ontology (DeepPhe/dphe-onto-src, e2f737ebeb). Item order follows DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54).",
+    "visualizer": "The heading is the visualizer's own, not DeepPhe's."
+  },
+  "unlisted": {
+    "heading": "Not in the spec",
+    "headingSource": "visualizer"
+  },
+  "openQuestions": [
+    "Behavior is a concept type in DeepPhe's code but not a class in its ontology, so it has no group. Does it belong in one?"
+  ],
+  "sections": [
+    {
+      "id": "omop-data",
+      "heading": "OMOP Data",
+      "headingSource": "visualizer",
+      "items": [
+        { "from": "omop", "key": "AGE_AT_DX", "label": "Age at Dx" },
+        { "from": "omop", "key": "RACE", "label": "Race" },
+        { "from": "omop", "key": "GENDER", "label": "Gender" },
+        { "from": "omop", "key": "ETHNICITY", "label": "Ethnicity" },
+        { "from": "omop", "key": "CANCER", "label": "Cancer" }
+      ]
+    },
+    {
+      "id": "cancer-attributes",
+      "heading": "Cancer Attributes",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "cancers", "key": "classUri", "label": "Cancer" },
+        { "from": "cancer.attributes", "name": "Location" },
+        { "from": "cancer.attributes", "name": "Topography, major" },
+        { "from": "cancer.attributes", "name": "Topography, minor" },
+        { "from": "cancer.attributes", "name": "Laterality" },
+        { "from": "cancer.attributes", "name": "Lymph Involvement" },
+        { "from": "cancer.attributes", "name": "Metastatic Site" },
+        { "from": "cancer.attributes", "name": "Histology" },
+        { "from": "cancer.attributes", "name": "Grade" },
+        { "from": "cancer.attributes", "name": "Stage" },
+        { "from": "cancer.attributes", "name": "T Stage" },
+        { "from": "cancer.attributes", "name": "N Stage" },
+        { "from": "cancer.attributes", "name": "M Stage" },
+        { "from": "cancer.attributes", "name": "Course" },
+        { "from": "cancer.attributes", "name": "Test Results" },
+        { "from": "cancer.attributes", "name": "Treatments" },
+        { "from": "cancer.attributes", "name": "Procedures" },
+        { "from": "cancer.attributes", "name": "Genes" },
+        { "from": "cancer.attributes", "name": "Comorbidities" }
+      ]
+    },
+    {
+      "id": "tumor-attributes",
+      "heading": "Tumor Attributes",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "tumor.attributes", "name": "Location" },
+        { "from": "tumor.attributes", "name": "Topography, major" },
+        { "from": "tumor.attributes", "name": "Topography, minor" },
+        { "from": "tumor.attributes", "name": "Laterality" },
+        { "from": "tumor.attributes", "name": "Clockface" },
+        { "from": "tumor.attributes", "name": "Quadrant" },
+        { "from": "tumor.attributes", "name": "Grade" },
+        { "from": "tumor.attributes", "name": "Tissue" },
+        { "from": "tumor.attributes", "name": "Behavior" },
+        { "from": "tumor.attributes", "name": "Receptor Status" },
+        { "from": "tumor.attributes", "name": "Test Results" }
+      ]
+    },
+    {
+      "id": "biomarkers",
+      "heading": "Biomarkers",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "tumor.attributes", "name": "Estrogen Receptor Status" },
+        { "from": "tumor.attributes", "name": "Progesterone Receptor Status" },
+        { "from": "tumor.attributes", "name": "HER2/Neu Status" },
+        { "from": "tumor.attributes", "name": "Antigen KI-67" },
+        { "from": "tumor.attributes", "name": "Breast Cancer Type 1 Susceptibility Protein" },
+        { "from": "tumor.attributes", "name": "Breast Cancer Type 2 Susceptibility Protein" },
+        { "from": "tumor.attributes", "name": "ALK Tyrosine Kinase Receptor" },
+        { "from": "tumor.attributes", "name": "Epidermal Growth Factor Receptor" },
+        { "from": "tumor.attributes", "name": "Serine/Threonine-Protein Kinase B-Raf" },
+        { "from": "tumor.attributes", "name": "Proto-Oncogene Tyrosine-Protein Kinase ROS" },
+        { "from": "tumor.attributes", "name": "Programmed Cell Death Protein 1" },
+        { "from": "tumor.attributes", "name": "Microsatellite Stable" },
+        { "from": "tumor.attributes", "name": "GTPase KRas" },
+        { "from": "tumor.attributes", "name": "Prostate-Specific Antigen" }
+      ]
+    },
+    {
+      "id": "concepts-finding",
+      "heading": "Finding",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Finding" },
+        { "from": "concepts", "dpheGroup": "Clinical Course of Disease" },
+        { "from": "concepts", "dpheGroup": "Clinical Test Result" },
+        { "from": "concepts", "dpheGroup": "Mass" },
+        { "from": "concepts", "dpheGroup": "Generic TNM Finding" },
+        { "from": "concepts", "dpheGroup": "Pathologic TNM Finding" }
+      ]
+    },
+    {
+      "id": "concepts-property-or-attribute",
+      "heading": "Property or Attribute",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Property or Attribute" },
+        { "from": "concepts", "dpheGroup": "Disease Qualifier" },
+        { "from": "concepts", "dpheGroup": "General Qualifier" },
+        { "from": "concepts", "dpheGroup": "Spatial Qualifier" },
+        { "from": "concepts", "dpheGroup": "Position" },
+        { "from": "concepts", "dpheGroup": "Side" },
+        { "from": "concepts", "dpheGroup": "Size" },
+        { "from": "concepts", "dpheGroup": "Dimension" },
+        { "from": "concepts", "dpheGroup": "Dose" },
+        { "from": "concepts", "dpheGroup": "Number" },
+        { "from": "concepts", "dpheGroup": "Quantitative Concept" },
+        { "from": "concepts", "dpheGroup": "Quantity" },
+        { "from": "concepts", "dpheGroup": "Unit of Measure" },
+        { "from": "concepts", "dpheGroup": "Severity" },
+        { "from": "concepts", "dpheGroup": "Status" },
+        { "from": "concepts", "dpheGroup": "Susceptibility" },
+        { "from": "concepts", "dpheGroup": "Age Unit" },
+        { "from": "concepts", "dpheGroup": "Unit of Time" },
+        { "from": "concepts", "dpheGroup": "Temporal Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Stage Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Grade Qualifier" }
+      ]
+    },
+    {
+      "id": "concepts-disease-or-disorder",
+      "heading": "Disease or Disorder",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Disease or Disorder" },
+        { "from": "concepts", "dpheGroup": "Neoplasm" }
+      ]
+    },
+    {
+      "id": "concepts-organ",
+      "heading": "Organ",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Organ" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" }
+      ]
+    },
+    {
+      "id": "concepts-no-group",
+      "heading": null,
+      "headingSource": null,
+      "items": [
+        { "from": "concepts", "dpheGroup": "Unknown" },
+        { "from": "concepts", "dpheGroup": "Imaging Device" },
+        { "from": "concepts", "dpheGroup": "Pathologic Process" },
+        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
+        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
+        { "from": "concepts", "dpheGroup": "Intervention or Procedure" },
+        { "from": "concepts", "dpheGroup": "Body Part" },
+        { "from": "concepts", "dpheGroup": "Organ System" },
+        { "from": "concepts", "dpheGroup": "Body Cavity" },
+        { "from": "concepts", "dpheGroup": "Body Region" },
+        { "from": "concepts", "dpheGroup": "Tissue" },
+        { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
+        { "from": "concepts", "dpheGroup": "Abnormal Cell" },
+        { "from": "concepts", "dpheGroup": "Gene" },
+        { "from": "concepts", "dpheGroup": "Molecular Sequence Variation" },
+        { "from": "concepts", "dpheGroup": "Gene Product" },
+        { "from": "concepts", "dpheGroup": "Behavior" }
+      ]
+    }
+  ]
+}
