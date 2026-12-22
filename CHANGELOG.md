@@ -92,12 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as 20/500, the solid bar is now the 20 selected patients, in front of an
   outlined bar for all 500 with the value. Before, the solid bar showed the 500
 - **Selected values come first in a long filter.** On a filter card and in its
-  **Details** dialog, a list long enough to scroll puts the selected values at
-  the top under a **Selected (n)** heading, with each part in the chosen sort
-  order, so a selection can be seen without scrolling. After a click, the list
-  reorders once the pointer leaves it. A list that fits keeps its order.
-  Selecting a value from the keyboard keeps focus on it and brings it back into
-  view
+  **Details** dialog, a list long enough to scroll moves each value to a
+  **Selected (n)** container above the list as soon as it is picked. The
+  container does not scroll with the list, and it stays in view while searching.
+  Both parts follow the chosen sort order. A list that fits keeps its order.
+  Selecting a value from the keyboard keeps focus on it
 - All confidence sliders start at 0%, showing every finding: **Patient Summary** (was
   100%) and the patient table's detail panel (was 50%), like the Document Viewer
 - **Standard theme is now "pearl-gray clinical light mode".** Still light, but

@@ -209,8 +209,8 @@ export function sortHierarchicalRows(rows, sortMode, customSortIndexMap = null) 
 /**
  * Splits already-sorted rows into the ones the user has selected and the rest,
  * so a selection stays findable in a filter long enough to scroll. Each part
- * keeps the sort order. Hierarchical rows move as whole groups: a parent goes
- * to the top when it or any of its children is selected. Nothing selected
+ * keeps the sort order. Hierarchical rows move as whole groups: a parent counts
+ * as selected when it or any of its children is selected. Nothing selected
  * returns the input itself as the rest, so an unchanged list stays referentially
  * stable.
  */
@@ -247,15 +247,40 @@ export function partitionRowsBySelection(rows, selectedSet) {
 }
 
 /**
- * Arranges rows in a previously shown order, so a list can hold still under
- * the pointer while its selection changes. Rows that were not shown then go
- * last, in the order given; labels that no longer have a row are skipped.
+ * Sizes the Selected container above the list, within the height they share.
+ *
+ * Its outer height is always a whole number of rows, header, border and gap
+ * included, because the filter page fits card heights to whole list rows. It
+ * takes up to about half of the shared height, or more when the list is too short to
+ * need the other half, and scrolls beyond that.
  */
-export function applyHeldOrder(rows, heldLabels) {
-  const safeRows = Array.isArray(rows) ? rows : [];
-  const heldIndex = new Map((heldLabels || []).map((label, index) => [label, index]));
-  const rank = (row) => (heldIndex.has(row.label) ? heldIndex.get(row.label) : heldIndex.size);
-  return [...safeRows].sort((a, b) => rank(a) - rank(b));
+export function computeSelectedSectionLayout({
+  selectedRowCount,
+  rowHeight,
+  sharedHeight,
+  listContentHeight,
+  isCompactDensity,
+}) {
+  if (!(selectedRowCount > 0)) {
+    return { outerHeight: 0, visibleRowCount: 0, headerHeight: 0, gap: 0 };
+  }
+
+  const gap = isCompactDensity ? 2 : 4;
+  const maxOuterRows = Math.max(
+    2,
+    Math.round(sharedHeight / 2 / rowHeight),
+    // Rounded up: together the two must still fill the shared height, or a card
+    // sized by its content would shrink and shrink the container with it.
+    Math.ceil((sharedHeight - listContentHeight) / rowHeight)
+  );
+  const outerRows = Math.min(selectedRowCount + 1, maxOuterRows);
+
+  return {
+    outerHeight: outerRows * rowHeight,
+    visibleRowCount: outerRows - 1,
+    headerHeight: rowHeight - gap - 2,
+    gap,
+  };
 }
 
 /**
