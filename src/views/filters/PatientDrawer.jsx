@@ -37,7 +37,7 @@ export default function PatientDrawer({
   setIsExpanded = undefined,
   setIsMaximized = undefined,
 }) {
-  // Lift the Feedback and Report a bug buttons above this drawer. Not when
+  // Lift the Feedback button above this drawer. Not when
   // maximized: the drawer then fills the window and there is no room above it.
   const dockRef = useRef(null);
   useBottomDockOffset(dockRef, isVisible && !isMaximized);
