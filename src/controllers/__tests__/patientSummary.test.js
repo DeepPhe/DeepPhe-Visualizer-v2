@@ -4,6 +4,7 @@ import {
   getConceptGroups,
   getSummaryCancers,
   getSummaryDetailSections,
+  groupSectionItems,
 } from "../patientSummary";
 
 const summary = {
@@ -94,5 +95,39 @@ describe("patient summary controller", () => {
   it("returns nothing for an empty or missing summary", () => {
     expect(getSummaryDetailSections(null)).toEqual([]);
     expect(getSummaryDetailSections({})).toEqual([]);
+  });
+
+  it("tags attribute lines with their attribute and groups repeated attributes", () => {
+    const [cancer] = getSummaryDetailSections({
+      cancers: [
+        {
+          classUri: "InvasiveBreastCarcinoma",
+          attributes: [
+            { name: "Laterality", values: [{ value: "Left" }] },
+            { name: "Treatments", values: [{ value: "Chemotherapy" }, { value: "Docetaxel", historic: true }] },
+            { name: "Stage", values: [{ value: "III" }] },
+          ],
+          tumors: [],
+        },
+      ],
+    });
+
+    expect(cancer.items.map(({ attribute }) => attribute)).toEqual([undefined, "Laterality", "Treatments", "Treatments", "Stage"]);
+
+    const blocks = groupSectionItems(cancer.items);
+    expect(blocks.map(({ label, items }) => [label, items.length])).toEqual([
+      ["", 1],
+      ["Laterality", 1],
+      ["Treatments", 2],
+      ["Stage", 1],
+    ]);
+    expect(blocks[2].items.map(({ value }) => value)).toEqual(["Chemotherapy", "Docetaxel"]);
+    expect(blocks[2].items[1].historic).toBe(true);
+  });
+
+  it("keeps items without an attribute as plain items, in order, and tolerates no items", () => {
+    const blocks = groupSectionItems([{ name: "A" }, { name: "B" }]);
+    expect(blocks.map(({ items }) => items[0].name)).toEqual(["A", "B"]);
+    expect(groupSectionItems(undefined)).toEqual([]);
   });
 });

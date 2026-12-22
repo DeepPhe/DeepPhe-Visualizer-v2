@@ -1653,6 +1653,8 @@ async function run() {
   await context.addInitScript(() => {
     try {
       window.localStorage.setItem("filterPageTheme", "govuk");
+      // The drawer starts folded to a bar; the screenshots show its table, so start it open.
+      window.localStorage.setItem("filterPageDrawerExpanded", "true");
     } catch {
       // localStorage unavailable; the app default still resolves to Standard in light mode.
     }

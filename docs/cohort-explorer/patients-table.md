@@ -45,6 +45,8 @@ Click a row (or its chevron) to expand it and reveal that patient's grouped clin
 
 The expanded panel shows DeepPhe's output as DeepPhe produced it: a section for each cancer and each tumor with its attributes, then a section for each DeepPhe concept group.
 
+Long lists are kept short. When a cancer or tumor has several values of one attribute, they appear together under one heading with a count, for example **Treatments (20)**, instead of repeating the attribute name on every line. A list of more than five shows its first five with a **+ N more** button beside the heading; select it to see the rest, and **− Show fewer** to fold them again. Concept groups (Finding, Gene, Procedure and so on) fold the same way. The confidence slider applies first, so counts reflect only the findings still showing.
+
 Items carry small indicators when they apply:
 
 | Indicator | Meaning |

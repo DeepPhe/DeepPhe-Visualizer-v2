@@ -65,4 +65,4 @@ The HER2 IHC Score card (0, 1+, 2+, 3+) reads the IHC score words DeepPhe matche
 
 ## Selected Patients drawer
 
-The drawer appears when a result is available. You can minimize it to a summary, restore it, maximize it, and switch between the cohort table and any open **patient tabs**. Press **Escape** to leave the maximized state or collapse an expanded drawer. See [Selected Patients drawer](selected-patients.md).
+The drawer appears when a result is available. It starts as a slim bar with the count and your filters; click the bar to open it. You can also maximize it, and switch between the cohort table and any open **patient tabs**. Press **Escape** to leave the maximized state or fold an open drawer. See [Selected Patients drawer](selected-patients.md).

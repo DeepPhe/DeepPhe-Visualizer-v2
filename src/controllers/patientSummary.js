@@ -84,9 +84,7 @@ export function getConceptGroups(summary) {
 export function getAttributeValues(summary, attributeName) {
   return getSummaryCancers(summary).flatMap((cancer) =>
     [cancer, ...cancer.tumors].flatMap((entity) =>
-      entity.attributes
-        .filter((attribute) => attribute.name === attributeName)
-        .flatMap((attribute) => attribute.values)
+      entity.attributes.filter((attribute) => attribute.name === attributeName).flatMap((attribute) => attribute.values)
     )
   );
 }
@@ -109,6 +107,7 @@ function entityItems(entity) {
         ...rest,
         name: `${attribute.name}: ${value || "—"}`,
         value,
+        attribute: attribute.name,
       }))
     ),
   ];
@@ -147,4 +146,30 @@ export function getSummaryDetailSections(summary) {
   });
 
   return sections;
+}
+
+/**
+ * A section's items as display blocks. Values of the same DeepPhe attribute, such as the 24
+ * "Treatments" of one cancer, become one block with a label; anything else (the cancer's own
+ * line, a concept group's findings) stays a plain item. Blocks keep first-seen order.
+ */
+export function groupSectionItems(items) {
+  const blocks = [];
+  const byAttribute = new Map();
+
+  toArray(items).forEach((item) => {
+    const attribute = text(item?.attribute);
+    if (!attribute) {
+      blocks.push({ key: `item-${blocks.length}`, label: "", items: [item] });
+      return;
+    }
+    if (!byAttribute.has(attribute)) {
+      const block = { key: `attribute-${attribute}`, label: attribute, items: [] };
+      byAttribute.set(attribute, block);
+      blocks.push(block);
+    }
+    byAttribute.get(attribute).items.push(item);
+  });
+
+  return blocks;
 }

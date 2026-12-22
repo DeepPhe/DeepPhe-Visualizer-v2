@@ -1,11 +1,11 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { Alert, Box, IconButton, Paper, Tab, Tabs, Tooltip, Typography } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
+import { Alert, Box, Collapse, IconButton, Paper, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";
 import OpenInFullIcon from "@mui/icons-material/OpenInFull";
-import RemoveIcon from "@mui/icons-material/Remove";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import EmbeddedPatientView from "../../components/EmbeddedPatientView";
 import PatientGrid from "../../components/PatientGrid";
 import { getOverlaySurface } from "../../utils/colorContrast";
@@ -41,10 +41,30 @@ export default function PatientDrawer({
   // maximized: the drawer then fills the window and there is no room above it.
   const dockRef = useRef(null);
   useBottomDockOffset(dockRef, isVisible && !isMaximized);
+  // True once the fold-away animation has finished. Until then the panels stay drawn, so the
+  // drawer visibly closes instead of its contents vanishing first.
+  const [isBodyFolded, setIsBodyFolded] = useState(!isExpanded);
+  const isBodyShown = isExpanded || !isBodyFolded;
 
   if (!isVisible) {
     return null;
   }
+
+  const toggleExpanded = () => {
+    setIsExpanded?.((previousValue) => {
+      const nextValue = !previousValue;
+      if (!nextValue && isMaximized) {
+        setIsMaximized?.(false);
+      }
+      return nextValue;
+    });
+  };
+  // Choosing a tab while the drawer is folded opens it on that tab.
+  const openIfFolded = () => {
+    if (!isExpanded) {
+      setIsExpanded?.(true);
+    }
+  };
 
   const cohortLabel = isCountLoading ? "…" : Math.max(0, Number(cohortSize) || 0).toLocaleString();
   const activePatientId = activeDrawerTab > 0 ? openPatientIds[activeDrawerTab - 1] || "" : "";
@@ -94,16 +114,11 @@ export default function PatientDrawer({
         }}
       >
         <Box
-          onDoubleClick={(event) => {
-            const isInteractiveTarget = event.target.closest('button, [role="tab"], [role="button"]');
-            if (isInteractiveTarget) return;
-            setIsMaximized?.((previousValue) => {
-              const nextValue = !previousValue;
-              if (nextValue) {
-                setIsExpanded?.(true);
-              }
-              return nextValue;
-            });
+          // A click on the bar itself (not on a tab or button) opens or closes the drawer. Keyboard
+          // users have the chevron button, which does the same.
+          onClick={(event) => {
+            if (event.target.closest('button, [role="tab"], [role="button"], input')) return;
+            toggleExpanded();
           }}
           sx={{
             borderBottom: 1,
@@ -112,6 +127,7 @@ export default function PatientDrawer({
             display: "flex",
             alignItems: "center",
             pr: 0.5,
+            cursor: "pointer",
           }}
         >
           <Tabs
@@ -150,6 +166,7 @@ export default function PatientDrawer({
                 </Box>
               }
               id="drawer-tab-0"
+              onClick={openIfFolded}
               aria-controls="drawer-tabpanel-0"
               aria-label={
                 filterSummaryText
@@ -167,6 +184,7 @@ export default function PatientDrawer({
                 key={patientId}
                 id={`drawer-tab-${index + 1}`}
                 aria-controls={`drawer-tabpanel-${index + 1}`}
+                onClick={openIfFolded}
                 aria-label={`Patient ${patientId}. Press Delete or Backspace to close.`}
                 onKeyDown={(event) => {
                   if (event.key === "Delete" || event.key === "Backspace") {
@@ -203,27 +221,19 @@ export default function PatientDrawer({
                 </IconButton>
               </Tooltip>
             ) : null}
-            <Tooltip title={isExpanded ? "Minimize (collapse to header) — Esc" : "Restore"}>
+            <Tooltip title={isExpanded ? "Collapse to the bar — Esc" : "Open the patient list"}>
               <IconButton
                 size="small"
-                aria-label={isExpanded ? "Minimize selected patients drawer" : "Restore selected patients drawer"}
+                aria-label={isExpanded ? "Collapse selected patients drawer" : "Expand selected patients drawer"}
                 aria-expanded={isExpanded}
                 aria-controls={panelId}
                 data-testid="patient-grid-drawer-minimize"
-                onClick={() => {
-                  setIsExpanded?.((previousValue) => {
-                    const nextValue = !previousValue;
-                    if (!nextValue && isMaximized) {
-                      setIsMaximized?.(false);
-                    }
-                    return nextValue;
-                  });
-                }}
+                onClick={toggleExpanded}
               >
-                {isExpanded ? <RemoveIcon fontSize="small" /> : <AddIcon fontSize="small" />}
+                {isExpanded ? <KeyboardArrowDownIcon fontSize="small" /> : <KeyboardArrowUpIcon fontSize="small" />}
               </IconButton>
             </Tooltip>
-            <Tooltip title={isMaximized ? "Restore (exit fullscreen) — Esc" : "Maximize (fullscreen)"}>
+            <Tooltip title={isMaximized ? "Back to normal size — Esc" : "Fill the window"}>
               <IconButton
                 size="small"
                 aria-label={isMaximized ? "Restore selected patients drawer size" : "Maximize selected patients drawer"}
@@ -245,68 +255,90 @@ export default function PatientDrawer({
           </Box>
         </Box>
 
-        <Box
-          role="tabpanel"
-          id="drawer-tabpanel-0"
-          aria-labelledby="drawer-tab-0"
-          hidden={activeDrawerTab !== 0 || !isExpanded}
-          style={{ display: activeDrawerTab === 0 && isExpanded ? "block" : "none" }}
-          sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: { xs: 1, md: 1.5 }, py: 1 }}
-        >
-          {activeDrawerTab === 0 ? (
-            <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-              {emptyStateHint ? (
-                <Alert severity="info" sx={{ mb: 1, flexShrink: 0 }}>
-                  {emptyStateHint}
-                </Alert>
-              ) : null}
-              <PatientGrid
-                data={patientGridRows}
-                // A count for earlier filters is not this cohort's size while the new one loads.
-                cohortSize={isCountLoading ? 0 : cohortSize}
-                totalCohortCount={isCountLoading ? 0 : cohortSize}
-                totalPages={totalPatientGridPages}
-                currentPage={currentPatientGridPage}
-                pageSize={pageSize}
-                onPageChange={onPageChange}
-                isLoading={isTableLoading}
-                error={pageError}
-                onRetry={onRetryPatientSummary}
-                embedded
-                title=""
-                subtitle={statusText}
-                compactHeader
-                collapsiblePanelId={panelId}
-                onPatientOpen={onOpenPatientTab}
-                openPatientIds={openPatientIds}
-              />
-            </Box>
-          ) : null}
-        </Box>
-
-        {openPatientIds.map((patientId, index) => (
-          <Box
-            key={patientId}
-            role="tabpanel"
-            id={`drawer-tabpanel-${index + 1}`}
-            aria-labelledby={`drawer-tab-${index + 1}`}
-            hidden={activeDrawerTab !== index + 1 || !isExpanded}
-            style={{
-              display: activeDrawerTab === index + 1 && isExpanded ? "flex" : "none",
-            }}
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflowX: "hidden",
-              overflowY: "auto",
-              overscrollBehavior: "contain",
-              py: 1.5,
+        <Collapse
+          in={isExpanded}
+          timeout={200}
+          onEnter={() => setIsBodyFolded(false)}
+          onExited={() => setIsBodyFolded(true)}
+          sx={{
+            flex: "1 1 auto",
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            // Panels scroll inside; MUI would otherwise leave overflow visible once open.
+            "&.MuiCollapse-root": { overflow: "hidden" },
+            "& .MuiCollapse-wrapper, & .MuiCollapse-wrapperInner": {
+              display: "flex",
               flexDirection: "column",
-            }}
+              flex: "1 1 auto",
+              minHeight: 0,
+              width: "100%",
+            },
+          }}
+        >
+          <Box
+            role="tabpanel"
+            id="drawer-tabpanel-0"
+            aria-labelledby="drawer-tab-0"
+            hidden={activeDrawerTab !== 0 || !isBodyShown}
+            style={{ display: activeDrawerTab === 0 && isBodyShown ? "block" : "none" }}
+            sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: { xs: 1, md: 1.5 }, py: 1 }}
           >
-            {activeDrawerTab === index + 1 && isExpanded ? <EmbeddedPatientView patientId={patientId} /> : null}
+            {activeDrawerTab === 0 ? (
+              <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+                {emptyStateHint ? (
+                  <Alert severity="info" sx={{ mb: 1, flexShrink: 0 }}>
+                    {emptyStateHint}
+                  </Alert>
+                ) : null}
+                <PatientGrid
+                  data={patientGridRows}
+                  // A count for earlier filters is not this cohort's size while the new one loads.
+                  cohortSize={isCountLoading ? 0 : cohortSize}
+                  totalCohortCount={isCountLoading ? 0 : cohortSize}
+                  totalPages={totalPatientGridPages}
+                  currentPage={currentPatientGridPage}
+                  pageSize={pageSize}
+                  onPageChange={onPageChange}
+                  isLoading={isTableLoading}
+                  error={pageError}
+                  onRetry={onRetryPatientSummary}
+                  embedded
+                  title=""
+                  subtitle={statusText}
+                  compactHeader
+                  collapsiblePanelId={panelId}
+                  onPatientOpen={onOpenPatientTab}
+                  openPatientIds={openPatientIds}
+                />
+              </Box>
+            ) : null}
           </Box>
-        ))}
+
+          {openPatientIds.map((patientId, index) => (
+            <Box
+              key={patientId}
+              role="tabpanel"
+              id={`drawer-tabpanel-${index + 1}`}
+              aria-labelledby={`drawer-tab-${index + 1}`}
+              hidden={activeDrawerTab !== index + 1 || !isBodyShown}
+              style={{
+                display: activeDrawerTab === index + 1 && isBodyShown ? "flex" : "none",
+              }}
+              sx={{
+                flex: 1,
+                minHeight: 0,
+                overflowX: "hidden",
+                overflowY: "auto",
+                overscrollBehavior: "contain",
+                py: 1.5,
+                flexDirection: "column",
+              }}
+            >
+              {activeDrawerTab === index + 1 && isBodyShown ? <EmbeddedPatientView patientId={patientId} /> : null}
+            </Box>
+          ))}
+        </Collapse>
       </Paper>
     </Box>
   );

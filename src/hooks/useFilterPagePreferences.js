@@ -9,6 +9,7 @@ const STACK_GAP_STORAGE_KEY = "filterPageStackGapPx";
 const SLACK_MODE_STORAGE_KEY = "filterPageSlackMode";
 const SHOW_BAR_BEHIND_DOTS_STORAGE_KEY = "filterPageShowBarBehindDots";
 const BAR_LENGTH_MODE_STORAGE_KEY = "filterPageBarLengthMode";
+const DRAWER_EXPANDED_STORAGE_KEY = "filterPageDrawerExpanded";
 
 // Scaled: the largest value in a card fills the track. Absolute: a bar is the
 // value's share of all patients in the dataset. In both, with a selection, the solid bar is the
@@ -177,6 +178,18 @@ export function useFilterPagePreferences() {
   );
 
   const [barLengthMode, setBarLengthMode] = useState(getInitialBarLengthMode);
+  // The Selected Patients drawer starts as a slim bar and remembers how it was left.
+  const [isDrawerExpanded, setIsDrawerExpandedState] = useState(
+    () => getInitialBooleanPref(DRAWER_EXPANDED_STORAGE_KEY, false)
+  );
+
+  const setIsDrawerExpanded = useCallback((nextValue) => {
+    setIsDrawerExpandedState((previous) => {
+      const next = Boolean(typeof nextValue === "function" ? nextValue(previous) : nextValue);
+      tryLocalStorage(() => localStorage.setItem(DRAWER_EXPANDED_STORAGE_KEY, String(next)));
+      return next;
+    });
+  }, []);
 
   const changeTheme = useCallback((nextKey) => {
     if (!THEME_OPTIONS.some((option) => option.key === nextKey)) return;
@@ -271,6 +284,8 @@ export function useFilterPagePreferences() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    isDrawerExpanded,
+    setIsDrawerExpanded,
     changeTheme,
     changeFontScale,
     toggleHighContrast,

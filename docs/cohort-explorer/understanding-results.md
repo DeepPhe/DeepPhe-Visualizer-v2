@@ -42,7 +42,7 @@ Hover a value for the same figures in words. On an unselected value in a card th
 The [Selected Patients drawer](selected-patients.md) adds more context:
 
 - The **active-filter summary** above the drawer lists your current filter selections, each with a per-filter patient count.
-- When the drawer is minimized, a **plain-language summary** describes the cohort — for example, *"7 asian female patients with breast cancer."*
+- On the folded bar, the **count and your filters** summarize the cohort — for example, *"7 asian female patients with breast cancer."*
 
 Each filter matches patients **independently**; your cohort is the **intersection** of those matches. A value can match many patients on its own and still contribute to a small cohort once combined with other cards.
 

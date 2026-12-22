@@ -1,17 +1,19 @@
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Button, Chip, Slider, Stack, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import { Box, Button, ButtonBase, Chip, Slider, Stack, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import { fadeSurface } from "../../utils/colorContrast";
-import { getSummaryDetailSections } from "../../controllers/patientSummary";
+import { getSummaryDetailSections, groupSectionItems } from "../../controllers/patientSummary";
 
 // Responsive column counts for the detail Masonry. Kept as a named constant so
 // the SSR-fallback resolution below stays in sync with the `columns` prop.
 const DETAIL_PANEL_COLUMNS = { xs: 1, sm: 2, md: 2, lg: 3, xl: 4 };
 // Rough per-section height used only to seed Masonry's first-paint SSR layout.
 const DETAIL_PANEL_SECTION_HEIGHT_PX = 140;
+// A list of findings longer than this shows its first entries and folds the rest behind "+ N more".
+const DETAIL_LIST_VISIBLE_LIMIT = 5;
 
 const FLAG_CHIP_DEFINITIONS = [
   { key: "negated", label: "Negated", color: "error" },
@@ -89,6 +91,277 @@ function getDetailNameStyle(item) {
     color: "text.primary",
   };
 }
+
+function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
+  const theme = useTheme();
+  const itemName = String(label ?? item?.name ?? item?.value ?? "").trim() || "Unnamed";
+  const badges = renderDetailItemChips(item)
+    .map((chipNode, chipIndex) => ({
+      key: chipNode?.key || `${rowKey}-chip-${chipIndex}`,
+      label: chipNode?.props?.label,
+      color: chipNode?.props?.color || "default",
+    }))
+    .filter((badge) => Boolean(String(badge.label || "").trim()));
+
+  return (
+    <Box
+      component="div"
+      sx={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "2px 6px", minWidth: 0 }}
+    >
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{
+          ...getDetailNameStyle(item),
+          ...(item?.negated || item?.historic ? {} : { color: alpha(theme.palette.text.primary, 0.85) }),
+          whiteSpace: "normal",
+          overflowWrap: "anywhere",
+          lineHeight: 1.25,
+        }}
+      >
+        {itemName}
+      </Typography>
+
+      {badges.length > 0 ? (
+        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+          {badges.map((badge) => {
+            const badgeColor = badgeColorByChipColor[badge.color] || badgeColorByChipColor.default;
+            return (
+              <Typography
+                key={`${rowKey}-${badge.key}`}
+                component="span"
+                variant="caption"
+                sx={{
+                  px: 0.5,
+                  py: 0,
+                  borderRadius: "9px",
+                  fontSize: "0.65rem",
+                  lineHeight: 1.5,
+                  border: "1px solid",
+                  borderColor: badgeColor.borderColor,
+                  color: badgeColor.color,
+                  bgcolor: badgeColor.bgcolor,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {badge.label}
+              </Typography>
+            );
+          })}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}
+
+SummaryItemRow.propTypes = {
+  item: PropTypes.object.isRequired,
+  rowKey: PropTypes.string.isRequired,
+  label: PropTypes.string,
+  badgeColorByChipColor: PropTypes.object.isRequired,
+};
+
+// The "+ N more" control. A real button so it works from the keyboard and reads out its effect.
+function FoldToggle({ hiddenCount, isOpen, onToggle, controlsId, noun, accentColor }) {
+  return (
+    <ButtonBase
+      onClick={onToggle}
+      aria-expanded={isOpen}
+      aria-controls={controlsId}
+      aria-label={isOpen ? `Show fewer ${noun}` : `Show ${hiddenCount} more ${noun}`}
+      sx={{
+        color: accentColor,
+        fontSize: "0.75rem",
+        fontWeight: 700,
+        px: 0.75,
+        py: 0.125,
+        minHeight: 22,
+        borderRadius: "6px",
+        border: "1px solid",
+        borderColor: "currentColor",
+        "&:hover": { bgcolor: alpha(accentColor, 0.12) },
+        "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 2 },
+      }}
+    >
+      {isOpen ? "\u2212 Show fewer" : `+ ${hiddenCount} more`}
+    </ButtonBase>
+  );
+}
+
+FoldToggle.propTypes = {
+  hiddenCount: PropTypes.number.isRequired,
+  isOpen: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func.isRequired,
+  controlsId: PropTypes.string.isRequired,
+  noun: PropTypes.string.isRequired,
+  accentColor: PropTypes.string.isRequired,
+};
+
+// Values of one attribute (all of a cancer's Treatments) under a single heading with a count.
+function AttributeGroup({ block, sectionKey, accentColor, badgeColorByChipColor }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const listId = useId();
+  const hiddenCount = Math.max(0, block.items.length - DETAIL_LIST_VISIBLE_LIMIT);
+  const shownItems = isOpen ? block.items : block.items.slice(0, DETAIL_LIST_VISIBLE_LIMIT);
+
+  return (
+    <Box
+      component="div"
+      role="group"
+      aria-label={`${block.label}, ${block.items.length} findings`}
+      sx={{ minWidth: 0 }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75, mb: 0.25 }}>
+        <Typography component="span" variant="body2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+          {block.label}
+        </Typography>
+        <Typography
+          component="span"
+          variant="caption"
+          color="text.secondary"
+          sx={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {`(${block.items.length})`}
+        </Typography>
+        {hiddenCount > 0 ? (
+          <FoldToggle
+            hiddenCount={hiddenCount}
+            isOpen={isOpen}
+            onToggle={() => setIsOpen((previous) => !previous)}
+            controlsId={listId}
+            noun={block.label}
+            accentColor={accentColor}
+          />
+        ) : null}
+      </Box>
+      <Box
+        id={listId}
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 0.35,
+          pl: 1,
+          ml: 0.25,
+          borderLeft: "2px solid",
+          borderColor: "divider",
+        }}
+      >
+        {shownItems.map((item, itemIndex) => (
+          <SummaryItemRow
+            key={`${block.key}-${itemIndex}`}
+            rowKey={`${sectionKey}-${block.key}-${itemIndex}`}
+            item={item}
+            label={String(item?.value ?? "").trim() || "\u2014"}
+            badgeColorByChipColor={badgeColorByChipColor}
+          />
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+AttributeGroup.propTypes = {
+  block: PropTypes.object.isRequired,
+  sectionKey: PropTypes.string.isRequired,
+  accentColor: PropTypes.string.isRequired,
+  badgeColorByChipColor: PropTypes.object.isRequired,
+};
+
+// A flat list that shows its first entries and folds the rest.
+function FoldedList({ items, sectionKey, noun, accentColor, badgeColorByChipColor }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const listId = useId();
+  const hiddenCount = Math.max(0, items.length - DETAIL_LIST_VISIBLE_LIMIT);
+  const shownItems = isOpen ? items : items.slice(0, DETAIL_LIST_VISIBLE_LIMIT);
+
+  return (
+    <>
+      <Box id={listId} sx={{ display: "flex", flexDirection: "column", gap: 0.35, minWidth: 0 }}>
+        {shownItems.map((item, itemIndex) => (
+          <SummaryItemRow
+            key={`${sectionKey}-${itemIndex}`}
+            rowKey={`${sectionKey}-${itemIndex}`}
+            item={item}
+            badgeColorByChipColor={badgeColorByChipColor}
+          />
+        ))}
+      </Box>
+      {hiddenCount > 0 ? (
+        <Box sx={{ mt: 0.25 }}>
+          <FoldToggle
+            hiddenCount={hiddenCount}
+            isOpen={isOpen}
+            onToggle={() => setIsOpen((previous) => !previous)}
+            controlsId={listId}
+            noun={noun}
+            accentColor={accentColor}
+          />
+        </Box>
+      ) : null}
+    </>
+  );
+}
+
+FoldedList.propTypes = {
+  items: PropTypes.array.isRequired,
+  sectionKey: PropTypes.string.isRequired,
+  noun: PropTypes.string.isRequired,
+  accentColor: PropTypes.string.isRequired,
+  badgeColorByChipColor: PropTypes.object.isRequired,
+};
+
+function SectionItems({ section, accentColor, badgeColorByChipColor }) {
+  // A cancer or tumor lists attributes, many with several values; a concept group is a flat list.
+  const isAttributeSection = section.key.startsWith("cancer-");
+  const blocks = useMemo(
+    () => (isAttributeSection ? groupSectionItems(section.items) : []),
+    [isAttributeSection, section.items]
+  );
+
+  if (!isAttributeSection) {
+    return (
+      <FoldedList
+        items={section.items}
+        sectionKey={section.key}
+        noun={`findings in ${section.label}`}
+        accentColor={accentColor}
+        badgeColorByChipColor={badgeColorByChipColor}
+      />
+    );
+  }
+
+  return (
+    <Box
+      component="div"
+      sx={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 0.5, minWidth: 0 }}
+    >
+      {blocks.map((block) =>
+        block.label && block.items.length > 1 ? (
+          <AttributeGroup
+            key={block.key}
+            block={block}
+            sectionKey={section.key}
+            accentColor={accentColor}
+            badgeColorByChipColor={badgeColorByChipColor}
+          />
+        ) : (
+          <SummaryItemRow
+            key={block.key}
+            rowKey={`${section.key}-${block.key}`}
+            item={block.items[0]}
+            badgeColorByChipColor={badgeColorByChipColor}
+          />
+        )
+      )}
+    </Box>
+  );
+}
+
+SectionItems.propTypes = {
+  section: PropTypes.object.isRequired,
+  accentColor: PropTypes.string.isRequired,
+  badgeColorByChipColor: PropTypes.object.isRequired,
+};
 
 function DetailPanel({ row, onPatientOpen }) {
   const theme = useTheme();
@@ -328,90 +601,11 @@ function DetailPanel({ row, onPatientOpen }) {
                   minWidth: 0,
                 }}
               >
-                {section.items.map((item, itemIndex) => {
-                  const itemName = String(item?.name ?? item?.value ?? "").trim() || "Unnamed";
-                  const badges = renderDetailItemChips(item)
-                    .map((chipNode, chipIndex) => ({
-                      key: chipNode?.key || `${section.key}-${itemIndex}-chip-${chipIndex}`,
-                      label: chipNode?.props?.label,
-                      color: chipNode?.props?.color || "default",
-                    }))
-                    .filter((badge) => Boolean(String(badge.label || "").trim()));
-
-                  return (
-                    <Box
-                      key={`${section.key}-${itemIndex}`}
-                      component="div"
-                      sx={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        flexWrap: "wrap",
-                        gap: "2px 6px",
-                        minWidth: 0,
-                      }}
-                    >
-                      <Typography
-                        component="span"
-                        variant="body2"
-                        sx={
-                          item?.negated || item?.historic
-                            ? {
-                                ...getDetailNameStyle(item),
-                                whiteSpace: "normal",
-                                overflowWrap: "anywhere",
-                                lineHeight: 1.25,
-                              }
-                            : {
-                                ...getDetailNameStyle(item),
-                                color: alpha(theme.palette.text.primary, 0.85),
-                                whiteSpace: "normal",
-                                overflowWrap: "anywhere",
-                                lineHeight: 1.25,
-                              }
-                        }
-                      >
-                        {itemName}
-                      </Typography>
-
-                      {badges.length > 0 ? (
-                        <Box
-                          component="span"
-                          sx={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 0.5,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {badges.map((badge) => {
-                            const badgeColor = badgeColorByChipColor[badge.color] || badgeColorByChipColor.default;
-                            return (
-                              <Typography
-                                key={`${section.key}-${itemIndex}-${badge.key}`}
-                                component="span"
-                                variant="caption"
-                                sx={{
-                                  px: 0.5,
-                                  py: 0,
-                                  borderRadius: "9px",
-                                  fontSize: "0.65rem",
-                                  lineHeight: 1.5,
-                                  border: "1px solid",
-                                  borderColor: badgeColor.borderColor,
-                                  color: badgeColor.color,
-                                  bgcolor: badgeColor.bgcolor,
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {badge.label}
-                              </Typography>
-                            );
-                          })}
-                        </Box>
-                      ) : null}
-                    </Box>
-                  );
-                })}
+                <SectionItems
+                  section={section}
+                  accentColor={accentColor}
+                  badgeColorByChipColor={badgeColorByChipColor}
+                />
               </Box>
             </Box>
           ))}
