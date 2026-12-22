@@ -18,7 +18,7 @@ The patient opens as a tab in the drawer.
 
 ![The embedded patient view with Cancer and Tumor Detail, Patient Summary, and the document timeline](../assets/screenshots/end-user/embedded-patient-view.png)
 
-**Standalone Patient View (from Home).** A separate page where you look a patient up by ID. It shows demographics, cancer and tumor detail, the document timeline, the Event Timeline, and the Document Viewer, but **not** the structured Patient Summary. See [Standalone Patient View](standalone-patient-view.md).
+**Standalone Patient View (at `/patient`).** A separate page where you look a patient up by ID. It shows demographics, cancer and tumor detail, the document timeline, the Event Timeline, and the Document Viewer, but **not** the structured Patient Summary. See [Standalone Patient View](standalone-patient-view.md).
 
 ## Choose how the patient view reads
 

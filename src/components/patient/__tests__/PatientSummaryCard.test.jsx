@@ -180,7 +180,7 @@ describe("PatientSummaryCard", () => {
     unmount();
   });
 
-  it("hides findings below the confidence slider threshold and reports the hidden count", () => {
+  it("greys out findings below the confidence slider threshold, in place, and reports how many", () => {
     const sections = [
       {
         key: "diagnoses",
@@ -206,10 +206,10 @@ describe("PatientSummaryCard", () => {
 
     const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
 
-    // The confidence filter starts at 0%, so nothing is hidden.
+    // The confidence filter starts at 0%, so nothing is greyed.
     expect(container.textContent).toContain("High Confidence Finding");
     expect(container.textContent).toContain("Low Confidence Finding");
-    expect(container.textContent).not.toContain("hidden below");
+    expect(container.textContent).not.toContain("greyed out");
 
     const slider = container.querySelector('input[type="range"]');
     expect(slider).not.toBeNull();
@@ -219,12 +219,23 @@ describe("PatientSummaryCard", () => {
 
     unmount();
 
+    const onSelectItem = jest.fn();
+    sections[0].items[1].documentIds = ["d2"];
+    sections[0].items.push({ name: "Unscored Finding" });
     const filtered = renderComponent(
-      <PatientSummaryCard sections={sections} confidenceThreshold={100} />
+      <PatientSummaryCard sections={sections} confidenceThreshold={100} onSelectItem={onSelectItem} />
     );
     expect(filtered.container.textContent).toContain("High Confidence Finding");
-    expect(filtered.container.textContent).not.toContain("Low Confidence Finding");
-    expect(filtered.container.textContent).toContain("1 finding hidden below 100% confidence.");
+    expect(filtered.container.textContent).toContain("1 finding below 100% confidence greyed out.");
+    // Only the low one: a finding with no score is never greyed.
+    const greyed = filtered.container.querySelectorAll('[data-greyed="true"]');
+    expect(greyed).toHaveLength(1);
+    const button = greyed[0].querySelector("button");
+    expect(button.getAttribute("aria-label")).toBe(
+      "Low Confidence Finding: open source document. Below the confidence setting"
+    );
+    act(() => button.click());
+    expect(onSelectItem).toHaveBeenCalledTimes(1);
     filtered.unmount();
   });
 

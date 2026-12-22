@@ -5,7 +5,7 @@ sidebar_label: WCAG 2.2 audit
 
 # WCAG 2.2 Level AA audit
 
-**First audit December 21, 2026. Fixes rechecked December 22, 2026.** Of the 55 Level A and AA criteria, **43 are met, 1 is not met and 11 do not apply**. The first audit found 27 met and 17 not met. The Visualizer is partially conformant, so it can't carry the W3C conformance logo yet.
+**First audit December 21, 2026. Fixes rechecked December 22, 2026.** Of the 55 Level A and AA criteria, **42 are met, 2 are not met and 11 do not apply**. The first audit found 27 met and 17 not met. The Visualizer is partially conformant, so it can't carry the W3C conformance logo yet.
 
 This page has what a developer needs to fix what is left, and what was found and fixed. The result for every criterion is on the Accessibility Statement (`/accessibility`), which reads it from `src/constants/wcagAudit.js`.
 
@@ -15,6 +15,7 @@ This page has what a developer needs to fix what is left, and what was found and
 | --- | --- | --- |
 | Patient dots are too close together (finding 9) | 2.5.8 | A design decision. A row holds up to 20 dots about 6 pixels apart, so 24-pixel targets don't fit. One option is to draw dots only where they fit and a bar where they don't |
 | Event Timeline rows are 15 pixels apart (found in the recheck) | 2.5.8 | A design decision. Rows 24 pixels apart would make the chart about 60% taller (`LANE.height` in `src/constants/eventRelationTimeline.js`) |
+| Nothing links to the standalone Patient View (finding 17) | 2.4.5 | A decision. It was left without a link on purpose; removing the page, or linking it from somewhere less prominent, would also meet this |
 | No screen reader test | All | A person, with VoiceOver and NVDA |
 
 ## What was tested
@@ -157,9 +158,9 @@ A card's button shows "Age at Dx Details" but is named "Open Age at Dx filter". 
 
 All of them are "DeepPhe Cohort Filter". Give each page its own, with the patient's ID on the Patient View only where that is safe to show in a browser tab.
 
-### 17. Nothing links to the standalone Patient View (2.4.5, AA) — fixed
+### 17. Nothing links to the standalone Patient View (2.4.5, AA) — left as it is
 
-It opens only from a typed address. Link it from the Cohort Explorer.
+It opens only from a typed address. A link from the Cohort Explorer was added and then removed, because having two patient views confused people.
 
 ### 18. The email field has no autofill hint (1.3.5, AA) — fixed
 

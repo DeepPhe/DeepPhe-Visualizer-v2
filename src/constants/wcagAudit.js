@@ -86,7 +86,7 @@ export const WCAG_AUDIT_CRITERIA = [
     "",
   ],
   ["2.4.4", "Link Purpose (In Context)", "A", MET, ""],
-  ["2.4.5", "Multiple Ways", "AA", MET, ""],
+  ["2.4.5", "Multiple Ways", "AA", NOT_MET, "No page links to the standalone Patient View. It opens only from its address."],
   ["2.4.6", "Headings and Labels", "AA", MET, ""],
   ["2.4.7", "Focus Visible", "AA", MET, ""],
   [

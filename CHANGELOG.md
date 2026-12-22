@@ -41,7 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     pointer is on it and closes with **Escape**. Dots are drawn at full strength
   - Filter values: values that can't be chosen are still announced as buttons, and the
     expand arrows are 24 pixels wide
-  - The Cohort Explorer links to the standalone Patient View
 
 ### Added
 - **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
@@ -113,13 +112,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
+- **Patient Summary** in the patient view: findings below the confidence setting are greyed
+  out in place instead of removed, as in the Document Viewer. They still open their notes
 - **Feedback** is a button in the header bar of the Cohort Explorer and the Patient View.
   It no longer floats over the page
 - **Cancer and Tumor Detail** in the patient drawer: the demographics sit beside the cancer
   table instead of above it, and the "attributes differ" count is gone
 - **Document Viewer** opens at 75% of the window's width (was at most 1040 pixels)
 - The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a
-  full audit (43 of 55 criteria met, 1 not met, 11 that do not apply), and says how to
+  full audit (42 of 55 criteria met, 2 not met, 11 that do not apply), and says how to
   report a problem in place of a blank email address
 - **Filter bars match their counts once there is a selection.** For a count such
   as 20/500, the solid bar is now the 20 selected patients, in front of an

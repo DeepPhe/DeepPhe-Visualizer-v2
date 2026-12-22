@@ -48,6 +48,6 @@ The **Accessibility Statement** is linked from the Accessibility menu. It record
 
 - **Target:** WCAG 2.2 Level AA
 - **Status:** Partially conformant
-- **Audit:** December 22, 2026. Of 55 criteria, 43 are met, 1 is not, and 11 do not apply. Not yet tested with a screen reader. See the [WCAG 2.2 audit](../reference/wcag-2.2-audit.md)
+- **Audit:** December 22, 2026. Of 55 criteria, 42 are met, 2 are not, and 11 do not apply. Not yet tested with a screen reader. See the [WCAG 2.2 audit](../reference/wcag-2.2-audit.md)
 
 If a control is difficult to use with assistive technology, note the page, the control's label, your browser, and your assistive-technology version when reporting the issue.
