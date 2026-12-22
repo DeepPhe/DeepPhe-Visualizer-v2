@@ -29,18 +29,17 @@ Items are styled to convey clinical meaning:
 
 ## Filter by confidence
 
-Each finding carries an **extraction confidence** — how sure the natural-language processing was about it. A **Confidence** slider in the card header hides findings below a chosen threshold so you can focus on the most certain results.
+Each finding carries an **extraction confidence** — how sure the natural-language processing was about it. A **Confidence** slider in the card header greys out findings below a chosen threshold so you can focus on the most certain results.
 
-![The Patient Summary confidence slider, with a message noting how many findings are hidden below the threshold](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
+![The Patient Summary confidence slider, with a message noting how many findings are below the threshold](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
 
 - Drag the slider between **0%** and **100%** (in 5% steps) to set the minimum confidence.
-- Findings below the threshold are hidden, and a live message reports how many — for example, *"3 findings hidden below 85% confidence."*
-- Findings with **no confidence score** are always kept, so nothing is silently dropped for lack of a score.
-- If nothing meets the threshold, the card says so and prompts you to lower it.
+- Findings below the threshold turn grey but stay in place, and still open their notes. A live message reports how many — for example, *"3 findings below 85% confidence greyed out."*
+- Findings with **no confidence score** are never greyed out.
 
 :::note
 
-The threshold starts at **0%**, so the card opens showing every finding. Raise the slider to keep only the more certain ones; findings with no confidence score always stay.
+The threshold starts at **0%**, so the card opens with nothing greyed out. Raise the slider to make the more certain findings stand out.
 
 :::
 

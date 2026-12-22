@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import PropTypes from "prop-types";
 import {
   Box,
@@ -16,6 +16,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
+import { visuallyHidden } from "@mui/utils";
 import { alpha, useTheme } from "@mui/material/styles";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
@@ -57,6 +58,7 @@ function SummaryItem({
   onSelectItem = undefined,
   onOpenMenu = undefined,
   selectedFactId = "",
+  isGreyed = false,
 }) {
   const theme = useTheme();
 
@@ -82,9 +84,9 @@ function SummaryItem({
 
   const confidence = getItemConfidence(item);
   const confidencePercent = formatConfidencePercent(confidence);
-  const confidenceTitle = `Confidence: ${confidencePercent}`;
+  const confidenceTitle = `Confidence: ${confidencePercent}${isGreyed ? " (below the confidence setting)" : ""}`;
 
-  const textColor = isNegated
+  const textColor = isNegated || isGreyed
     ? "text.disabled"
     : isHistoric
     ? "text.secondary"
@@ -98,7 +100,7 @@ function SummaryItem({
         <Box
           component="span"
           aria-hidden="true"
-          sx={{ ml: 0.4, fontSize: "0.6rem", fontWeight: 700, color: "text.secondary" }}
+          sx={{ ml: 0.4, fontSize: "0.6rem", fontWeight: 700, color: isGreyed ? "inherit" : "text.secondary" }}
         >
           {confidence != null ? `${confidencePercent} ` : ""}({documentCount})
         </Box>
@@ -137,7 +139,7 @@ function SummaryItem({
             documentCount > 1
               ? `${confidence != null ? `${confidencePercent} confidence, ` : ""}choose from ${documentCount} source documents`
               : "open source document"
-          }`}
+          }${isGreyed ? ". Below the confidence setting" : ""}`}
           sx={{
             appearance: "none",
             border: "none",
@@ -154,12 +156,14 @@ function SummaryItem({
             lineHeight: 1.25,
             textAlign: "left",
             cursor: "pointer",
-            color: isNegated || isHistoric ? textColor : "primary.main",
+            color: isNegated || isHistoric || isGreyed ? textColor : "primary.main",
             bgcolor: isSelected ? alpha(theme.palette.primary.main, 0.14) : "transparent",
-            textDecoration: "underline",
+            // Greyed findings also lose the underline, so the difference isn't color alone.
+            textDecoration: isGreyed ? "none" : "underline",
             textDecorationStyle: "dotted",
             textUnderlineOffset: "2px",
             "&:hover": {
+              textDecoration: "underline",
               textDecorationStyle: "solid",
               bgcolor: alpha(theme.palette.primary.main, 0.08),
             },
@@ -181,11 +185,21 @@ function SummaryItem({
           }}
         >
           {nameContent}
+          {isGreyed ? (
+            <Box component="span" sx={visuallyHidden}>
+              , below the confidence setting
+            </Box>
+          ) : null}
         </Typography>
       );
 
+  const greyedChipSx = isGreyed
+    ? { bgcolor: "transparent", color: "text.disabled", borderColor: "divider" }
+    : {};
+
   return (
     <Box
+      data-greyed={isGreyed ? "true" : undefined}
       sx={{
         display: "flex",
         alignItems: "baseline",
@@ -211,6 +225,7 @@ function SummaryItem({
             color: theme.palette.text.secondary,
             border: `1px solid ${alpha(theme.palette.text.secondary, 0.35)}`,
             "& .MuiChip-label": { px: 0.75 },
+            ...greyedChipSx,
           }}
         />
       ) : null}
@@ -227,6 +242,7 @@ function SummaryItem({
             color: getTintedTextColor(theme, theme.palette.warning.main, 0.12),
             border: `1px solid ${alpha(theme.palette.warning.main, 0.35)}`,
             "& .MuiChip-label": { px: 0.75 },
+            ...greyedChipSx,
           }}
         />
       ) : null}
@@ -252,6 +268,7 @@ SummaryItem.propTypes = {
   onSelectItem: PropTypes.func,
   onOpenMenu: PropTypes.func,
   selectedFactId: PropTypes.string,
+  isGreyed: PropTypes.bool,
 };
 
 /**
@@ -280,9 +297,9 @@ export default function PatientSummaryCard({
   // the item's rect when opened via keyboard).
   const [contextMenu, setContextMenu] = useState(null);
 
-  // Minimum-confidence filter (percent). Findings below the threshold are hidden;
-  // findings with no traceable confidence are always kept so we never silently
-  // drop data we can't score.
+  // Minimum confidence (percent). Findings below it are greyed out in place, as in the Document
+  // Viewer, and still open their documents. Findings with no traceable confidence never are,
+  // because we can't score them.
   const [internalConfidenceThreshold, setInternalConfidenceThreshold] = useState(0);
   const hasControlledConfidenceThreshold = Number.isFinite(
     Number(controlledConfidenceThreshold)
@@ -299,30 +316,14 @@ export default function PatientSummaryCard({
   };
   const thresholdFraction = confidenceThreshold / 100;
 
-  const filteredSections = useMemo(() => {
-    if (thresholdFraction <= 0) {
-      return sections;
-    }
-    return sections
-      .map((section) => ({
-        ...section,
-        items: (section.items || []).filter((item) => {
-          const confidence = getItemConfidence(item);
-          return confidence == null || confidence >= thresholdFraction - 1e-9;
-        }),
-      }))
-      .filter((section) => section.items.length > 0);
-  }, [sections, thresholdFraction]);
-
-  const totalItemCount = useMemo(
-    () => sections.reduce((count, section) => count + (section.items?.length || 0), 0),
-    [sections]
+  const isBelowThreshold = (item) => {
+    const confidence = getItemConfidence(item);
+    return confidence != null && confidence < thresholdFraction - 1e-9;
+  };
+  const greyedItemCount = sections.reduce(
+    (count, section) => count + (section.items || []).filter(isBelowThreshold).length,
+    0
   );
-  const visibleItemCount = useMemo(
-    () => filteredSections.reduce((count, section) => count + (section.items?.length || 0), 0),
-    [filteredSections]
-  );
-  const hiddenItemCount = totalItemCount - visibleItemCount;
 
   const handleOpenItemMenu = (selection, position) => {
     if (!selection || !Array.isArray(selection.documentRanking) || selection.documentRanking.length <= 1) {
@@ -349,11 +350,11 @@ export default function PatientSummaryCard({
   // renders an empty trailing column, then spread sections across them by
   // estimated height so the tall BIOMARKERS block doesn't strand a column.
   const maxColumns = upXl ? 4 : upLg ? 3 : upSm ? 2 : 1;
-  const columnCount = Math.max(1, Math.min(maxColumns, filteredSections.length || 1));
+  const columnCount = Math.max(1, Math.min(maxColumns, sections.length || 1));
   const balancedColumns = (() => {
     const columns = Array.from({ length: columnCount }, () => ({ items: [], height: 0 }));
     const estimateHeight = (section) => 30 + (section.items?.length || 0) * 22;
-    filteredSections.forEach((section) => {
+    sections.forEach((section) => {
       const target = columns.reduce(
         (shortest, column) => (column.height < shortest.height ? column : shortest),
         columns[0]
@@ -392,7 +393,7 @@ export default function PatientSummaryCard({
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
             {sections.length > 0 && expanded ? (
-              <Tooltip title="Hide findings below this extraction confidence">
+              <Tooltip title="Grey out findings below this extraction confidence">
                 <Stack
                   direction="row"
                   spacing={0.75}
@@ -481,19 +482,13 @@ export default function PatientSummaryCard({
             variant="caption"
             color="text.secondary"
             aria-live="polite"
-            sx={{ display: "block", px: 0.25, pb: hiddenItemCount > 0 ? 0.6 : 0 }}
+            sx={{ display: "block", px: 0.25, pb: greyedItemCount > 0 ? 0.6 : 0 }}
           >
-            {hiddenItemCount > 0
-              ? `${hiddenItemCount} finding${hiddenItemCount === 1 ? "" : "s"} hidden below ${confidenceThreshold}% confidence.`
+            {greyedItemCount > 0
+              ? `${greyedItemCount} finding${greyedItemCount === 1 ? "" : "s"} below ${confidenceThreshold}% confidence greyed out.`
               : ""}
           </Typography>
 
-          {filteredSections.length === 0 ? (
-            <Typography variant="body2" color="text.secondary" sx={{ px: 0.25 }}>
-              No findings at or above {confidenceThreshold}% confidence. Lower the confidence
-              filter to show more.
-            </Typography>
-          ) : (
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
             {balancedColumns.map((column, columnIndex) => (
               <Box
@@ -534,6 +529,7 @@ export default function PatientSummaryCard({
                       <SummaryItem
                         key={`${section.key}-${itemIndex}`}
                         item={item}
+                        isGreyed={isBelowThreshold(item)}
                         onSelectItem={onSelectItem}
                         onOpenMenu={handleOpenItemMenu}
                         selectedFactId={selectedFactId}
@@ -544,7 +540,6 @@ export default function PatientSummaryCard({
               </Box>
             ))}
           </Box>
-          )}
         </Box>
       )}
 

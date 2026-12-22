@@ -5,7 +5,7 @@ sidebar_label: Standalone Patient View
 
 # Standalone Patient View
 
-The **Patient View** is a separate page for looking up one patient by ID. Reach it from **Home** → **Open Patient View**.
+The **Patient View** is a separate page for looking up one patient by ID. No page links to it: open it by adding `/patient` to the Visualizer's address.
 
 ![The standalone Patient Lookup form with a Patient ID field, Load Patient, and Random](../assets/screenshots/end-user/standalone-patient-lookup.png)
 

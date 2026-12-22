@@ -165,9 +165,6 @@ export default function FiltersToolbar({
                       Home
                     </Typography>
                   </MuiLink>
-                  <MuiLink component={RouterLink} to="/patient" variant="body2" sx={{ fontWeight: 500 }}>
-                    Patient View
-                  </MuiLink>
                 </Box>
                 <Typography
                   id="filters-page-title"

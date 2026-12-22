@@ -24,7 +24,7 @@ Beside the title, a running count tells you the size of your cohort:
 
 | Control | What it does | Changes the cohort? |
 | --- | --- | --- |
-| **Home** | Returns to the landing page, with links to the Cohort Explorer, the standalone Patient View, and the Accessibility Statement. | No |
+| **Home** | Returns to the Cohort Explorer. | No |
 | **Bars behind dots** | Adds a faint proportional bar behind [patient dots](patient-dots.md) while keeping the dots dominant. | No |
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
 | **Theme** | Chooses a supplied theme (**Standard**, **Obsidian**, **Vapor**) or opens the **Theme Builder**. See [Theme and Theme Builder](../customization/theme-builder.md). | No |

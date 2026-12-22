@@ -62,9 +62,9 @@ describe("FiltersToolbar unit of analysis label", () => {
     unmount();
   });
 
-  it("links to the Patient View", () => {
+  it("does not link to the standalone Patient View", () => {
     const { container, unmount } = render(<FiltersToolbar hasActiveFilters={false} totalPatientCount={500} />);
-    expect(container.querySelector('nav a[href="/patient"]').textContent).toBe("Patient View");
+    expect(container.querySelector('a[href="/patient"]')).toBeNull();
     unmount();
   });
 
