@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import PropTypes from "prop-types";
 import {
   Alert,
@@ -55,6 +55,14 @@ export default function FilterDetailModal({
   barLengthTotal = null,
 }) {
   const title = activeFilterDetail?.classDisplayName || "Filter details";
+  // The chart gets every row and the labels the search matched, so selected
+  // values stay in view whatever is being searched for.
+  const allRows = activeFilterDetail?.chartData || EMPTY_VALUES;
+  const isSearching = searchQuery.trim().length > 0;
+  const listedLabels = useMemo(
+    () => (isSearching ? chartData.map((row) => row.label) : null),
+    [chartData, isSearching]
+  );
   const isAscending = sortDirection === FILTER_SORT_DIRECTION.ASC;
 
   return (
@@ -97,7 +105,7 @@ export default function FilterDetailModal({
             </Tooltip>
           </Stack>
           {activeFilterDetail?.classError ? <Alert severity="error">{activeFilterDetail.classError}</Alert> : null}
-          {chartData.length > 0 ? (
+          {allRows.length > 0 ? (
             <HorizontalBarFilter
               key={
                 activeFilterDetail
@@ -114,7 +122,8 @@ export default function FilterDetailModal({
               allowCollapse={false}
               showSortDimensionToggle={false}
               showSortCycleButton={false}
-              data={chartData}
+              data={allRows}
+              listedLabels={listedLabels}
               selectedValues={activeFilterDetail?.selectedValues || EMPTY_VALUES}
               onSelectionChange={onSelectionChange}
               onRowToggleExpand={onRowToggleExpand}

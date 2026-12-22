@@ -3,7 +3,7 @@ import {
   createCustomSortIndexMap,
   formatCountLabel,
   normalizeChartData,
-  applyHeldOrder,
+  computeSelectedSectionLayout,
   partitionRowsBySelection,
   shouldShowPatientDots,
   sortChartData,
@@ -231,19 +231,33 @@ describe("patient dot helpers", () => {
   });
 });
 
-describe("applyHeldOrder", () => {
-  const rows = (labels) => labels.map((label) => ({ label }));
-  const labelsOf = (list) => list.map((row) => row.label);
+describe("computeSelectedSectionLayout", () => {
+  const layout = (props) =>
+    computeSelectedSectionLayout({ rowHeight: 30, sharedHeight: 420, listContentHeight: 3000, ...props });
 
-  it("keeps the held order whatever order the rows arrive in", () => {
-    expect(labelsOf(applyHeldOrder(rows(["A", "B", "C"]), ["C", "A", "B"]))).toEqual(["C", "A", "B"]);
+  it("takes no room when nothing is selected", () => {
+    expect(layout({ selectedRowCount: 0 }).outerHeight).toBe(0);
   });
 
-  it("puts rows that were not held last, in the order given", () => {
-    expect(labelsOf(applyHeldOrder(rows(["N", "A", "M", "B"]), ["B", "A"]))).toEqual(["B", "A", "N", "M"]);
+  it("is a header and one row per value, in whole rows", () => {
+    expect(layout({ selectedRowCount: 2 })).toMatchObject({ outerHeight: 90, visibleRowCount: 2 });
   });
 
-  it("skips held labels that no longer have a row", () => {
-    expect(labelsOf(applyHeldOrder(rows(["A", "C"]), ["C", "B", "A"]))).toEqual(["C", "A"]);
+  it("stops at half of the shared height", () => {
+    expect(layout({ selectedRowCount: 20 })).toMatchObject({ outerHeight: 210, visibleRowCount: 6 });
+  });
+
+  it("shows two values on a small card", () => {
+    expect(layout({ selectedRowCount: 4, sharedHeight: 160 })).toMatchObject({ visibleRowCount: 2 });
+  });
+
+  it("uses the room a short list leaves, so the two still fill the shared height", () => {
+    const { outerHeight } = layout({ selectedRowCount: 20, listContentHeight: 80 });
+    expect(outerHeight).toBe(360);
+    expect(outerHeight + 80).toBeGreaterThanOrEqual(420);
+  });
+
+  it("always shows at least one value", () => {
+    expect(layout({ selectedRowCount: 5, sharedHeight: 70 }).visibleRowCount).toBe(1);
   });
 });

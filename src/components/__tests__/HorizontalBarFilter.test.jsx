@@ -519,249 +519,215 @@ function getRowOverlay(container, label) {
   return container.querySelector(`.horizontal-bar-filter-row-overlay[data-row-label="${label}"]`);
 }
 
-describe("HorizontalBarFilter selected values first", () => {
-  // 14 rows is 440px of chart, so a 130px viewport has to scroll.
-  const SCROLLING_HEIGHT = 130;
+function getLabelsIn(container, selector) {
+  return Array.from(container.querySelectorAll(`${selector} .horizontal-bar-filter-row-overlay`)).map((node) =>
+    node.getAttribute("data-row-label")
+  );
+}
+const getSelectedLabels = (container) => getLabelsIn(container, ".horizontal-bar-filter-selected-section");
+const getListLabels = (container) => getLabelsIn(container, ".horizontal-bar-filter-chart-viewport");
+const getSelectedHeader = (container) =>
+  container.querySelector(".horizontal-bar-filter-selected-header")?.textContent;
+const without = (...labels) => LETTER_LABELS.filter((label) => !labels.includes(label));
 
-  it("pins selected values to the top of a list long enough to scroll", () => {
-    const { container, unmount } = renderComponent(
-      <HorizontalBarFilter
-        title="Procedures"
-        data={LETTER_ROWS}
-        selectedValues={["M", "B"]}
-        onSelectionChange={jest.fn()}
-        height={SCROLLING_HEIGHT}
-      />
+async function pressKey(element, key) {
+  await act(async () => {
+    element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    await Promise.resolve();
+  });
+}
+
+describe("HorizontalBarFilter Selected container", () => {
+  // 14 rows is 440px of chart, so a 240px viewport has to scroll.
+  const SCROLLING_HEIGHT = 240;
+  const render = (props = {}) =>
+    renderComponent(
+      <ControlledBarFilter title="Procedures" data={LETTER_ROWS} height={SCROLLING_HEIGHT} {...props} />
     );
 
-    expect(getRowLabelOrder(container, LETTER_LABELS)).toEqual([
-      "B", "M", "A", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "N",
-    ]);
-    const headerLabel = container.querySelector(".horizontal-bar-filter-selected-header-label");
-    expect(headerLabel.textContent).toBe("Selected (2)");
-    // The rest of the list restarts the sort order, so it starts at a divider.
-    const divider = container.querySelector(".horizontal-bar-filter-selected-divider");
-    expect(divider).not.toBeNull();
-    expect(divider.parentElement.querySelector(".horizontal-bar-filter-row-label").textContent).toBe("A");
+  it("moves a clicked value into the container at once, outside the scrolling list", async () => {
+    const { container, unmount } = render();
+    expect(getSelectedHeader(container)).toBeUndefined();
+
+    await clickAsync(getRowOverlay(container, "M"));
+
+    expect(getSelectedHeader(container)).toBe("Selected (1)");
+    expect(getSelectedLabels(container)).toEqual(["M"]);
+    expect(getListLabels(container)).toEqual(without("M"));
 
     unmount();
   });
 
-  it("keeps the active sort order within the selected values and within the rest", () => {
-    const { container, unmount } = renderComponent(
-      <HorizontalBarFilter
-        title="Procedures"
-        data={LETTER_ROWS}
-        selectedValues={["B", "M"]}
-        onSelectionChange={jest.fn()}
-        defaultSort="alpha-desc"
-        height={SCROLLING_HEIGHT}
-      />
-    );
+  it("moves a value back to its place in the list when it is clicked in the container", async () => {
+    const { container, unmount } = render({ initialSelected: ["B", "M"] });
 
-    expect(getRowLabelOrder(container, LETTER_LABELS)).toEqual([
-      "M", "B", "N", "L", "K", "J", "I", "H", "G", "F", "E", "D", "C", "A",
-    ]);
+    await clickAsync(getRowOverlay(container, "B"));
+    expect(getSelectedLabels(container)).toEqual(["M"]);
+    expect(getListLabels(container)).toEqual(without("M"));
+
+    await clickAsync(getRowOverlay(container, "M"));
+    expect(getSelectedHeader(container)).toBeUndefined();
+    expect(getListLabels(container)).toEqual(LETTER_LABELS);
 
     unmount();
   });
 
-  it("leaves the order of a list that fits alone, with no selected header", () => {
-    const labels = LETTER_LABELS.slice(0, 5);
-    const { container, unmount } = renderComponent(
-      <HorizontalBarFilter
-        title="Procedures"
-        data={LETTER_ROWS.slice(0, 5)}
-        selectedValues={["C", "A"]}
-        onSelectionChange={jest.fn()}
-      />
-    );
+  it("keeps the active sort order in the container and in the list", () => {
+    const { container, unmount } = render({ initialSelected: ["B", "M"], defaultSort: "alpha-desc" });
 
-    expect(getRowLabelOrder(container, labels)).toEqual(["A", "B", "C", "D", "E"]);
-    expect(container.querySelector(".horizontal-bar-filter-selected-header")).toBeNull();
-    expect(container.querySelector(".horizontal-bar-filter-selected-divider")).toBeNull();
+    expect(getSelectedLabels(container)).toEqual(["M", "B"]);
+    expect(getListLabels(container)).toEqual(without("B", "M").reverse());
 
     unmount();
   });
 
-  it("brings a value's whole hierarchy group up when one of its children is selected", () => {
-    const rows = [
-      { label: "Stage I", displayLabel: "Stage I", value: 5, _isRolledUp: true, _expandable: true, _isExpandedParent: true },
-      { label: "Stage IA", displayLabel: "Stage IA", value: 2, _isChild: true },
-      { label: "Stage IB", displayLabel: "Stage IB", value: 3, _isChild: true },
-      ...LETTER_LABELS.slice(0, 11).map((label, index) => ({ label, displayLabel: label, value: index + 1 })),
-    ];
-    const labels = rows.map((row) => row.label);
-    const { container, unmount } = renderComponent(
-      <HorizontalBarFilter
-        title="Stage"
-        data={rows}
-        selectedValues={["Stage IB"]}
-        onSelectionChange={jest.fn()}
-        height={SCROLLING_HEIGHT}
-      />
-    );
+  it("leaves a list that fits alone", () => {
+    const { container, unmount } = render({
+      data: LETTER_ROWS.slice(0, 5),
+      initialSelected: ["C", "A"],
+    });
 
-    expect(getRowLabelOrder(container, labels).slice(0, 4)).toEqual(["Stage I", "Stage IA", "Stage IB", "A"]);
+    expect(getSelectedHeader(container)).toBeUndefined();
+    expect(getListLabels(container)).toEqual(["A", "B", "C", "D", "E"]);
 
     unmount();
   });
 
-  it("keeps focus on a row selected from the keyboard and brings it back into view", async () => {
-    const { container, unmount } = renderComponent(
-      <ControlledBarFilter title="Procedures" data={LETTER_ROWS} height={SCROLLING_HEIGHT} />
-    );
+  it("moves a value's whole hierarchy group and counts only the selected values", () => {
+    const { container, unmount } = render({
+      data: [
+        { label: "Stage I", value: 5, _isRolledUp: true, _expandable: true, _isExpandedParent: true },
+        { label: "Stage IA", value: 2, _isChild: true },
+        { label: "Stage IB", value: 3, _isChild: true },
+        ...LETTER_ROWS.slice(0, 11),
+      ],
+      initialSelected: ["Stage IB"],
+    });
 
+    expect(getSelectedLabels(container)).toEqual(["Stage I", "Stage IA", "Stage IB"]);
+    expect(getSelectedHeader(container)).toBe("Selected (1)");
+    expect(getListLabels(container)).toEqual(LETTER_LABELS.slice(0, 11));
+
+    unmount();
+  });
+
+  it("keeps selected values in the container when a search does not match them", () => {
+    const { container, unmount } = render({ initialSelected: ["M"], listedLabels: ["A", "B"] });
+
+    expect(getSelectedLabels(container)).toEqual(["M"]);
+    expect(getListLabels(container)).toEqual(["A", "B"]);
+
+    unmount();
+  });
+
+  it("starts a new search at its first match, but stays put when a value is picked from it", async () => {
+    let search;
+    function Harness() {
+      const [listedLabels, setListedLabels] = React.useState(null);
+      search = setListedLabels;
+      return <ControlledBarFilter data={LETTER_ROWS} height={SCROLLING_HEIGHT} listedLabels={listedLabels} />;
+    }
+    const { container, unmount } = renderComponent(<Harness />);
     const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
-    viewport.scrollTop = 300;
-    const overlay = getRowOverlay(container, "M");
-    await focusAsync(overlay);
-    expect(document.activeElement).toBe(overlay);
 
-    await act(async () => {
-      overlay.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      await Promise.resolve();
-    });
-
-    await waitFor(() => {
-      expect(document.activeElement?.getAttribute("data-row-label")).toBe("M");
-    });
+    viewport.scrollTop = 150;
+    await act(async () => search(LETTER_LABELS.slice(0, 12)));
     expect(viewport.scrollTop).toBe(0);
-    expect(getRowLabelOrder(container, LETTER_LABELS)[0]).toBe("M");
+
+    viewport.scrollTop = 90;
+    await act(async () => search(LETTER_LABELS.slice(0, 12)));
+    expect(viewport.scrollTop).toBe(90);
 
     unmount();
   });
 
-  it("keeps a clicked row focused without moving the scroll position", async () => {
-    const { container, unmount } = renderComponent(
-      <ControlledBarFilter title="Procedures" data={LETTER_ROWS} height={SCROLLING_HEIGHT} />
-    );
+  it("says so when nothing is left to list", () => {
+    const emptyMessage = (props) => {
+      const { container, unmount } = render(props);
+      const text = container.querySelector(".horizontal-bar-filter-list-empty")?.textContent;
+      unmount();
+      return text;
+    };
 
+    expect(emptyMessage({ listedLabels: [] })).toBe("No matching values.");
+    expect(emptyMessage({ listedLabels: ["M"], initialSelected: ["M"] })).toBe("No other matching values.");
+    expect(emptyMessage({ initialSelected: LETTER_LABELS })).toBe("All values are selected.");
+  });
+
+  it("ignores the second click of a double-click when another row has moved under it", async () => {
+    const { container, unmount } = render();
+    const clickWithDetail = async (label, detail) => {
+      await act(async () => {
+        getRowOverlay(container, label).dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+        await Promise.resolve();
+      });
+    };
+
+    await clickWithDetail("M", 1);
+    await clickWithDetail("L", 2);
+    expect(getSelectedLabels(container)).toEqual(["M"]);
+
+    await clickWithDetail("L", 1);
+    expect(getSelectedLabels(container)).toEqual(["L", "M"]);
+
+    unmount();
+  });
+
+  it("holds the rows after a clicked one still on screen", async () => {
+    const { container, unmount } = render();
     const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
-    viewport.scrollTop = 300;
-    const overlay = getRowOverlay(container, "M");
-    await focusAsync(overlay);
+    viewport.scrollTop = 150;
 
-    await clickAsync(overlay);
-
-    await waitFor(() => {
-      expect(document.activeElement?.getAttribute("data-row-label")).toBe("M");
-    });
-    expect(viewport.scrollTop).toBe(300);
+    // The container opens two rows tall and one row leaves the list above "H".
+    await clickAsync(getRowOverlay(container, "G"));
+    expect(viewport.scrollTop).toBe(180);
+    // From then on it grows by the row that leaves, so nothing needs to scroll.
+    await clickAsync(getRowOverlay(container, "I"));
+    expect(viewport.scrollTop).toBe(180);
 
     unmount();
   });
 
-  it("follows a keyboard-selected row into the selected section of a virtualized list", async () => {
-    // More than 30 rows in a 130px viewport renders only the rows near the scroll position.
-    const labels = Array.from({ length: 40 }, (_, index) => `Row ${String(index + 1).padStart(2, "0")}`);
-    const rows = labels.map((label, index) => ({ label, displayLabel: label, value: index + 1 }));
-    const { container, unmount } = renderComponent(
-      <ControlledBarFilter title="Procedures" data={rows} height={SCROLLING_HEIGHT} />
-    );
+  it("scrolls the container to a value added past the rows it shows", async () => {
+    const { container, unmount } = render({ initialSelected: ["A", "B", "C", "D"] });
 
+    await clickAsync(getRowOverlay(container, "M"));
+    // Half of 240px is four 30px rows: the header and three values.
+    expect(container.querySelector(".horizontal-bar-filter-selected-scroller").scrollTop).toBe(60);
+    expect(container.querySelector(".horizontal-bar-filter-selected-scroll-hint")).not.toBeNull();
+
+    unmount();
+  });
+
+  it.each(["Enter", " "])("keeps focus on a value toggled with %p", async (key) => {
+    // More than 30 rows are virtualized: only those near the scroll position render.
+    const labels = Array.from({ length: 40 }, (_, index) => `Row ${String(index + 1).padStart(2, "0")}`);
+    const { container, unmount } = render({
+      data: labels.map((label, index) => ({ label, value: index + 1 })),
+    });
     const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
     await act(async () => {
-      viewport.scrollTop = 300;
+      viewport.scrollTop = 900;
       viewport.dispatchEvent(new Event("scroll"));
       await Promise.resolve();
     });
-    await waitFor(() => {
-      expect(getRowOverlay(container, "Row 16")).not.toBeNull();
-    });
-    const overlay = getRowOverlay(container, "Row 16");
-    await focusAsync(overlay);
+    await waitFor(() => expect(getRowOverlay(container, "Row 35")).not.toBeNull());
 
+    await focusAsync(getRowOverlay(container, "Row 35"));
+    await pressKey(getRowOverlay(container, "Row 35"), key);
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-row-label")).toBe("Row 35"));
+    expect(getSelectedLabels(container)).toEqual(["Row 35"]);
+
+    // Removed while the list is elsewhere: the list scrolls back to it.
     await act(async () => {
-      overlay.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
-      await Promise.resolve();
+      viewport.scrollTop = 0;
+      viewport.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 30));
     });
-
-    await waitFor(() => {
-      expect(document.activeElement?.getAttribute("data-row-label")).toBe("Row 16");
-    });
-    expect(viewport.scrollTop).toBe(0);
-    expect(getRowLabelOrder(container, labels).slice(0, 3)).toEqual(["Row 16", "Row 01", "Row 02"]);
-
-    unmount();
-  });
-});
-
-describe("HorizontalBarFilter holds its order under the pointer", () => {
-  const press = async (element) => {
-    await act(async () => {
-      element.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-      element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-    });
-  };
-  const leave = async (element) => {
-    await act(async () => {
-      element.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
-      await Promise.resolve();
-    });
-  };
-  const render = (props = {}) =>
-    renderComponent(<ControlledBarFilter title="Procedures" data={LETTER_ROWS} height={130} {...props} />);
-
-  it("leaves a clicked row in place until the pointer leaves the list", async () => {
-    const { container, unmount } = render();
-
-    await press(getRowOverlay(container, "M"));
-    expect(getRowLabelOrder(container, LETTER_LABELS)).toEqual(LETTER_LABELS);
-    expect(container.querySelector(".horizontal-bar-filter-selected-header")).toBeNull();
-
-    await leave(container.querySelector(".horizontal-bar-filter-chart-viewport"));
-    expect(getRowLabelOrder(container, LETTER_LABELS)[0]).toBe("M");
-    expect(container.querySelector(".horizontal-bar-filter-selected-header-label").textContent).toBe("Selected (1)");
-
-    unmount();
-  });
-
-  it("toggles the same value on a second click in the same place", async () => {
-    const { container, unmount } = render();
-    const overlay = getRowOverlay(container, "M");
-    const slot = overlay.getAttribute("y");
-
-    await press(overlay);
-    expect(getRowOverlay(container, "M").getAttribute("y")).toBe(slot);
-    await press(getRowOverlay(container, "M"));
-
-    await leave(container.querySelector(".horizontal-bar-filter-chart-viewport"));
-    expect(getRowLabelOrder(container, LETTER_LABELS)).toEqual(LETTER_LABELS);
-    expect(container.querySelector(".horizontal-bar-filter-selected-header")).toBeNull();
-
-    unmount();
-  });
-
-  it("keeps the header and divider in place when a pinned value is removed", async () => {
-    const { container, unmount } = render({ initialSelected: ["B", "M"] });
-
-    await press(getRowOverlay(container, "B"));
-    expect(getRowLabelOrder(container, LETTER_LABELS).slice(0, 3)).toEqual(["B", "M", "A"]);
-    expect(container.querySelector(".horizontal-bar-filter-selected-header-label").textContent).toBe("Selected (1)");
-    const divider = container.querySelector(".horizontal-bar-filter-selected-divider");
-    expect(divider.parentElement.querySelector(".horizontal-bar-filter-row-label").textContent).toBe("A");
-
-    unmount();
-  });
-
-  it("drops the hold when the selection is changed from outside", async () => {
-    const props = { title: "Procedures", data: LETTER_ROWS, height: 130, onSelectionChange: jest.fn() };
-    let setSelected;
-    function Harness() {
-      const [selected, setState] = React.useState(["M"]);
-      setSelected = setState;
-      return <HorizontalBarFilter {...props} selectedValues={selected} onSelectionChange={setState} />;
-    }
-    const { container, unmount } = renderComponent(<Harness />);
-
-    await press(getRowOverlay(container, "K"));
-    expect(getRowLabelOrder(container, LETTER_LABELS)[0]).toBe("M");
-    await act(async () => {
-      setSelected(["N"]);
-    });
-    expect(getRowLabelOrder(container, LETTER_LABELS)[0]).toBe("N");
+    await pressKey(getRowOverlay(container, "Row 35"), key);
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-row-label")).toBe("Row 35"));
+    expect(getSelectedHeader(container)).toBeUndefined();
+    expect(viewport.scrollTop).toBeGreaterThan(700);
 
     unmount();
   });

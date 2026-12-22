@@ -26,13 +26,13 @@ Use the adjacent direction button to switch between ascending and descending ord
 
 ## Selected values come first in a long list
 
-In a filter with more values than fit in the list, the values you have selected sit at the top under a **Selected (n)** heading, so you can see the selection without scrolling. A divider marks where the rest of the list begins, and both parts follow the sort you chose. For grouped values, selecting a child brings its whole group up.
+In a filter with more values than fit in the list, the values you have selected move to a **Selected (n)** container above the list. It stays in view while you scroll the list or search it, and both parts follow the sort you chose. With many values selected, the container scrolls on its own. For grouped values, selecting a child brings its whole group up.
 
 A list that fits on screen keeps its order, because every selected value is already visible.
 
 ## Make and remove selections
 
-Selections in the dialog are the same selections shown on the compact card. Click a value to select it, click it again to remove it. In a long list, a value you pick moves to the **Selected** heading, and a value you remove moves back. With a mouse, the list waits until the pointer leaves it before reordering, so values stay put while you click. Disabled values that cannot add a matching patient behave the same as on the card. You can [expand hierarchy groups](selecting-filters.md#hierarchical-values) here to browse and select children.
+Selections in the dialog are the same selections shown on the compact card. Click a value to select it, click it again to remove it. In a long list, a value you pick moves to the **Selected** container right away, and a value you remove moves back to its place in the list. Disabled values that cannot add a matching patient behave the same as on the card. You can [expand hierarchy groups](selecting-filters.md#hierarchical-values) here to browse and select children.
 
 ## Patient dots in the dialog
 
