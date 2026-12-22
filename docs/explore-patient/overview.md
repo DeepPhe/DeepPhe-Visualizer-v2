@@ -60,6 +60,5 @@ Sections are **omitted when their supporting data is unavailable**. If a patient
 The most powerful thing this view does is let you **trace a finding to the note it came from**:
 
 - Select a fact in [Cancer and Tumor Detail](cancer-tumor-detail.md), or a linked item in the [Patient Summary](patient-summary.md), to open its source note in the [Document Viewer](document-viewer.md).
-- Related notes are marked on the [timeline](document-timeline.md) so you can see where a finding is documented.
 
 Always confirm extracted findings against the source note before relying on them clinically.

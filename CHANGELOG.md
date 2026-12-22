@@ -136,6 +136,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headed Cancers, Treatments, Procedures and Test Results (were DX, Tx and Path), and the
   patient table's "Active Dx" column is now "Cancers", since it includes historic ones. A dash
   in Cancer and Tumor Detail means DeepPhe extracted no value, not that the notes lack one
+- **Patient Document Timeline**: the rings around dots ("Open in viewer" and "Relevant
+  document") and their key are hidden for now, because the circles were confusing
 - **Filter cards** show gene, drug and procedure names as DeepPhe writes them, such as
   "ABI SOLiD Sequencing" (was "ABISO Li D Sequencing")
 - The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a

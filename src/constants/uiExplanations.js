@@ -82,6 +82,8 @@ export function describeRelationBars(relationCount, barCount, totalCount) {
  * EPISODE_KEY_LABEL); a ring adds one fact about the document. A dot can carry
  * several rings at once.
  */
+// Off for now: the circles were confusing. True brings back both rings and their key.
+export const SHOW_DOCUMENT_RINGS = false;
 export const DOCUMENT_RING_KEY_LABEL = "Rings:";
 export const DOCUMENT_RING_EXPLANATIONS = {
   selected: {
@@ -98,9 +100,9 @@ export const DOCUMENT_RING_EXPLANATIONS = {
 
 /** Hover text for the Document Timeline's "Reset selection" button. */
 export const RESET_SELECTION_EXPLANATION =
-  "Clear every selection: closes the open document, deselects the fact chosen in Cancer and Tumor Detail or the summary, and unclicks every Event Timeline bar. All rings disappear from the Document Timeline and the Event Timeline shows no bar as selected. Zoom is not changed (use the ↻ button for that).";
+  "Clear every selection: closes the open document, deselects the fact chosen in Cancer and Tumor Detail or the summary, and unclicks every Event Timeline bar. No dot or bar is marked as selected. Zoom is not changed (use the ↻ button for that).";
 export const RESET_SELECTION_NOTHING_SELECTED =
-  "Nothing is selected: no document is open, no fact is chosen, and no Event Timeline bar is clicked, so there are no rings to clear.";
+  "Nothing is selected: no document is open, no fact is chosen, and no Event Timeline bar is clicked, so there is nothing to clear.";
 
 /**
  * The "C" marker on concept filter cards and on each section's Concepts toggle.
