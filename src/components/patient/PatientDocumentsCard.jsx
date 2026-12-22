@@ -1182,13 +1182,15 @@ export default function PatientDocumentsCard({
               </Typography>
             )}
 
-            <Stack
-              direction="row"
-              spacing={1.25}
-              alignItems="center"
-              useFlexGap
-              sx={{ flexWrap: "wrap", rowGap: 0, minHeight: 20 }}
-            >
+            {/* Only when there is something to report, so no empty row sits under the chart. */}
+            {selectedPoint || hiddenEpisodes.size > 0 ? (
+              <Stack
+                direction="row"
+                spacing={1.25}
+                alignItems="center"
+                useFlexGap
+                sx={{ flexWrap: "wrap", rowGap: 0 }}
+              >
               {selectedPoint ? (
                 <Tooltip title={selectedPoint.id} placement="top-start">
                   <Typography
@@ -1206,8 +1208,8 @@ export default function PatientDocumentsCard({
                   Hidden: {chartModel.points.length - visiblePoints.length} doc(s)
                 </Typography>
               ) : null}
-
-            </Stack>
+              </Stack>
+            ) : null}
           </Stack>
         )}
       </CardContent>
