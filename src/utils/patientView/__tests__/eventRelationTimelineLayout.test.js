@@ -103,13 +103,13 @@ describe("event relation timeline layout", () => {
     const layout = computeEventRelationTimelineLayout({
       containerWidth: 1040,
       spans: [
-        span("t1", "Treatment", "2010-01-01", "2010-03-01"),
+        span("t1", "Pharmacologic Substance", "2010-01-01", "2010-03-01"),
         span("f1", "Finding", "2010-01-01", "2010-02-01"),
         span("f2", "Finding", "2010-01-10", "2010-04-01"),
       ],
     });
 
-    expect(layout.groups.map((group) => group.key)).toEqual(["Finding", "Treatment"]);
+    expect(layout.groups.map((group) => group.key)).toEqual(["Finding", "Pharmacologic Substance"]);
     expect(layout.groups[0].laneCount).toBe(2);
     expect(layout.groups[0].height).toBe(2 * LANE.height);
     expect(layout.groups[0].yOffset).toBe(0);
@@ -301,7 +301,7 @@ describe("event relation timeline layout", () => {
       containerWidth: 1040,
       spans: [
         span("a", "Finding", "2010-01-01", "2010-06-01"),
-        span("b", "Treatment", "2010-02-01", "2010-03-01"),
+        span("b", "Pharmacologic Substance", "2010-02-01", "2010-03-01"),
       ],
       showAgeAxis: false,
     });
@@ -323,13 +323,13 @@ describe("event relation timeline layout", () => {
       containerWidth: 1040,
       spans: [
         span("a", "Finding", "2010-01-01", "2010-06-01"),
-        span("b", "Treatment", "2010-02-01", "2010-02-01", { negated: true }),
+        span("b", "Pharmacologic Substance", "2010-02-01", "2010-02-01", { negated: true }),
       ],
-      collapsedGroups: new Set(["Treatment"]),
+      collapsedGroups: new Set(["Pharmacologic Substance"]),
     });
 
     const rows = buildEventRelationOverviewRows(layout.groups);
-    expect(rows.map((row) => row.key)).toEqual(["Finding", "Treatment"]);
+    expect(rows.map((row) => row.key)).toEqual(["Finding", "Pharmacologic Substance"]);
     expect(rows[0].marks[0]).toEqual({
       key: "a",
       x1: layout.mainX(new Date(2010, 0, 1)),

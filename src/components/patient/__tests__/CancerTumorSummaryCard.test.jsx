@@ -114,7 +114,7 @@ describe("CancerTumorSummaryCard", () => {
         expect(
           container.querySelector("[data-testid='cancer-comparison-undocumented-toggle']")
         ).toBeNull();
-        expect(container.textContent).toMatch(/\d+\/\d+ documented/);
+        expect(container.textContent).toMatch(/\d+\/\d+ extracted/);
       } finally {
         unmount();
       }
@@ -133,7 +133,7 @@ describe("CancerTumorSummaryCard", () => {
         expect(headers[1]).toContain("Cancer 1");
         expect(headers[2]).toContain("Cancer 2");
         // Sparse records read as sparse.
-        expect(headers[1]).toMatch(/\d+\/\d+ documented/);
+        expect(headers[1]).toMatch(/\d+\/\d+ extracted/);
 
         // The differences are what the reader came for.
         const gradeRow = [...matrix.querySelectorAll("th[scope='row']")].find((n) =>
@@ -148,7 +148,7 @@ describe("CancerTumorSummaryCard", () => {
 
         // Undocumented values are demoted, not hidden.
         expect(matrix.textContent).toContain("—");
-        expect(matrix.querySelector("[aria-label='Not documented']")).not.toBeNull();
+        expect(matrix.querySelector("[aria-label='No value extracted']")).not.toBeNull();
 
         // A tumor shows its own value, even when it reads like its cancer's.
         expect(matrix.textContent).not.toMatch(/same as cancer/i);

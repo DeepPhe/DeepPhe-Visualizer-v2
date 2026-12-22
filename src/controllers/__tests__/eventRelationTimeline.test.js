@@ -170,29 +170,27 @@ describe("event relation timeline controller", () => {
     expect(model.unmatchedConceptIds).toEqual([]);
     expect(model.uncategorizedConceptIds).toEqual([]);
 
-    // The alpha keys spans on laneGroup + start + end, so 56 rows collapse to 34
-    // drawn marks and the group labels count spans, not rows.
-    expect(model.spans).toHaveLength(34);
-    expect(getSpanCountsByLaneGroup(model)).toEqual({
-      Finding: 5,
-      Disease: 5,
-      "Stage, Grade": 6,
-      Treatment: 18,
-    });
-    expect(model.laneGroupCounts).toEqual({
-      Finding: 5,
-      Disease: 5,
-      "Stage, Grade": 6,
-      Treatment: 18,
-    });
+    // Spans are keyed on lane + start + end, so 56 rows collapse to 38 drawn marks
+    // and the lane labels count spans, not rows.
+    expect(model.spans).toHaveLength(38);
+    const laneCounts = {
+      Finding: 4,
+      "Clinical Test Result": 1,
+      Neoplasm: 3,
+      Mass: 3,
+      Behavior: 3,
+      "Disease Stage Qualifier": 2,
+      "Pathologic TNM Finding": 1,
+      "Generic TNM Finding": 2,
+      "Pharmacologic Substance": 2,
+      "Chemo/immuno/hormone Therapy Regimen": 4,
+      "Intervention or Procedure": 13,
+    };
+    expect(getSpanCountsByLaneGroup(model)).toEqual(laneCounts);
+    expect(model.laneGroupCounts).toEqual(laneCounts);
 
-    const sharedStageSpan = model.spans.find(
-      (span) => span.id === "Stage, Grade_2011-02-01_2011-03-01"
-    );
-    expect(sharedStageSpan.conceptIds).toHaveLength(4);
-    expect(sharedStageSpan.conceptLabels).toEqual(
-      expect.arrayContaining(["Invasive", "Stage IA", "N0", "T1a"])
-    );
+    const sharedRegimenSpan = model.spans.find((span) => span.conceptIds.length > 1);
+    expect(sharedRegimenSpan.dpheGroups).toHaveLength(1);
   });
 
   it("carries the first row's relation pair onto a merged span", () => {
@@ -266,7 +264,7 @@ describe("event relation timeline controller", () => {
     expect(filteredModel.rows.every((row) => row.inSelectedDocument)).toBe(true);
     expect(getSpanCountsByLaneGroup(filteredModel)).toEqual({
       Finding: 3,
-      Treatment: 2,
+      "Chemo/immuno/hormone Therapy Regimen": 2,
     });
   });
 

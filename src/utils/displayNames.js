@@ -1,3 +1,4 @@
+import DEEPPHE_PREFERRED_TEXT from "../constants/deepPhePreferredText.json";
 /**
  * displayNames.js
  *
@@ -11,7 +12,7 @@
  *   toDisplayName('HER2_sl_NeuNegative')                  // → "HER2/Neu Negative"
  *   toDisplayName('StageIIA')                             // → "Stage IIA"
  *   toDisplayName('N1aStageFinding')                      // → "N1a"
- *   toDisplayName('n_2_dot_30O_qt_clockPosition')         // → "2:30 o'clock"
+ *   toDisplayName('n_2_dot_30O_qt_clockPosition')         // → "2.30 o'clock position"
  *   toDisplayName('ERBB2Gene')                            // → "ERBB2 Gene"
  *   toDisplayName('F', 'gender')                          // → "Female"
  *   toDisplayName('B', 'cancer')                          // → "Breast"
@@ -91,17 +92,17 @@ const URI_DECODE = [
 // ──────────────────────────────────────────────────────────────────────
 
 /**
- * Clock position: n_2O_qt_clockPosition → "2 o'clock"
- *                 n_2_dot_30O_qt_clockPosition → "2:30 o'clock"
+ * Clock position, as DeepPhe writes it: n_2O_qt_clockPosition → "2 o'clock position"
+ *                 n_2_dot_30O_qt_clockPosition → "2.30 o'clock position"
  */
 function tryClockface(uri) {
   // With half-hour: n_2_dot_30O_qt_clockPosition
   let m = uri.match(/^n_(\d+)_dot_(\d+)O_qt_clockPosition$/);
-  if (m) return `${m[1]}:${m[2]} o'clock`;
+  if (m) return `${m[1]}.${m[2]} o'clock position`;
 
   // Whole hour: n_2O_qt_clockPosition
   m = uri.match(/^n_(\d+)O_qt_clockPosition$/);
-  if (m) return `${m[1]} o'clock`;
+  if (m) return `${m[1]} o'clock position`;
 
   return null;
 }
@@ -205,6 +206,27 @@ export function toDisplayName(raw, source) {
   if (raw == null || raw === '') return '';
 
   const trimmed = raw.trim();
+  return deepPheTextByClassUri.get(trimmed) || decodeDisplayName(trimmed, source);
+}
+
+// DeepPhe's own text for a classUri, learned from the attribute rows the API returns.
+const deepPheTextByClassUri = new Map();
+const lettersAndDigits = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/**
+ * Remember DeepPhe's value as the display text of its classUri. Only when both are the same name,
+ * apart from spacing, punctuation and case: a value such as "C50" or "positive" is not a name.
+ */
+export function rememberDeepPheText(classUri, value) {
+  const uri = String(classUri ?? '').trim();
+  const text = String(value ?? '').trim();
+  if (!uri || !text || deepPheTextByClassUri.has(uri)) return;
+  if (lettersAndDigits(decodeDisplayName(uri)) === lettersAndDigits(text)) {
+    deepPheTextByClassUri.set(uri, text);
+  }
+}
+
+function decodeDisplayName(trimmed, source) {
 
   // --- Check explicit overrides first ---
   const explicit = EXPLICIT[trimmed];
@@ -215,6 +237,12 @@ export function toDisplayName(raw, source) {
     // If no source match, return first value as fallback
     const fallback = Object.values(explicit)[0];
     if (fallback) return fallback;
+  }
+
+  // --- DeepPhe's own text, where decoding the class name gets it wrong ---
+  // e.g. ABISOLiDSequencing is "ABI SOLiD Sequencing"
+  if (Object.prototype.hasOwnProperty.call(DEEPPHE_PREFERRED_TEXT, trimmed)) {
+    return DEEPPHE_PREFERRED_TEXT[trimmed];
   }
 
   // --- Clockface ---

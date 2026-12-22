@@ -45,9 +45,9 @@ function getItemConfidence(item) {
 }
 
 /**
- * A single concept item within a section. Negated items are struck through and
- * dimmed; historic items are secondary. Historic and uncertain items each get a
- * small text chip, so neither tag is conveyed by color alone.
+ * A single concept item within a section, under DeepPhe's own name. Negated items
+ * are dimmed; historic items are secondary. Negated, historic and uncertain items
+ * each get a small text chip, so no tag is conveyed by color alone.
  *
  * When the item resolves to source documents (item.documentIds) and an
  * onSelectItem handler is provided, the name renders as a keyboard-operable
@@ -94,7 +94,6 @@ function SummaryItem({
 
   const nameContent = (
     <>
-      {isNegated ? <Box component="span" sx={{ fontWeight: 600 }}>No </Box> : null}
       {name}
       {isClickable && documentCount > 1 ? (
         <Box
@@ -135,7 +134,7 @@ function SummaryItem({
           }}
           aria-pressed={isSelected}
           aria-haspopup={canShowMenu ? "menu" : undefined}
-          aria-label={`${name}: ${
+          aria-label={`${name}${isNegated ? ", negated" : ""}: ${
             documentCount > 1
               ? `${confidence != null ? `${confidencePercent} confidence, ` : ""}choose from ${documentCount} source documents`
               : "open source document"
@@ -212,6 +211,23 @@ function SummaryItem({
       <Tooltip title={confidenceTitle} describeChild placement="top-start">
         {nameElement}
       </Tooltip>
+
+      {isNegated ? (
+        <Chip
+          label="negated"
+          size="small"
+          sx={{
+            height: 16,
+            fontSize: "0.6rem",
+            fontWeight: 600,
+            bgcolor: alpha(theme.palette.error.main, 0.08),
+            color: getTintedTextColor(theme, theme.palette.error.main, 0.08),
+            border: `1px solid ${alpha(theme.palette.error.main, 0.35)}`,
+            "& .MuiChip-label": { px: 0.75 },
+            ...greyedChipSx,
+          }}
+        />
+      ) : null}
 
       {isHistoric ? (
         <Chip

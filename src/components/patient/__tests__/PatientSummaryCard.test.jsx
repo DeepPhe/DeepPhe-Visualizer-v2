@@ -39,8 +39,29 @@ describe("PatientSummaryCard", () => {
     const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
 
     expect(container.textContent).toContain("uncertain");
-    expect(container.textContent).toContain("No Lymph Node Metastasis");
+    // A negated finding keeps DeepPhe's name and gets the flag, never a "No ..." name.
+    expect(container.textContent).not.toContain("No Lymph Node Metastasis");
+    const chips = [...container.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
+    expect(chips).toEqual(["uncertain", "negated"]);
     expect(container.textContent).not.toMatch(/conflicted/i);
+
+    unmount();
+  });
+
+  it("names the negated flag on a finding that opens its source documents", () => {
+    const sections = [
+      {
+        key: "findings",
+        label: "Findings",
+        items: [{ name: "Heart", negated: true, documentIds: ["d1"], selection: { documentIds: ["d1"] } }],
+      },
+    ];
+
+    const { container, unmount } = renderComponent(
+      <PatientSummaryCard sections={sections} onSelectItem={() => {}} />
+    );
+
+    expect(container.querySelector('button[aria-label="Heart, negated: open source document"]')).not.toBeNull();
 
     unmount();
   });

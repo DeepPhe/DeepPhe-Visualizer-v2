@@ -167,8 +167,9 @@ describe("EventRelationTimelineCard", () => {
       ).not.toBeNull();
       expect(container.querySelector(".MuiCardContent-root .event-relation-legend")).toBeNull();
       // Group labels count merged spans, in the alpha's "Group (n):" form.
-      expect(container.textContent).toContain("Finding (2):");
-      expect(container.textContent).toContain("Treatment (1):");
+      expect(container.textContent).toContain("Finding (1):");
+      expect(container.textContent).toContain("Clinical Test Result (1):");
+      expect(container.textContent).toContain("Intervention or Procedure (1):");
       expect(container.textContent).toContain("3 relations, one bar each");
       // Alpha colouring: green marks, red reserved for negation.
       const negatedMark = container.querySelector(
@@ -329,7 +330,7 @@ describe("EventRelationTimelineCard", () => {
 
       const ticks = [...container.querySelectorAll("[data-testid='event-timeline-overview-tick']")];
       expect(ticks).toHaveLength(3);
-      expect(ticks.filter((tick) => tick.dataset.row === "Finding")).toHaveLength(2);
+      expect(ticks.filter((tick) => tick.dataset.row === "Finding")).toHaveLength(1);
       expect(ticks.map((tick) => tick.getAttribute("fill")).sort()).toEqual([
         "rgb(255, 0, 0)",
         "rgb(49, 163, 84)",

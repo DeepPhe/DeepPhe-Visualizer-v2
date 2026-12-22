@@ -606,8 +606,53 @@ describe("PatientDocumentViewerCard", () => {
     expect(tooltip.textContent).toContain("Patient Mention Count1");
     expect(tooltip.textContent).toContain("Coding SchemeSNOMED CT");
     expect(tooltip.textContent).toContain("Tumor — 95%");
-    expect(tooltip.textContent).toContain("Affirmed · Certain · Current");
+    // No flag is set, so no flag line, and no made-up opposite of one.
+    expect(tooltip.textContent).not.toMatch(/Affirmed|Certain|Current|Negated|Uncertain|Historic/);
     expect(tooltip.textContent).toContain("Offsets 0–5 · ID m-neoplasm");
+
+    unmount();
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  });
+
+  test("says an unknown episode or document type is unknown, with no reason of our own", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={buildDocumentPayload()}
+        concepts={buildConceptPayload()}
+        selectionContext={{ source: "auto", documentType: "unknown", episodeLabel: "unknown" }}
+      />
+    );
+
+    expect(container.textContent).toContain("Document type unknown");
+    expect(container.textContent).toContain("Episode unknown");
+    expect(container.textContent).not.toMatch(/source data/i);
+
+    unmount();
+  });
+
+  test("lists only the flags DeepPhe set on a mention", () => {
+    jest.useFakeTimers();
+    const payload = buildDocumentPayload();
+    payload.mentions[0] = { ...payload.mentions[0], uncertain: true, historic: true };
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard
+        document={payload}
+        concepts={buildConceptPayload()}
+        confidenceThreshold={50}
+      />
+    );
+
+    act(() => {
+      container
+        .querySelector('[role="button"][aria-label^="Neoplasm."]')
+        .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      jest.advanceTimersByTime(300);
+    });
+
+    const tooltip = document.body.querySelector('[data-testid="concept-details-tooltip"]');
+    expect(tooltip.textContent).toContain("Uncertain · Historic");
+    expect(tooltip.textContent).not.toMatch(/Affirmed|Negated/);
 
     unmount();
     jest.runOnlyPendingTimers();

@@ -535,6 +535,25 @@ SpanMark.propTypes = {
   formatDate: PropTypes.func,
 };
 
+// The longest lane name DeepPhe has ("Chemo/immuno/hormone Therapy Regimen") is wider than the
+// label gutter, so a long label breaks onto a second line.
+const LANE_LABEL_MAX_CHARS = 34;
+
+function LaneLabel({ text }) {
+  const breakAt = text.length > LANE_LABEL_MAX_CHARS ? text.indexOf(" ") : -1;
+  if (breakAt === -1) {
+    return text;
+  }
+  return (
+    <>
+      <tspan x={0} dy="-0.2em">{`${text.slice(0, breakAt)} `}</tspan>
+      <tspan x={0} dy="1.1em">{text.slice(breakAt + 1)}</tspan>
+    </>
+  );
+}
+
+LaneLabel.propTypes = { text: PropTypes.string.isRequired };
+
 export default function EventRelationTimelineCard({
   patientId = "",
   concepts = [],
@@ -1056,8 +1075,7 @@ export default function EventRelationTimelineCard({
           >
             <Typography id={descriptionId} variant="caption" component="p" sx={visuallyHiddenSx}>
               Event relation timeline. Temporal relations are packed into
-              overlap-free lanes grouped by Finding, Disease, Stage Grade and
-              Treatment. Marks are green, or red when the concept is negated.
+              overlap-free lanes grouped by DeepPhe concept group. Marks are green, or red when the concept is negated.
               Use the zoom buttons, the + and − keys, or the handles on the
               overview strip below the chart to choose the date range; drag the
               chart or press ← and → to pan. The overview strip always shows the
@@ -1235,7 +1253,7 @@ export default function EventRelationTimelineCard({
                                 fontSize={TIMELINE_TYPE.rowLabelFont}
                                 fontWeight={ROW_LABEL_WEIGHT}
                               >
-                                {`${group.key} (${group.spans.length}):`}
+                                <LaneLabel text={`${group.key} (${group.spans.length}):`} />
                               </text>
                               <FocusableGroup
                                 className="group-toggle"

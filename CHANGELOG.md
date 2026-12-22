@@ -123,6 +123,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The palette icon beside the **Theme** menu is gone
 - The hidden form field behind each menu no longer shows up as a contrast error in WAVE
 - **Document Viewer** opens at 75% of the window's width (was at most 1040 pixels)
+- **Document Viewer**: a concept's details list only the flags DeepPhe set on a mention
+  (Negated, Uncertain, Historic). "Affirmed", "Certain" and "Current" are gone, since
+  DeepPhe has no such labels
+- **Negated findings** in the Patient Summary keep DeepPhe's name and get a "negated" tag, so
+  a negated Heart no longer reads "No Heart". Patient dot details say "negated" too, in place
+  of "neg ✓" and "Ruled out"
+- **Document Viewer**: an unknown episode or document type just says "unknown", without a
+  reason that DeepPhe doesn't give
+- **DeepPhe's own names in more places.** The Event Timeline has one lane per DeepPhe concept
+  group instead of Finding, Disease, Stage, Grade and Treatment. The patient dot details are
+  headed Cancers, Treatments, Procedures and Test Results (were DX, Tx and Path), and the
+  patient table's "Active Dx" column is now "Cancers", since it includes historic ones. A dash
+  in Cancer and Tumor Detail means DeepPhe extracted no value, not that the notes lack one
+- **Filter cards** show gene, drug and procedure names as DeepPhe writes them, such as
+  "ABI SOLiD Sequencing" (was "ABISO Li D Sequencing")
 - The Accessibility Statement targets WCAG 2.2 Level AA (was 2.1), includes the results of a
   full audit (42 of 55 criteria met, 2 not met, 11 that do not apply), and says how to
   report a problem in place of a blank email address

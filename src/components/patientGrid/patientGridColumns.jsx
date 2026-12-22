@@ -288,7 +288,7 @@ export function createColumns({ onToggleRow }) {
     {
       accessorKey: "activeDx",
       id: "activeDx",
-      header: "Active Dx",
+      header: "Cancers",
       size: 200,
       minSize: 150,
       cell: ({ row, getValue }) =>

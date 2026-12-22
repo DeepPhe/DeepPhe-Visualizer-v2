@@ -15,41 +15,35 @@ export const PATIENT_DEMOGRAPHICS_ASSET_PATH =
 export const EVENT_RELATION_TIMELINE_SCOPE_ALL = "all";
 export const EVENT_RELATION_TIMELINE_SCOPE_CURRENT_REPORT = "current-report";
 
-// Domain mapping ----------------------------------------------
-// dpheGroup (lowercased) -> lane group label.
-export const LANE_GROUPS = Object.freeze({
-  behavior: "Stage, Grade",
-  "disease stage qualifier": "Stage, Grade",
-  "disease grade qualifier": "Stage, Grade",
-  "temporal qualifier": "Stage, Grade",
-  severity: "Stage, Grade",
-  "pathologic tnm finding": "Stage, Grade",
-  "generic tnm finding": "Stage, Grade",
-
-  finding: "Finding",
-  "clinical test result": "Finding",
-  gene: "Finding",
-  "gene product": "Finding",
-
-  "disease or disorder": "Disease",
-  neoplasm: "Disease",
-  mass: "Disease",
-
-  "pharmacologic substance": "Treatment",
-  "chemo/immuno/hormone therapy regimen": "Treatment",
-  "intervention or procedure": "Treatment",
-  "imaging device": "Treatment",
-
-  unknown: "Other",
-});
-
-// Lane groups that are actually drawn, in draw order (alpha: `desiredOrder`).
+// Lanes --------------------------------------------------------
+// One lane per DeepPhe dpheGroup, under DeepPhe's own name, in draw order. The alpha merged
+// these into "Finding", "Disease", "Stage, Grade" and "Treatment", which DeepPhe does not have
+// and which put imaging and biopsies under "Treatment". The groups drawn are the alpha's.
 export const LANE_GROUP_ORDER = Object.freeze([
   "Finding",
-  "Disease",
-  "Stage, Grade",
-  "Treatment",
+  "Clinical Test Result",
+  "Gene",
+  "Gene Product",
+  "Disease or Disorder",
+  "Neoplasm",
+  "Mass",
+  "Behavior",
+  "Disease Stage Qualifier",
+  "Disease Grade Qualifier",
+  "Temporal Qualifier",
+  "Severity",
+  "Pathologic TNM Finding",
+  "Generic TNM Finding",
+  "Pharmacologic Substance",
+  "Chemo/immuno/hormone Therapy Regimen",
+  "Intervention or Procedure",
+  "Imaging Device",
 ]);
+
+// dpheGroup (lowercased) -> lane.
+export const LANE_GROUPS = Object.freeze(
+  Object.fromEntries(LANE_GROUP_ORDER.map((name) => [name.toLowerCase(), name]))
+);
 
 export const UNCATEGORIZED_LANE_GROUP = "Uncategorized";
 

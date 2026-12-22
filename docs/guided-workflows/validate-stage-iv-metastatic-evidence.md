@@ -126,9 +126,9 @@ Click any dot to open **`fake_patient460`**.
 
 ### 4b. Assertions and their negations, side by side
 
-**What you see.** In the Patient Summary, the diagnoses section carries `Metastatic Carcinoma` at 100% confidence **and** `No Metastatic Lesion`. Negated items are struck through and read as "No …". Items that DeepPhe marked as uncertain carry an **`uncertain`** chip.
+**What you see.** In the Patient Summary, the diagnoses section carries `Metastatic Carcinoma` at 100% confidence **and** `Metastatic Lesion` with a **`negated`** chip. Negated items keep their DeepPhe name and are dimmed. Items that DeepPhe marked as uncertain carry an **`uncertain`** chip.
 
-![The Patient Summary for the second patient, with struck-through negated findings and uncertain chips](../assets/screenshots/end-user/exercise-negated-summary.png)
+![The Patient Summary for the second patient, with negated findings and uncertain chips](../assets/screenshots/end-user/exercise-negated-summary.png)
 
 **Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly. It does not decide whether an affirmed finding and a negated one contradict each other; that judgment is yours.
 
@@ -146,10 +146,10 @@ The timeline shows a dense cluster in spring 2014, then over a year of silence, 
 
 **What you see.** In the **Concept List**, concepts extracted from this one report:
 
-| Concept | Status |
+| Concept | Flag |
 | --- | --- |
-| `Multiple Pulmonary Nodules (2)` | affirmed |
-| `Metastatic Carcinoma (1)` | affirmed |
+| `Multiple Pulmonary Nodules (2)` | none |
+| `Metastatic Carcinoma (1)` | none |
 | `Metastasis (1)°` | **negated** |
 | `Metastatic Lesion (1)°` | **negated** |
 | `Metastatic Mass (2)°` | **negated** |

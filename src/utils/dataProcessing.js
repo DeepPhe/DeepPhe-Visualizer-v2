@@ -1,4 +1,5 @@
 import { ATTRIBUTE_NO_VALUE } from "../constants/attributeValues";
+import { rememberDeepPheText } from "./displayNames";
 
 export const AGE_DECILE_LABELS = [
   "0-9",
@@ -65,6 +66,9 @@ export function asRowArray(payload) {
  * @returns {string|undefined}
  */
 export function getValueFromRow(attribute, row, barValueField) {
+  if (barValueField) {
+    rememberDeepPheText(row?.classUri, row?.value);
+  }
   if (usesValueText(row, barValueField)) {
     return String(row.value).trim() || ATTRIBUTE_NO_VALUE;
   }
