@@ -65,8 +65,12 @@ const CONCEPT_HEADER_CONTROL_SX = {
   whiteSpace: "nowrap",
   textTransform: "none",
 };
-// "lightgrey", as in the original viewer.
+// Mentions of a switched-off group: "lightgrey", as in the original viewer.
 const GREYED_MENTION_COLOR = "#d3d3d3";
+// Below the confidence level, in the text, the concept list and the legend: a darker grey, and a
+// dashed outline that nothing else has, so it does not depend on colour alone.
+const LOW_CONFIDENCE_COLOR = "#bfc5cc";
+const LOW_CONFIDENCE_BORDER = "1px dashed #4b5563";
 // Concept column / text divider (md+).
 const COLUMN_DIVIDER_WIDTH = 14;
 const COLUMN_DEFAULT_PERCENT = 100 / 3;
@@ -1021,7 +1025,9 @@ const MentionText = React.memo(function MentionText({
           next?.type === "mention" &&
           next.begin === segment.end &&
           next.mention.mentionId === mention.mentionId;
-        const color = segment.isGreyed
+        const color = segment.isBelowThreshold
+          ? LOW_CONFIDENCE_COLOR
+          : segment.isGreyed
           ? GREYED_MENTION_COLOR
           : groupColorByName[mention.group] || "#E5E7EB";
         const mentionTextColor = getReadableTextColor(color);
@@ -1100,24 +1106,33 @@ const MentionText = React.memo(function MentionText({
               }}
               data-selected={segment.isSelected ? "true" : undefined}
               data-greyed={segment.isGreyed ? "true" : undefined}
+              data-below-confidence={segment.isBelowThreshold ? "true" : undefined}
               {...(index === firstSelectedSegmentIndex
                 ? { "data-first-selected-mention": "" }
                 : {})}
               sx={{
-                // Layout-neutral highlight: padding is cancelled by the negative margin, there
-                // is no border, and the weight is inherited, so a mention takes exactly the
-                // room of plain text. It stays display:inline (a <button> cannot) so a
+                // Layout-neutral highlight: padding is cancelled by the negative margin and the
+                // weight is inherited, so a mention takes exactly the room of plain text. The
+                // low-confidence outline takes the padding's place. It stays display:inline (a <button> cannot) so a
                 // multi-word mention wraps across lines like text. The padding is small enough
                 // to leave a gap between two mentions separated by a space.
-                pl: joinsPrevious ? 0 : "1px",
+                pl: joinsPrevious || segment.isBelowThreshold ? 0 : "1px",
                 ml: joinsPrevious ? 0 : "-1px",
-                pr: joinsNext ? 0 : "1px",
+                pr: joinsNext || segment.isBelowThreshold ? 0 : "1px",
                 mr: joinsNext ? 0 : "-1px",
                 py: 0,
                 borderRadius: `${joinsPrevious ? 0 : 3}px ${joinsNext ? 0 : 3}px ${
                   joinsNext ? 0 : 3
                 }px ${joinsPrevious ? 0 : 3}px`,
                 backgroundColor: color,
+                ...(segment.isBelowThreshold
+                  ? {
+                      borderTop: LOW_CONFIDENCE_BORDER,
+                      borderBottom: LOW_CONFIDENCE_BORDER,
+                      borderLeft: joinsPrevious ? 0 : LOW_CONFIDENCE_BORDER,
+                      borderRight: joinsNext ? 0 : LOW_CONFIDENCE_BORDER,
+                    }
+                  : {}),
                 boxShadow: outlineShadows,
                 cursor: "pointer",
                 font: "inherit",
@@ -1872,6 +1887,35 @@ export default function PatientDocumentViewerCard({
                             </Box>
                           );
                         })}
+                        {visibleConceptRows.some((row) =>
+                          highlightModel.conceptIdsBelowThreshold.has(row.conceptId)
+                        ) ||
+                        highlightModel.segments.some((segment) => segment.isBelowThreshold) ? (
+                          <Box
+                            role="listitem"
+                            data-testid="low-confidence-legend"
+                            sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+                          >
+                            <Box
+                              aria-hidden="true"
+                              sx={{
+                                width: 18,
+                                height: 12,
+                                borderRadius: "2px",
+                                bgcolor: LOW_CONFIDENCE_COLOR,
+                                border: LOW_CONFIDENCE_BORDER,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ fontSize: "0.68rem", fontWeight: 700 }}
+                            >
+                              {`Below ${deferredMinConfidencePercent}% confidence`}
+                            </Typography>
+                          </Box>
+                        ) : null}
                       </Box>
                     ) : null}
                     <Stack
@@ -1932,8 +1976,14 @@ export default function PatientDocumentViewerCard({
                         const rememberChip = (event) => {
                           chipAnchor.contextElement = event.currentTarget;
                         };
-                        const conceptColor =
-                          familyColor ?? highlightModel.groupColorByName[conceptRow.group] ?? DEFAULT_GROUP_COLOR;
+                        const isBelowThreshold = highlightModel.conceptIdsBelowThreshold.has(
+                          conceptRow.conceptId
+                        );
+                        const conceptColor = isBelowThreshold
+                          ? LOW_CONFIDENCE_COLOR
+                          : familyColor ??
+                            highlightModel.groupColorByName[conceptRow.group] ??
+                            DEFAULT_GROUP_COLOR;
                         const chipBackgroundColor = conceptColor;
                         const chipTextColor = getReadableTextColor(conceptColor);
                         // A coloured chip has no visible border: its fill marks it. The transparent
@@ -1982,7 +2032,8 @@ export default function PatientDocumentViewerCard({
                               onMouseEnter={rememberChip}
                               onFocus={rememberChip}
                               onTouchStart={rememberChip}
-                              aria-label={`${conceptRow.label}.${conceptRow.negated ? " Negated." : ""} ${conceptRow.group}. Confidence ${confidenceSummary}. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.`}
+                              aria-label={`${conceptRow.label}.${conceptRow.negated ? " Negated." : ""} ${conceptRow.group}. Confidence ${confidenceSummary}. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.${isBelowThreshold ? " Below confidence threshold." : ""}`}
+                              data-below-confidence={isBelowThreshold ? "true" : undefined}
                               label={
                                 <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
                                   {conceptRow.negated ? (
@@ -2015,7 +2066,9 @@ export default function PatientDocumentViewerCard({
                               onClick={() => handleConceptToggle(conceptRow.conceptId)}
                               sx={{
                                 backgroundColor: chipBackgroundColor,
-                                border: "1px solid transparent",
+                                border: isBelowThreshold
+                                  ? LOW_CONFIDENCE_BORDER
+                                  : "1px solid transparent",
                                 boxShadow: isSelected ? selectedOutline : "none",
                                 color: chipTextColor,
                                 fontWeight: isSelected ? 700 : 500,
@@ -2290,9 +2343,9 @@ export default function PatientDocumentViewerCard({
           </Typography>
           <Typography variant="body2" color="text.secondary">
             By Mention counts every mention in each confidence bucket and greys the mentions in the text whose own
-            confidence is below the threshold. By Concept counts each concept once, using the concept's own
-            confidence (the highest mention confidence when it has none), and greys every mention of a concept
-            whose confidence is below the threshold.
+            confidence is below the threshold, and a concept in the list when all of its mentions are. By Concept counts each concept once, using the concept's own
+            confidence (the highest mention confidence when it has none), and greys a concept and every mention of it
+            when its confidence is below the threshold.
           </Typography>
         </Box>
       </Popover>

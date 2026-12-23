@@ -86,11 +86,28 @@ function SummaryItem({
   const confidencePercent = formatConfidencePercent(confidence);
   const confidenceTitle = `Confidence: ${confidencePercent}${isGreyed ? " (below the confidence setting)" : ""}`;
 
-  const textColor = isNegated || isGreyed
+  const textColor = isGreyed
+    ? "text.secondary"
+    : isNegated
     ? "text.disabled"
     : isHistoric
     ? "text.secondary"
     : "text.primary";
+
+  // Below the confidence level: a grey fill and a dashed outline that nothing else has, as in the
+  // Document Viewer, so it does not depend on color alone. The margins cancel the outline and
+  // padding, so nothing moves when the slider does.
+  const lowConfidenceSx = isGreyed
+    ? {
+        bgcolor: alpha(theme.palette.text.primary, 0.1),
+        border: `1px dashed ${theme.palette.text.secondary}`,
+        borderRadius: 0.5,
+        pl: "3px",
+        ml: "-4px",
+        pr: "1px",
+        mr: "-2px",
+      }
+    : {};
 
   const nameContent = (
     <>
@@ -141,9 +158,10 @@ function SummaryItem({
           }${isGreyed ? ". Below the confidence setting" : ""}`}
           sx={{
             appearance: "none",
-            border: "none",
+            // Holds the room for the low-confidence outline, so the slider never moves a row.
+            border: "1px solid transparent",
             m: 0,
-            mx: isSelected ? -0.4 : 0,
+            mx: isSelected ? "-4.2px" : "-1px",
             px: isSelected ? 0.4 : 0,
             py: 0,
             // Targets need to be at least 24 by 24 px (WCAG 2.5.8).
@@ -157,7 +175,6 @@ function SummaryItem({
             cursor: "pointer",
             color: isNegated || isHistoric || isGreyed ? textColor : "primary.main",
             bgcolor: isSelected ? alpha(theme.palette.primary.main, 0.14) : "transparent",
-            // Greyed findings also lose the underline, so the difference isn't color alone.
             textDecoration: isGreyed ? "none" : "underline",
             textDecorationStyle: "dotted",
             textUnderlineOffset: "2px",
@@ -170,6 +187,10 @@ function SummaryItem({
               outline: `2px solid ${theme.palette.primary.main}`,
               outlineOffset: "1px",
             },
+            ...lowConfidenceSx,
+            ...(isGreyed && isSelected
+              ? { bgcolor: alpha(theme.palette.primary.main, 0.14) }
+              : {}),
           }}
         >
           {nameContent}
@@ -181,6 +202,9 @@ function SummaryItem({
           sx={{
             color: textColor,
             lineHeight: 1.25,
+            ...lowConfidenceSx,
+            // Unlike the button, this has no border to hold the outline's room.
+            ...(isGreyed ? { my: "-1px" } : {}),
           }}
         >
           {nameContent}
@@ -193,7 +217,7 @@ function SummaryItem({
       );
 
   const greyedChipSx = isGreyed
-    ? { bgcolor: "transparent", color: "text.disabled", borderColor: "divider" }
+    ? { bgcolor: "transparent", color: "text.secondary", borderColor: "divider" }
     : {};
 
   return (

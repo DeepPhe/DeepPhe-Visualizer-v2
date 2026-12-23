@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Low confidence**: findings below the confidence level are a darker grey with a dashed outline, in
+  the Patient Summary and the Document Viewer, so they no longer look like historic or negated ones (#48)
+- **Document Viewer**: the concept list marks concepts below the confidence level the same way as the
+  text, and the legend names the mark (#52)
 - **Patient timelines**: an **Unlink** button in either timeline's header lets each one zoom and pan
   on its own. The same button links them again, at the dates of the timeline you press it in (#44)
 - **Patient Document Timeline**:
@@ -43,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   five with a "+ N more" button; concept groups fold the same way
 
 ### Fixed
+- **Document Viewer** and **Event Timeline**: a pathologic TNM value and a generic one no longer have
+  the same label. Pathologic values start with "p", such as pT3 (#59)
 - **Patient drawer**: a strip in the drawer's color no longer covers the top of the patient view, and
   the view's background reaches the last card
 - The summary for a patient dot lists each test result, treatment, procedure, stage and biomarker

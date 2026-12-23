@@ -255,6 +255,8 @@ describe("PatientSummaryCard", () => {
     expect(button.getAttribute("aria-label")).toBe(
       "Low Confidence Finding: open source document. Below the confidence setting"
     );
+    // Marked by more than color (#48), and only the low one.
+    expect(getComputedStyle(button).borderTopStyle).toBe("dashed");
     act(() => button.click());
     expect(onSelectItem).toHaveBeenCalledTimes(1);
     filtered.unmount();
