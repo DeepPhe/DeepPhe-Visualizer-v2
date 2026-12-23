@@ -10,6 +10,7 @@ import {
   WCAG_UI_CONTRAST,
   compositeColor,
   fadeSurface,
+  getMarkEdgeColor,
   getOverlaySurface,
   getReadableTextColor,
   getSafeContrastRatio,
@@ -125,3 +126,17 @@ describe.each(THEME_OPTIONS.flatMap(({ key }) => [[key, false], [key, true]]))(
     });
   }
 );
+
+describe("getMarkEdgeColor", () => {
+  it("gives every concept highlight an edge of 3:1 or better on every theme (#47)", () => {
+    THEME_OPTIONS.forEach(({ key }) => {
+      const theme = getThemeByKey(key);
+      const page = compositeColor(theme.palette.background.default, "rgb(255, 255, 255)");
+      const panel = compositeColor(theme.palette.background.paper, page);
+      Object.values(GROUP_COLOR_BY_NAME).forEach((color) => {
+        const edge = getMarkEdgeColor(theme, fadeHighlightColor(color));
+        expect(getContrastRatio(edge, panel)).toBeGreaterThanOrEqual(WCAG_UI_CONTRAST);
+      });
+    });
+  });
+});

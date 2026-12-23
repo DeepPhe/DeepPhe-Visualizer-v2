@@ -609,6 +609,17 @@ function findConceptIdsBelowThreshold({ conceptRows, mentionRecords }, minConfid
   );
 }
 
+// The mention's concepts that are below the threshold in the active mode, leaving out the ones
+// whose group is switched off.
+function getLowConceptLabels(record, minConfidence, confidenceMode, disabledGroupSet) {
+  return record.owners
+    .filter((owner) => {
+      const confidence = confidenceMode === "byConcept" ? owner.confidence : record.confidence;
+      return !disabledGroupSet.has(owner.group) && confidence < minConfidence - EPSILON;
+    })
+    .map((owner) => owner.label);
+}
+
 export function buildMentionHighlightModel({
   document,
   concepts,
@@ -641,6 +652,7 @@ export function buildMentionHighlightModel({
         listRank: owner ? owner.listRank : -1,
         groupOff: owner ? owner.groupOff : false,
         belowThreshold: activeConfidence < minConfidence - EPSILON,
+        lowConceptLabels: getLowConceptLabels(record, minConfidence, confidenceMode, disabledGroupSet),
       };
     });
 
@@ -663,6 +675,12 @@ export function buildMentionHighlightModel({
       isSelected,
       isGreyed: greyLevel > 0,
       isBelowThreshold: greyLevel === 1,
+      // A coloured piece can also belong to concepts below the threshold. Its colour is that of
+      // the most certain one, so the others are named here for the mark, tooltip and label.
+      lowConceptLabels:
+        greyLevel === 0
+          ? [...new Set(segment.mentions.flatMap((mention) => mention.lowConceptLabels))]
+          : [],
     };
   });
 

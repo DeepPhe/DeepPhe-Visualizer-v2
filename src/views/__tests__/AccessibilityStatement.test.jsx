@@ -53,8 +53,10 @@ describe("AccessibilityStatement", () => {
     expect(met + notMet + notApplicable).toBe(total);
     expect(new Set(WCAG_AUDIT_CRITERIA.map(({ id }) => id)).size).toBe(total);
 
-    const [unmetTable, otherTable] = container.querySelectorAll("table");
-    expect(unmetTable.querySelectorAll("tbody tr")).toHaveLength(notMet);
+    const tables = [...container.querySelectorAll("table")];
+    const otherTable = tables.pop();
+    expect(tables.flatMap((table) => [...table.querySelectorAll("tbody tr")])).toHaveLength(notMet);
+    expect(container.textContent.includes("We know of no criterion that is not met")).toBe(notMet === 0);
     expect(otherTable.querySelectorAll("tbody tr")).toHaveLength(total - notMet);
     expect(otherTable.textContent).not.toContain(WCAG_RESULT.NOT_MET);
   });
@@ -66,9 +68,16 @@ describe("AccessibilityStatement", () => {
 
   it("does not claim more than the audit found", () => {
     renderStatement();
-    expect(countWcagResults().notMet).toBeGreaterThan(0);
+    // Full conformance needs screen reader tests too, even with no known failure.
+    expect(ACCESSIBILITY_CONFORMANCE.review).toContain("Not yet tested with a screen reader");
     expect(ACCESSIBILITY_CONFORMANCE.status).toBe("Partially conformant");
     expect(container.querySelector('a[href*="WCAG2AA-Conformance"]')).toBeNull();
+  });
+
+  it("links to every page, so each one can be found (WCAG 2.4.5)", () => {
+    renderStatement();
+    const links = [...container.querySelectorAll('nav[aria-labelledby="accessibility-pages-title"] a')];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/", "/patient", "/filter-sets-config", "/debug"]);
   });
 
   it("gives a real way to report a problem", () => {

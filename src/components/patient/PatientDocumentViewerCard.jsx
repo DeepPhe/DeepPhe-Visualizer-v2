@@ -45,7 +45,7 @@ import {
   buildMentionHighlightModel,
   fadeHighlightColor,
 } from "../../utils/patientView/documentMentions";
-import { getReadableTextColor } from "../../utils/colorContrast";
+import { getMarkEdgeColor, getReadableTextColor } from "../../utils/colorContrast";
 import { EPISODE_COLORS, normalizeEpisodeLabel } from "../../utils/patientView/timelineChartLayout";
 import { getTimelineSvgColors } from "./PatientDocumentsCard";
 import SectionCollapseToggle from "./SectionCollapseToggle";
@@ -376,6 +376,7 @@ function ConfidenceHistogram({
   minConfidencePercent = MIN_CONFIDENCE_PERCENT,
   onConfidenceChange,
 }) {
+  const theme = useTheme();
   const chartRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -574,6 +575,11 @@ function ConfidenceHistogram({
                       width={barWidth}
                       height={barHeight}
                       fill={groupColorByName[groupName] || DEFAULT_GROUP_COLOR}
+                      stroke={getMarkEdgeColor(
+                        theme,
+                        groupColorByName[groupName] || DEFAULT_GROUP_COLOR
+                      )}
+                      strokeWidth={1}
                       opacity={barOpacity}
                     />
                   );
@@ -981,7 +987,11 @@ function buildMentionTooltipLine(mention, confidenceMode) {
   )}${mention.negated ? " • negated" : ""}${mention.uncertain ? " • uncertain" : ""}${
     mention.historic ? " • historic" : ""
   }${mention.groupOff ? " • group switched off" : ""}${
-    mention.belowThreshold ? " • below confidence threshold" : ""
+    mention.belowThreshold
+      ? " • below confidence threshold"
+      : mention.lowConceptLabels?.length
+      ? ` • ${[...new Set(mention.lowConceptLabels)].join(", ")} below confidence threshold`
+      : ""
   }`;
 }
 
@@ -1031,6 +1041,13 @@ const MentionText = React.memo(function MentionText({
           ? GREYED_MENTION_COLOR
           : groupColorByName[mention.group] || "#E5E7EB";
         const mentionTextColor = getReadableTextColor(color);
+        // The dashed outline goes on every piece that has a concept below the threshold, also when
+        // a more certain concept gives the piece its colour.
+        const isDashed = (item) => Boolean(item?.isBelowThreshold || item?.lowConceptLabels?.length);
+        const dashed = isDashed(segment);
+        // Where a mention starts or ends, or the dashes within it do.
+        const hasLeftEdge = !joinsPrevious || (dashed && !isDashed(previous));
+        const hasRightEdge = !joinsNext || (dashed && !isDashed(next));
         const outlineColor = theme.palette.text.primary;
         // Layout-neutral outline: offset shadows draw only the exposed edges, so pieces
         // of one outlined mention show no seam between them.
@@ -1057,6 +1074,8 @@ const MentionText = React.memo(function MentionText({
           ? ". Group switched off"
           : segment.isGreyed
           ? ". Below confidence threshold"
+          : segment.lowConceptLabels.length > 0
+          ? `. Below confidence threshold: ${segment.lowConceptLabels.join(", ")}`
           : "";
         // As in the original viewer: one mark on every piece a negated mention covers.
         const isNegated =
@@ -1107,32 +1126,37 @@ const MentionText = React.memo(function MentionText({
               data-selected={segment.isSelected ? "true" : undefined}
               data-greyed={segment.isGreyed ? "true" : undefined}
               data-below-confidence={segment.isBelowThreshold ? "true" : undefined}
+              data-partly-below-confidence={segment.lowConceptLabels.length > 0 ? "true" : undefined}
               {...(index === firstSelectedSegmentIndex
                 ? { "data-first-selected-mention": "" }
                 : {})}
               sx={{
                 // Layout-neutral highlight: padding is cancelled by the negative margin and the
                 // weight is inherited, so a mention takes exactly the room of plain text. The
-                // low-confidence outline takes the padding's place. It stays display:inline (a <button> cannot) so a
-                // multi-word mention wraps across lines like text. The padding is small enough
-                // to leave a gap between two mentions separated by a space.
-                pl: joinsPrevious || segment.isBelowThreshold ? 0 : "1px",
-                ml: joinsPrevious ? 0 : "-1px",
-                pr: joinsNext || segment.isBelowThreshold ? 0 : "1px",
-                mr: joinsNext ? 0 : "-1px",
+                // low-confidence outline takes the padding's place. It stays display:inline (a
+                // <button> cannot) so a multi-word mention wraps across lines like text. The
+                // padding is small enough to leave a gap between two mentions separated by a space.
+                pl: hasLeftEdge && !dashed ? "1px" : 0,
+                ml: hasLeftEdge ? "-1px" : 0,
+                pr: hasRightEdge && !dashed ? "1px" : 0,
+                mr: hasRightEdge ? "-1px" : 0,
                 py: 0,
                 borderRadius: `${joinsPrevious ? 0 : 3}px ${joinsNext ? 0 : 3}px ${
                   joinsNext ? 0 : 3
                 }px ${joinsPrevious ? 0 : 3}px`,
                 backgroundColor: color,
-                ...(segment.isBelowThreshold
+                ...(dashed
                   ? {
                       borderTop: LOW_CONFIDENCE_BORDER,
                       borderBottom: LOW_CONFIDENCE_BORDER,
-                      borderLeft: joinsPrevious ? 0 : LOW_CONFIDENCE_BORDER,
-                      borderRight: joinsNext ? 0 : LOW_CONFIDENCE_BORDER,
+                      borderLeft: hasLeftEdge ? LOW_CONFIDENCE_BORDER : 0,
+                      borderRight: hasRightEdge ? LOW_CONFIDENCE_BORDER : 0,
                     }
-                  : {}),
+                  : {
+                      // The fills are pale, so a line in a darker shade of the same colour marks
+                      // the word at 3:1 (WCAG 1.4.11).
+                      borderBottom: `2px solid ${getMarkEdgeColor(theme, color)}`,
+                    }),
                 boxShadow: outlineShadows,
                 cursor: "pointer",
                 font: "inherit",
@@ -1150,7 +1174,7 @@ const MentionText = React.memo(function MentionText({
                 },
               }}
               aria-label={`Mention ${segment.text}. ${segment.mentions
-                .map((item) => `Concept ${getMentionConceptNames(item)}`)
+                .map((item) => `Concept ${getMentionConceptNames(item)}, ${item.group}`)
                 .join(". ")}${greyedLabel}`}
             >
               {segment.text}
@@ -1873,7 +1897,7 @@ export default function PatientDocumentViewerCard({
                                   height: 10,
                                   borderRadius: "2px",
                                   bgcolor: color,
-                                  border: "1px solid rgba(0,0,0,0.2)",
+                                  border: `1px solid ${getMarkEdgeColor(theme, color)}`,
                                   flexShrink: 0,
                                 }}
                               />
@@ -1913,6 +1937,34 @@ export default function PatientDocumentViewerCard({
                               sx={{ fontSize: "0.68rem", fontWeight: 700 }}
                             >
                               {`Below ${deferredMinConfidencePercent}% confidence`}
+                            </Typography>
+                          </Box>
+                        ) : null}
+                        {highlightModel.segments.some(
+                          (segment) => segment.lowConceptLabels?.length > 0
+                        ) ? (
+                          <Box
+                            role="listitem"
+                            data-testid="partly-low-confidence-legend"
+                            sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+                          >
+                            <Box
+                              aria-hidden="true"
+                              sx={{
+                                width: 18,
+                                height: 12,
+                                borderRadius: "2px",
+                                bgcolor: "#ffffff",
+                                border: LOW_CONFIDENCE_BORDER,
+                                flexShrink: 0,
+                              }}
+                            />
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ fontSize: "0.68rem", fontWeight: 700 }}
+                            >
+                              {`Colored with dashes: also has a concept below ${deferredMinConfidencePercent}%`}
                             </Typography>
                           </Box>
                         ) : null}
@@ -2068,7 +2120,7 @@ export default function PatientDocumentViewerCard({
                                 backgroundColor: chipBackgroundColor,
                                 border: isBelowThreshold
                                   ? LOW_CONFIDENCE_BORDER
-                                  : "1px solid transparent",
+                                  : `1px solid ${getMarkEdgeColor(theme, conceptColor)}`,
                                 boxShadow: isSelected ? selectedOutline : "none",
                                 color: chipTextColor,
                                 fontWeight: isSelected ? 700 : 500,
@@ -2168,7 +2220,10 @@ export default function PatientDocumentViewerCard({
                                   height: 12,
                                   borderRadius: "3px",
                                   border: "1px solid",
-                                  borderColor: "divider",
+                                  borderColor: getMarkEdgeColor(
+                                    theme,
+                                    highlightModel.groupColorByName[groupName] || DEFAULT_GROUP_COLOR
+                                  ),
                                   backgroundColor:
                                     highlightModel.groupColorByName[groupName] || DEFAULT_GROUP_COLOR,
                                 }}

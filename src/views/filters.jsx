@@ -3157,7 +3157,7 @@ function FiltersViewContent() {
   // Keep first-paint estimates aligned with HorizontalBarFilter's real row and
   // chrome dimensions. The previous 36px/120px estimate made short cards look
   // scrollable before measurement and fed false height pressure into packing.
-  const ROW_HEIGHT_ESTIMATE = isCompactDensity ? 20 : 30;
+  const ROW_HEIGHT_ESTIMATE = isCompactDensity ? 24 : 30;
   // The card's button, the list's padding and border, and the total under it (one line, plus one
   // that says why it is not the number of patients).
   const CARD_OVERHEAD_ESTIMATE = isCompactDensity ? 64 : 84;

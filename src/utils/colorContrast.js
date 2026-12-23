@@ -73,6 +73,27 @@ export function getTintedTextColor(theme, tone, tintOpacity) {
   return theme.palette.text.primary;
 }
 
+// A little above 3:1, because the surface around a mark is not always exactly the panel color.
+const MARK_EDGE_CONTRAST = 3.3;
+
+/**
+ * Edge color for a pale fill: the fill itself where it stands out from the panel, otherwise the
+ * nearest shade of the same color that does (WCAG 1.4.11).
+ */
+export function getMarkEdgeColor(theme, fill) {
+  const page = compositeColor(theme.palette.background.default, "rgb(255, 255, 255)");
+  const panel = compositeColor(theme.palette.background.paper, page);
+  const isDark = theme.palette.mode === "dark";
+  const shade = isDark ? lighten : darken;
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate = step === 0 ? fill : shade(fill, step * 0.05);
+    if (getSafeContrastRatio(candidate, panel) >= MARK_EDGE_CONTRAST) {
+      return candidate;
+    }
+  }
+  return theme.palette.text.primary;
+}
+
 export function getReadableTextColor(
   backgroundColor,
   {

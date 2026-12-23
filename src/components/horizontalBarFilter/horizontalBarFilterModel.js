@@ -7,6 +7,8 @@ import { parsePatientIds } from "../../utils/patientIds";
 
 // Layout constants shared by the geometry math (here) and the SVG render (in
 // the component). Kept in the model so there is a single source of truth.
+// Smallest pointer target, in px (WCAG 2.5.8).
+export const MIN_TARGET_SIZE = 24;
 export const LEFT_PADDING = 6;
 export const RIGHT_PADDING = 6;
 export const COUNT_COLUMN_MIN_WIDTH = 38;
@@ -408,7 +410,9 @@ export function computeListRowLayout({
   const nearestRows = Math.min(Math.max(1, Math.round(rowRoom / rowHeight)), Math.max(1, rowCount));
   // One value left out is worth squeezing in, as long as the rows stay easy to read and click.
   const fitsLastRow = nearestRows === rowCount - 1 && rowRoom / rowCount >= rowHeight * MIN_ROW_SQUEEZE;
-  const wholeRows = fitsLastRow ? rowCount : nearestRows;
+  // Never so many that a row is too short to be a pointer target.
+  const mostRows = Math.max(1, Math.floor(rowRoom / MIN_TARGET_SIZE + 0.01));
+  const wholeRows = Math.min(mostRows, fitsLastRow ? rowCount : nearestRows);
   return { listHeight: availableHeight, rowHeight: rowRoom > 0 ? rowRoom / wholeRows : rowHeight };
 }
 
@@ -520,7 +524,7 @@ export function computeChartGeometry({
     ? Math.max(9, Math.round(10.5 * safeFontScale))
     : Math.max(10, Math.round(12 * safeFontScale));
   const rowHeight = isCompactDensity
-    ? Math.min(24, Math.max(18, Math.round(20 * safeFontScale)))
+    ? MIN_TARGET_SIZE
     : Math.min(34, Math.max(28, Math.round(30 * safeFontScale)));
   const barHeight = isCompactDensity
     ? Math.min(14, Math.max(10, Math.round(12 * safeFontScale)))

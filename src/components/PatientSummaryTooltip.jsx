@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, Chip, Paper, Popper, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -53,6 +53,7 @@ export default function PatientSummaryTooltip({
   const procedures = useMemo(() => sortByDocFreq(summaryData?.procedures), [summaryData?.procedures]);
 
   const isShown = open && Boolean(anchorEl) && Boolean(summaryData);
+  const [card, setCard] = useState(null);
   useEffect(() => {
     if (!isShown) {
       return undefined;
@@ -62,11 +63,24 @@ export default function PatientSummaryTooltip({
         // Only the card closes, not the dialog or drawer it is over.
         event.stopPropagation();
         onClose();
+        return;
+      }
+      // The focus stays on the dot, so these keys scroll a card with more than fits (WCAG 2.1.1).
+      if (card && (event.key === "PageDown" || event.key === "PageUp")) {
+        if (card.scrollHeight > card.clientHeight + 1) {
+          event.preventDefault();
+          event.stopPropagation();
+          card.scrollTop += (event.key === "PageDown" ? 0.8 : -0.8) * card.clientHeight;
+        }
       }
     };
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [isShown, onClose]);
+  }, [card, isShown, onClose]);
+  const [hasMore, setHasMore] = useState(false);
+  useEffect(() => {
+    setHasMore(Boolean(card) && card.scrollHeight > card.clientHeight + 1);
+  }, [card, summaryData]);
 
   if (!summaryData) {
     return null;
@@ -103,6 +117,7 @@ export default function PatientSummaryTooltip({
       sx={{ zIndex: (theme) => theme.zIndex.tooltip }}
     >
       <Paper
+        ref={setCard}
         elevation={8}
         sx={{
           // At least 280 px, so it can still be read on a phone or zoomed in.
@@ -220,6 +235,27 @@ export default function PatientSummaryTooltip({
               {negatedDx.map((item) => item.name).join(", ")}
             </Typography>
           </Box>
+        ) : null}
+        {hasMore ? (
+          <Typography
+            data-testid="patient-summary-scroll-hint"
+            variant="caption"
+            sx={{
+              position: "sticky",
+              bottom: -8,
+              display: "block",
+              mx: -1,
+              mb: -1,
+              px: 1,
+              py: 0.25,
+              borderTop: "1px solid",
+              borderColor: "divider",
+              color: "text.secondary",
+              bgcolor: (theme) => (theme.palette.mode === "dark" ? "rgb(15, 23, 42)" : "background.paper"),
+            }}
+          >
+            Page Down for more
+          </Typography>
         ) : null}
       </Paper>
     </Popper>

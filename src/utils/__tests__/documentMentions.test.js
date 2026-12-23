@@ -1,4 +1,5 @@
 import {
+  buildMentionHighlightModel,
   getConceptLabel,
   buildConfidenceHistogram,
   buildGroupColorByName,
@@ -71,5 +72,33 @@ describe("getConceptLabel", () => {
     expect(getConceptLabel({ classUri: "Tamoxifen", preferredText: "Tamoxifen" })).toBe("Tamoxifen");
     expect(getConceptLabel({ classUri: "StageII", preferredText: "Stage II" })).toBe("Stage II");
     expect(getConceptLabel({ classUri: "PTEN", preferredText: "PTEN Gene" })).toBe("PTEN Gene");
+  });
+});
+
+describe("words that belong to concepts of different confidence", () => {
+  const document = {
+    text: "ER positive",
+    mentions: [{ id: "m1", begin: 0, end: 2, confidence: 0.9 }],
+  };
+  const concepts = [
+    { id: "sure", preferredText: "Estrogen Receptor", dpheGroup: "Gene Product", confidence: 0.95, mentionIds: ["m1"] },
+    { id: "unsure", preferredText: "ESR1 Gene", dpheGroup: "Gene", confidence: 0.4, mentionIds: ["m1"] },
+  ];
+  const getWord = (options) =>
+    buildMentionHighlightModel({ document, concepts, confidenceMode: "byConcept", ...options }).segments[0];
+
+  it("names the low-confidence concepts a colored word also has", () => {
+    const word = getWord({ minConfidence: 0.8 });
+    expect(word.isGreyed).toBe(false);
+    expect(word.mention.conceptId).toBe("sure");
+    expect(word.lowConceptLabels).toEqual(["ESR1 Gene"]);
+  });
+
+  it("says nothing when none is below, all are, or the low one's group is off", () => {
+    expect(getWord({ minConfidence: 0 }).lowConceptLabels).toEqual([]);
+    expect(getWord({ minConfidence: 0.8, disabledGroups: ["Gene"] }).lowConceptLabels).toEqual([]);
+    const allLow = getWord({ minConfidence: 0.99 });
+    expect(allLow.isBelowThreshold).toBe(true);
+    expect(allLow.lowConceptLabels).toEqual([]);
   });
 });

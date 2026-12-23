@@ -197,7 +197,7 @@ describe("computeChartGeometry", () => {
 
     expect(geometry).toMatchObject({
       textFontSize: 11,
-      rowHeight: 20,
+      rowHeight: 24, // the smallest pointer target
       barHeight: 12,
       hierarchyInsetWidth: 28, // icon hit width + child indent
       countColumnStartX: 356,
@@ -206,7 +206,7 @@ describe("computeChartGeometry", () => {
       barMaxWidth: 258,
       maxLabelCharacters: 5, // what fits in 76px beside the hierarchy inset
       verticalPaddingTop: 3,
-      calculatedHeight: 66, // 3 rows * 20 + 6 padding
+      calculatedHeight: 78, // 3 rows * 24 + 6 padding
     });
   });
 

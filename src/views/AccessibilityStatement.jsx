@@ -27,6 +27,15 @@ import { useFilterPagePreferences } from "../hooks/useFilterPagePreferences";
 import { THEME_OPTIONS, getThemeByKey } from "../themes";
 import { applyHighContrast } from "./filters/filterAppearance";
 
+// Every page of the app. The Patient View has no other link, on purpose: from the Cohort Explorer,
+// patients open in its own drawer. This list is what makes each page findable (WCAG 2.4.5).
+const APP_PAGES = [
+  { to: "/", name: "Cohort Explorer", description: "Filter the patients and open the selected ones." },
+  { to: "/patient", name: "Patient View", description: "One patient on a page of their own, by patient ID." },
+  { to: "/filter-sets-config", name: "Filter settings", description: "Which filter cards are shown, and where." },
+  { to: "/debug", name: "Debug", description: "Data checks for developers." },
+];
+
 const UNMET_CRITERIA = WCAG_AUDIT_CRITERIA.filter(({ result }) => result === WCAG_RESULT.NOT_MET);
 const OTHER_CRITERIA = WCAG_AUDIT_CRITERIA.filter(({ result }) => result !== WCAG_RESULT.NOT_MET);
 
@@ -211,7 +220,14 @@ export default function AccessibilityStatement() {
                 <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700, mt: 2 }}>
                   Criteria not met ({UNMET_CRITERIA.length})
                 </Typography>
-                <WcagAuditTable caption="WCAG 2.2 criteria that are not met" criteria={UNMET_CRITERIA} />
+                {UNMET_CRITERIA.length > 0 ? (
+                  <WcagAuditTable caption="WCAG 2.2 criteria that are not met" criteria={UNMET_CRITERIA} />
+                ) : (
+                  <Typography variant="body1" sx={{ mt: 0.5 }}>
+                    We know of no criterion that is not met. We still say partially conformant, because nobody has
+                    tested the app with a screen reader yet.
+                  </Typography>
+                )}
                 <Box component="details" sx={{ mt: 2 }}>
                   <Box component="summary" sx={{ cursor: "pointer", fontWeight: 700, py: 0.5 }}>
                     Criteria that are met or do not apply ({OTHER_CRITERIA.length})
@@ -354,6 +370,29 @@ export default function AccessibilityStatement() {
                       W3C Accessibility Statement Generator
                     </MuiLink>
                   </li>
+                </Box>
+              </Paper>
+
+              <Paper
+                component="nav"
+                aria-labelledby="accessibility-pages-title"
+                variant="outlined"
+                sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}
+              >
+                <Typography id="accessibility-pages-title" component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                  All Pages
+                </Typography>
+                <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
+                  {APP_PAGES.map((page) => (
+                    <li key={page.to}>
+                      <Typography variant="body1">
+                        <MuiLink component={RouterLink} to={page.to}>
+                          {page.name}
+                        </MuiLink>
+                        {`: ${page.description}`}
+                      </Typography>
+                    </li>
+                  ))}
                 </Box>
               </Paper>
 

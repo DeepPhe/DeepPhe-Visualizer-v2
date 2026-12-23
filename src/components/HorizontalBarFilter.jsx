@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, 
 import PropTypes from "prop-types";
 import { compositeColor } from "../utils/colorContrast";
 import { countRender, profilePropsComparator, useRenderCause } from "../utils/renderProfile";
-import { Box, Tooltip, Typography, useTheme } from "@mui/material";
+import { Box, Menu, MenuItem, Tooltip, Typography, useTheme } from "@mui/material";
 import PatientSummaryTooltip from "./PatientSummaryTooltip";
 import BarFilterHeader from "./horizontalBarFilter/BarFilterHeader";
 import SelectedValueChips from "./horizontalBarFilter/SelectedValueChips";
@@ -12,6 +12,7 @@ import {
   LEFT_PADDING,
   RIGHT_PADDING,
   MIN_CARD_LIST_ROWS,
+  MIN_TARGET_SIZE,
   computeCardChipsLayout,
   computeChartGeometry,
   computeListRowLayout,
@@ -47,8 +48,6 @@ const DEFAULT_SORT_MODE = "alpha-asc";
 const DEFAULT_TITLE = "Horizontal Bar Filter";
 const NOOP = () => {};
 
-// Smallest pointer target, in px (WCAG 2.5.8).
-const MIN_TARGET_SIZE = 24;
 // How long the patient summary waits before it opens, and how long it stays once the pointer leaves
 // the dot, so there is time to move onto it.
 const SUMMARY_OPEN_DELAY_MS = 200;
@@ -236,6 +235,16 @@ function HorizontalBarFilter({
   const hoverTimerRef = useRef(null);
   const hoverRequestIdRef = useRef(0);
   const summaryCloseTimerRef = useRef(null);
+  const hoveredDotKeyRef = useRef("");
+  // The patients of a row whose dots are too close together to be clicked one by one.
+  const [patientListState, setPatientListState] = useState({
+    open: false,
+    anchorEl: null,
+    rowLabel: "",
+    displayLabel: "",
+    patientIds: [],
+    nearestIndex: 0,
+  });
   // The row that was just toggled. Toggling moves it between the list and the
   // Selected container, so focus and scroll positions are settled after the
   // move. The counter makes that effect run even when the row did not move.
@@ -591,13 +600,38 @@ function HorizontalBarFilter({
       verticalPaddingTop,
     });
   const rowsBelowCount = hasRowsOutOfView ? rowsBelowAt(scrollTop) : 0;
-  const visibleRows = useMemo(
-    () =>
-      listRows
-        .slice(visibleRowRange.start, visibleRowRange.end)
-        .map((row, offset) => ({ row, index: visibleRowRange.start + offset })),
-    [listRows, visibleRowRange.end, visibleRowRange.start]
-  );
+  // The row with the focus stays drawn when it is scrolled out of view. Removing it would drop the
+  // focus, and the arrow keys and Tab would lose their place (WCAG 2.4.3).
+  const [heldRowLabel, setHeldRowLabel] = useState(null);
+  const visibleRows = useMemo(() => {
+    const { start, end } = visibleRowRange;
+    const rows = listRows.slice(start, end).map((row, offset) => ({ row, index: start + offset }));
+    const heldIndex =
+      heldRowLabel === null ? -1 : listRows.findIndex((row) => row.label === heldRowLabel);
+    if (heldIndex >= 0 && heldIndex < start) {
+      rows.unshift({ row: listRows[heldIndex], index: heldIndex });
+    } else if (heldIndex >= end) {
+      rows.push({ row: listRows[heldIndex], index: heldIndex });
+    }
+    return rows;
+  }, [heldRowLabel, listRows, visibleRowRange]);
+  const handleListFocus = (event) => {
+    setIsListFocused(event.target === event.currentTarget);
+    if (!shouldVirtualizeRows) {
+      return;
+    }
+    const row = event.target.closest?.(".horizontal-bar-filter-row");
+    const label = row
+      ?.querySelector(".horizontal-bar-filter-row-overlay")
+      ?.getAttribute("data-row-label");
+    setHeldRowLabel(label ?? null);
+  };
+  const handleListBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setIsListFocused(false);
+      setHeldRowLabel(null);
+    }
+  };
 
   // Theme custom tokens
   const custom = theme.custom || {};
@@ -1026,6 +1060,28 @@ function HorizontalBarFilter({
     }
     openPatientSummary(event.currentTarget, patientId, 0, true);
   };
+  const openPatientList = (event, rowLabel, displayLabel, patientIds, nearestIndex = 0) => {
+    handleSummaryTooltipClose();
+    setPatientListState({
+      open: true,
+      anchorEl: event.currentTarget,
+      rowLabel,
+      displayLabel,
+      patientIds,
+      nearestIndex,
+    });
+  };
+  const closePatientList = () => {
+    handleSummaryTooltipClose();
+    // The names stay while the list fades out.
+    setPatientListState((previousState) => ({ ...previousState, open: false }));
+  };
+  const handlePatientListChoice = (patientId) => {
+    const { anchorEl } = patientListState;
+    closePatientList();
+    // The list's item is about to go, so a pinned summary hangs on the strip.
+    handlePatientDotClick({ currentTarget: anchorEl }, patientId);
+  };
   const handlePatientDotMouseEnter = (event, patientId, rowLabel) => {
     setHoveredRowLabel(rowLabel);
     openPatientSummary(event.currentTarget, patientId, SUMMARY_OPEN_DELAY_MS, false);
@@ -1065,6 +1121,31 @@ function HorizontalBarFilter({
     }));
   }, []);
 
+  // A row is unselectable when it matches no patients under the other cards' filters. The
+  // numerator (selected patients with the value) is not the test: an
+  // unselected value often has numerator 0 but still adds patients
+  // through the card's OR. "Available" is the patients it would match
+  // with the other cards' filters applied; it falls back to the
+  // numerator where the two are the same. Rows with no data at all
+  // (value 0) are likewise disabled. An already-selected row is never
+  // disabled, so it can always be toggled back off.
+  const isRowDisabled = (row) => {
+    const numericAvailableValue = Number(row.availableValue ?? row.includedValue);
+    const isExcludedByCurrentFilters =
+      Number.isFinite(numericAvailableValue) && numericAvailableValue === 0;
+    return (
+      isInteractive &&
+      !selectedSet.has(row.label) &&
+      (row.value === 0 || isExcludedByCurrentFilters)
+    );
+  };
+  // Unavailable values take no focus. When every value on screen is one, the list itself takes it,
+  // so the keyboard can still scroll to the others (WCAG 2.1.1). It keeps it until it is left.
+  const [isListFocused, setIsListFocused] = useState(false);
+  const isListTabStop =
+    hasRowsOutOfView &&
+    (isListFocused || !isInteractive || visibleRows.every(({ row }) => isRowDisabled(row)));
+
   // Draws one row, in the list or in the Selected container. `index` is the
   // row's place within whichever of the two it is in.
   const drawnRowHeight = Math.round(rowHeight);
@@ -1092,19 +1173,7 @@ function HorizontalBarFilter({
     const valueLabel = formatCountLabel(row.value, row.includedValue);
     const shortLabel = truncateLabel(row.displayLabel, maxLabelCharacters);
     const isSelected = selectedSet.has(row.label);
-    // A row is unselectable when it matches no patients under the other cards' filters. The
-    // numerator (selected patients with the value) is not the test: an
-    // unselected value often has numerator 0 but still adds patients
-    // through the card's OR. "Available" is the patients it would match
-    // with the other cards' filters applied; it falls back to the
-    // numerator where the two are the same. Rows with no data at all
-    // (value 0) are likewise disabled. An already-selected row is never
-    // disabled, so it can always be toggled back off.
-    const numericAvailableValue = Number(row.availableValue ?? row.includedValue);
-    const isExcludedByCurrentFilters =
-      Number.isFinite(numericAvailableValue) && numericAvailableValue === 0;
-    const isDisabled =
-      isInteractive && !isSelected && (row.value === 0 || isExcludedByCurrentFilters);
+    const isDisabled = isRowDisabled(row);
 
     const showPatientDots = shouldShowPatientDots(row, inlinePatientIdsThreshold);
     const dotPatientIds = showPatientDots ? toDotPatientIds(row) : [];
@@ -1121,8 +1190,24 @@ function HorizontalBarFilter({
       row.includedValue,
       isSelected ? undefined : row.availableValue
     );
+    // Dots with room around them are targets of their own. Closer than that, a click could open the
+    // neighbor's patient, so the strip of dots is one target that lists its patients (WCAG 2.5.8).
+    const isDotStripCrowded = dotPatientIds.length > 1 && dotStep < MIN_TARGET_SIZE;
+    const getNearestDotIndex = (event) => {
+      const strip = event.currentTarget.getBoundingClientRect();
+      if (!(strip.width > 0) || !(dotStep > 0)) {
+        return 0;
+      }
+      const x = barStartX + ((event.clientX - strip.left) / strip.width) * barMaxWidth;
+      const index = Math.round((x - dotTrackStartX) / dotStep);
+      return Math.max(0, Math.min(dotPatientIds.length - 1, index));
+    };
     const tooltipText = showPatientDots
-      ? `${countExplanation} Each dot is one patient: hover for a summary, click to open the patient. Click the label to filter.`
+      ? `${countExplanation} Each dot is one patient: ${
+          isDotStripCrowded
+            ? "hover for a summary, click to choose a patient from a list."
+            : "hover for a summary, click to open the patient."
+        } Click the label to filter.`
       : countExplanation;
     const hierarchyBaseOffset = hasHierarchyRows ? HIERARCHY_ICON_HIT_WIDTH : 0;
     const labelX =
@@ -1158,12 +1243,7 @@ function HorizontalBarFilter({
     // 1.4.11). Selected rows stand out by color, bold text and the accent bar instead.
     const patientDotOpacity = 1;
     const patientDotStrokeOpacity = isPatientDotActive ? 0.35 : 0;
-    // Dots with room around them get a full-size target. Closer dots share the track, so theirs
-    // stay smaller: larger ones would only cover their neighbors.
-    const patientDotHitRadius =
-      dotPatientIds.length === 1 || dotStep >= MIN_TARGET_SIZE
-        ? Math.max(dotHitRadius, MIN_TARGET_SIZE / 2)
-        : dotHitRadius;
+    const patientDotHitRadius = Math.max(dotHitRadius, MIN_TARGET_SIZE / 2);
 
     return (
       <g
@@ -1445,6 +1525,7 @@ function HorizontalBarFilter({
                     strokeOpacity={showBarBehindDots ? 1 : patientDotStrokeOpacity}
                     strokeWidth={Math.max(1, dotRadius * 0.45)}
                     data-patient-dot="true"
+                    data-dot-key={`${row.label}-${patientId}`}
                     data-patient-id={patientId}
                     pointerEvents="none"
                     style={{
@@ -1452,6 +1533,7 @@ function HorizontalBarFilter({
                         "fill-opacity 120ms ease, stroke-opacity 120ms ease",
                     }}
                   />
+                  {isDotStripCrowded ? null : (
                   <circle
                     className="horizontal-bar-filter-patient-dot-hitbox"
                     cx={dotCenterX}
@@ -1484,10 +1566,64 @@ function HorizontalBarFilter({
                     onFocus={(event) => handlePatientDotFocus(event, patientId, row.label)}
                     onBlur={() => handlePatientDotMouseLeave(row.label)}
                   />
+                  )}
                 </g>
               );
             })
           : null}
+        {isDotStripCrowded ? (
+          <rect
+            className="horizontal-bar-filter-patient-strip"
+            x={barStartX}
+            y={rowTop}
+            width={barMaxWidth}
+            height={drawnRowHeight}
+            rx={3}
+            fill="transparent"
+            role="button"
+            aria-haspopup="menu"
+            aria-expanded={patientListState.open && patientListState.rowLabel === row.label}
+            aria-disabled={isDisabled ? "true" : undefined}
+            aria-label={`${dotPatientIds.length} patients with ${row.displayLabel}. Choose a patient.`}
+            tabIndex={isDisabled ? undefined : 0}
+            style={{ cursor: "pointer" }}
+            onMouseMove={(event) => {
+              const patientId = dotPatientIds[getNearestDotIndex(event)];
+              const dotKey = `${row.label}-${patientId}`;
+              if (patientListState.open || hoveredDotKeyRef.current === dotKey) {
+                return;
+              }
+              hoveredDotKeyRef.current = dotKey;
+              const dot = Array.from(
+                event.currentTarget.parentNode.querySelectorAll("[data-patient-dot]")
+              ).find((node) => node.getAttribute("data-dot-key") === dotKey);
+              if (dot) {
+                handlePatientDotMouseEnter({ currentTarget: dot }, patientId, row.label);
+              }
+            }}
+            onMouseLeave={() => {
+              hoveredDotKeyRef.current = "";
+              handlePatientDotMouseLeave(row.label);
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+              openPatientList(
+                event,
+                row.label,
+                row.displayLabel,
+                dotPatientIds,
+                getNearestDotIndex(event)
+              );
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
+                event.preventDefault();
+                event.stopPropagation();
+                openPatientList(event, row.label, row.displayLabel, dotPatientIds);
+              }
+            }}
+          />
+        ) : null}
         {row.isExpandable ? (
           <rect
             className="horizontal-bar-filter-row-expand-hitbox"
@@ -1856,10 +1992,23 @@ function HorizontalBarFilter({
               className="horizontal-bar-filter-chart-viewport"
               ref={chartContainerRef}
               onScroll={handleViewportScroll}
+              onFocus={handleListFocus}
+              onBlur={handleListBlur}
+              {...(isListTabStop
+                ? {
+                    tabIndex: 0,
+                    role: "group",
+                    "aria-label": `${resolvedTitle || "Filter"} values. Scroll with the arrow keys.`,
+                  }
+                : {})}
               sx={{
                 width: "100%",
                 border: `1px solid ${theme.palette.divider}`,
                 borderRadius: 1,
+                "&:focus-visible": {
+                  outline: `${focusRingWidth}px solid ${focusRing}`,
+                  outlineOffset: -2,
+                },
                 ...(fillContainer
                   ? {
                       flex: 1,
@@ -1994,6 +2143,44 @@ function HorizontalBarFilter({
           </Box>
         ) : null}
       </Box>
+      {patientListState.anchorEl ? (
+      <Menu
+        open={patientListState.open}
+        anchorEl={patientListState.anchorEl}
+        onClose={closePatientList}
+        slotProps={{ paper: { sx: { maxHeight: 320 } } }}
+        MenuListProps={{
+          dense: true,
+          "aria-label": `Patients with ${patientListState.displayLabel}`,
+        }}
+      >
+        {patientListState.patientIds.map((patientId, index) => (
+          <MenuItem
+            key={patientId}
+            // The list opens on the patient nearest the click.
+            selected={index === patientListState.nearestIndex}
+            aria-describedby={
+              summaryTooltipState.open && summaryTooltipState.summaryData?.patientId === patientId
+                ? summaryTooltipId
+                : undefined
+            }
+            onMouseEnter={(event) =>
+              openPatientSummary(event.currentTarget, patientId, SUMMARY_OPEN_DELAY_MS, false)
+            }
+            onMouseLeave={() => handlePatientDotMouseLeave(patientListState.rowLabel)}
+            onFocus={(event) => {
+              if (isKeyboardFocus(event.currentTarget)) {
+                openPatientSummary(event.currentTarget, patientId, SUMMARY_OPEN_DELAY_MS, false);
+              }
+            }}
+            onBlur={() => handlePatientDotMouseLeave(patientListState.rowLabel)}
+            onClick={() => handlePatientListChoice(patientId)}
+          >
+            {patientId}
+          </MenuItem>
+        ))}
+      </Menu>
+      ) : null}
       <PatientSummaryTooltip
         id={summaryTooltipId}
         open={summaryTooltipState.open}

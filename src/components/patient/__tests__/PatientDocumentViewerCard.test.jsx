@@ -224,6 +224,23 @@ describe("PatientDocumentViewerCard", () => {
     atZero.unmount();
   });
 
+  test("a coloured word with a concept below the level has the dashed outline and names it", () => {
+    const doc = { id: "d", text: "ER here", mentions: [{ id: "m1", begin: 0, end: 2, confidence: 90 }] };
+    const concepts = [
+      { id: "c1", name: "Estrogen Receptor", dpheGroup: "Gene Product", mentionIds: ["m1"], confidence: 95 },
+      { id: "c2", name: "ESR1 Gene", dpheGroup: "Gene", mentionIds: ["m1"], confidence: 40 },
+    ];
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={80} />
+    );
+    const word = container.querySelector('[role="button"][aria-label^="Mention "]');
+    expect(word.hasAttribute("data-greyed")).toBe(false);
+    expect(getComputedStyle(word).borderTopStyle).toBe("dashed");
+    expect(word.getAttribute("aria-label")).toContain("Below confidence threshold: ESR1 Gene");
+    expect(container.querySelector('[data-testid="partly-low-confidence-legend"]')).not.toBeNull();
+    unmount();
+  });
+
   test("By Concept greys by the concept's own confidence, By Mention by each mention", () => {
     const doc = {
       id: "d",

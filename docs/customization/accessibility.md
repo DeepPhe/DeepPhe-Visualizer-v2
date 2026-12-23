@@ -32,7 +32,7 @@ Specific interactions that are keyboard-operable:
 
 - **Filter values** — focus a value and press **Enter** or **Space** to select or clear it.
 - **Hierarchy groups** — the expand controls beside grouped values are focusable and can be toggled from the keyboard.
-- **Patient dots** — focus a dot to see the patient summary, and press **Escape** to close it. Press **Enter** or **Space** to open that patient.
+- **Patient dots** — focus a dot to see the patient summary, use **Page Down** and **Page Up** if it is long, and press **Escape** to close it. Press **Enter** or **Space** to open that patient. Where dots are close together, the row of dots is one control: press **Enter** to list its patients, then use the arrow keys.
 - **Drawer tabs** — patient tabs and their close controls are reachable by keyboard.
 - **Timeline points** — focus a document point and press **Enter** or **Space** to open it.
 - **Patient Summary links and menus** — source-linked items and their document pickers are operable by keyboard.
@@ -48,6 +48,6 @@ The **Accessibility Statement** is linked from the Accessibility menu. It record
 
 - **Target:** WCAG 2.2 Level AA
 - **Status:** Partially conformant
-- **Audit:** December 22, 2026. Of 55 criteria, 42 are met, 2 are not, and 11 do not apply. Not yet tested with a screen reader. See the [WCAG 2.2 audit](../reference/wcag-2.2-audit.md)
+- **Audit:** December 22, 2026. Of 55 criteria, 44 are met, 0 are not, and 11 do not apply. Not yet tested with a screen reader. See the [WCAG 2.2 audit](../reference/wcag-2.2-audit.md)
 
 If a control is difficult to use with assistive technology, note the page, the control's label, your browser, and your assistive-technology version when reporting the issue.
