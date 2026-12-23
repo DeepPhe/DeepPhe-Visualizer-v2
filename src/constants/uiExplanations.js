@@ -93,6 +93,12 @@ export const EPISODE_HIDE_EXPLANATION = "Hide this episode's documents on the ti
 export const EPISODE_SHOW_EXPLANATION = "Show this episode's documents on the timeline";
 export const STACKED_DOCUMENTS_KEY_LABEL = "Stacked = separate documents, close in date";
 
+/** The button that unlinks the document and event timelines, and links them again. */
+export const TIMELINES_LINKED_EXPLANATION =
+  "The timelines are linked: zooming or panning one moves both. Unlink them to move each on its own.";
+export const TIMELINES_UNLINKED_EXPLANATION =
+  "The timelines are not linked. Link them to move both together again; the other one moves to the dates shown here.";
+
 /** Shown while any episode is hidden on the Patient Document Timeline. */
 export function describeHiddenDocuments(hiddenCount, totalCount) {
   return `${hiddenCount} of ${plural(totalCount, "document")} hidden`;

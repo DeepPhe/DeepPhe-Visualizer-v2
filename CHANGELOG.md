@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Patient timelines**: an **Unlink** button in either timeline's header lets each one zoom and pan
+  on its own. The same button links them again, at the dates of the timeline you press it in (#44)
 - **Patient Document Timeline**:
   - Episode markers are larger, with stronger colors that stay apart for color-blind readers;
     documents with an unknown episode are now gray
