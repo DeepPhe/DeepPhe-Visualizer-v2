@@ -161,9 +161,21 @@ function buildRollup(rows, { includePatientIds }) {
   // className -> an attribute's value text -> patients, like the real API's
   // value_text_num_patients. Only attribute rows pass `valueText`.
   const patientsByValueText = new Map();
+  // The same two counts within one level (cancer or tumor), like the real API's
+  // level_value_num_patients and level_value_text_num_patients. Only attribute rows have a level.
+  const patientsByLevelValue = new Map();
+  const levelValueKey = (className, level, kind, text) => JSON.stringify([className, level, kind, text]);
+  const addLevelPatient = (key, patientId) => {
+    if (!patientsByLevelValue.has(key)) patientsByLevelValue.set(key, new Set());
+    patientsByLevelValue.get(key).add(patientId);
+  };
   let nextId = 1;
 
   rows.forEach(({ className, key, value, valueText, fields, patientId }) => {
+    if (fields.level) {
+      addLevelPatient(levelValueKey(className, fields.level, "value", value), patientId);
+      addLevelPatient(levelValueKey(className, fields.level, "text", valueText), patientId);
+    }
     if (valueText !== undefined) {
       if (!patientsByValueText.has(className)) patientsByValueText.set(className, new Map());
       const classTexts = patientsByValueText.get(className);
@@ -196,6 +208,12 @@ function buildRollup(rows, { includePatientIds }) {
       if (valueText !== undefined) {
         instance.value = valueText;
         instance.value_text_num_patients = patientsByValueText.get(className).get(valueText).size;
+      }
+      if (rest.level) {
+        const countAtLevel = (kind, text) =>
+          patientsByLevelValue.get(levelValueKey(className, rest.level, kind, text)).size;
+        instance.level_value_num_patients = countAtLevel("value", value);
+        instance.level_value_text_num_patients = countAtLevel("text", valueText);
       }
       if (includePatientIds) instance.patient_ids = [...patients];
       return instance;
@@ -294,11 +312,11 @@ function attributesSummary(options) {
   eachPatient((patientId, patient) => {
     const holders = [];
     (patient.cancers || []).forEach((cancer) => {
-      holders.push(cancer);
-      (cancer.tumors || []).forEach((tumor) => holders.push(tumor));
+      holders.push(["cancer", cancer]);
+      (cancer.tumors || []).forEach((tumor) => holders.push(["tumor", tumor]));
     });
 
-    holders.forEach((holder) => {
+    holders.forEach(([level, holder]) => {
       (holder.attributes || []).forEach((attribute) => {
         const attributeName = String(attribute?.name || "").trim();
         if (!attributeName) return;
@@ -309,6 +327,7 @@ function attributesSummary(options) {
             className: attributeName,
             key: JSON.stringify([
               attributeName,
+              level,
               classUri,
               String(value.value ?? ""),
               flag(value.negated),
@@ -319,6 +338,7 @@ function attributesSummary(options) {
             valueText: String(value.value ?? ""),
             fields: {
               attribute_name: attributeName,
+              level,
               classUri,
               negated: flag(value.negated),
               uncertain: flag(value.uncertain),
@@ -336,6 +356,7 @@ function attributesSummary(options) {
                   className: HER2_IHC_SCORE.name,
                   key: JSON.stringify([
                     HER2_IHC_SCORE.name,
+                    level,
                     classUri,
                     word,
                     flag(value.negated),
@@ -346,6 +367,7 @@ function attributesSummary(options) {
                   valueText: word,
                   fields: {
                     attribute_name: HER2_IHC_SCORE.name,
+                    level,
                     classUri,
                     negated: flag(value.negated),
                     uncertain: flag(value.uncertain),

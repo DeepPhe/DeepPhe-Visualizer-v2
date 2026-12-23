@@ -30,7 +30,7 @@ Start unfiltered — **Reset filters** so the toolbar reads **All 500 patients**
 
 In the **Clinical Status** section, select **More cards** to unfold the **Clinical Course of Disease** card. On it, select **`Pathologic Complete Response`** — patients whose tumor was gone at surgery after treatment, the best outcome on offer.
 
-The cohort settles at **33 patients**. Open the **Stage** card's Details dialog.
+The cohort settles at **33 patients**. Open the **Stage (Cancer)** card's Details dialog.
 
 ![The Stage dialog for complete responders, with Stage IV dimmed at 0 of 34](../assets/screenshots/end-user/outcome-responders-stage.png)
 
@@ -42,11 +42,11 @@ The cohort settles at **33 patients**. Open the **Stage** card's Details dialog.
 
 ## Step 2 — Read the rest of the responders' profile
 
-Without changing the selection, look at the **Behavior** card.
+Without changing the selection, look at the **Behavior (Tumor)** card.
 
 ![The Behavior card for complete responders, with Metastatic at 1 of 30](../assets/screenshots/end-user/outcome-responders-behavior.png)
 
-**What you see.** `Metastatic` reads **1 of 30** — a single responder shows metastatic behavior. The Grade card, meanwhile, is spread evenly across `G1` (6), `G2` (7), and `G3` (8).
+**What you see.** `Metastatic` reads **1 of 30** — a single responder shows metastatic behavior. The Grade (Cancer) card, meanwhile, is spread evenly across `G1` (6), `G2` (7), and `G3` (8).
 
 **Why this matters.** The picture is internally consistent: the group that responded completely is early-stage and almost never metastatic. Note what you are *not* doing — you are not cross-tabulating outcome against stage, then outcome against metastasis, then outcome against grade as three separate queries. You defined the group once and every card now describes it at a glance. That is the cohort-comparison workflow: characterize a group by reading every card's counts, not by asking one question at a time.
 
@@ -56,7 +56,7 @@ Without changing the selection, look at the **Behavior** card.
 
 **Reset filters**, then, on the same **Clinical Course of Disease** card, select **`Progressive Disease`** — patients whose disease advanced despite treatment.
 
-This cohort settles at **29 patients**. Open the **Stage** dialog again.
+This cohort settles at **29 patients**. Open the **Stage (Cancer)** dialog again.
 
 ![The Stage dialog for progressors, with Stage III dimmed and Stage IV present at 11 of 34](../assets/screenshots/end-user/outcome-progressors-stage.png)
 
@@ -68,11 +68,11 @@ This cohort settles at **29 patients**. Open the **Stage** dialog again.
 
 ## Step 4 — Confirm the pattern holds
 
-Look at the progressors' **Behavior** card.
+Look at the progressors' **Behavior (Tumor)** card.
 
 ![The Behavior card for progressors, with Metastatic at 10 of 30](../assets/screenshots/end-user/outcome-progressors-behavior.png)
 
-**What you see.** `Metastatic` reads **10 of 30**, against the responders' `1 of 30`. And the Grade card has shifted toward the high end — `G3` (12) now outweighs `G1` (3).
+**What you see.** `Metastatic` reads **10 of 30**, against the responders' `1 of 30`. And the Grade (Cancer) card has shifted toward the high end — `G3` (12) now outweighs `G1` (3).
 
 **Why this matters.** Every card tells the same story the stage dialog did: the group that progressed is later-stage, far more often metastatic, and higher-grade. When independent variables all move together like this, you are looking at a real signal in the cohort rather than an artifact of one facet. Reading three cards took you seconds, and you never left the screen.
 

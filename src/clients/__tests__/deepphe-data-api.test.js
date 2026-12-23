@@ -190,6 +190,62 @@ describe("fetchDeepPheFilterCount — client-side intersection fallback", () => 
   });
 });
 
+describe("attribute filters for one level", () => {
+  it("sends the attribute's own name and the level", async () => {
+    let batchBody;
+    setupFetch((url, init) => {
+      if (url.includes("/filter/count/batch") && init?.method === "POST") {
+        batchBody = JSON.parse(init.body);
+        return makeResponse({ results: [{ count: 1 }] });
+      }
+      return null;
+    });
+
+    await client.fetchDeepPheFilterCountBatch([
+      {
+        filters: [
+          { type: "attributes", class: "Grade@cancer", instances: ["Grade3"] },
+          { type: "attributes", class: "Grade@tumor", instances: ["Grade2"] },
+          { type: "attributes", class: "Grade", instances: ["Grade1"] },
+        ],
+      },
+    ]);
+
+    expect(batchBody.queries[0].filters).toEqual([
+      { type: "attributes", class: "Grade", level: "cancer", instances: ["Grade3"] },
+      { type: "attributes", class: "Grade", level: "tumor", instances: ["Grade2"] },
+      { type: "attributes", class: "Grade", instances: ["Grade1"] },
+    ]);
+  });
+
+  const countFromRows = (rows) => {
+    setupFetch((url, init) => {
+      if (url.includes("/filter/count") && init?.method === "POST") {
+        return makeResponse("no such column: value", { ok: false, status: 500, contentType: "text/plain" });
+      }
+      return url.includes("/attributes/instances/patients") && getParam(url, "groupname") === "Grade"
+        ? makeResponse({ rows })
+        : null;
+    });
+    return client.fetchDeepPheFilterCount({
+      filters: [{ type: "attributes", class: "Grade@tumor", instances: ["Grade3"] }],
+      includePatientIds: true,
+    });
+  };
+
+  it("counts only that level's rows in the fallback", async () => {
+    const result = await countFromRows([
+      { level: "cancer", classUri: "Grade3", patient_ids: ["p1", "p2"] },
+      { level: "tumor", classUri: "Grade3", patient_ids: ["p2", "p3"] },
+    ]);
+    expect(result.patient_ids).toEqual(["p2", "p3"]);
+  });
+
+  it("fails instead of counting both levels when the rows have none", async () => {
+    await expect(countFromRows([{ classUri: "Grade3", patient_ids: ["p1"] }])).rejects.toThrow();
+  });
+});
+
 describe("fetchDeepPheFilterCountBatch", () => {
   it("returns an empty array for no queries without hitting the network", async () => {
     setupFetch(() => null);

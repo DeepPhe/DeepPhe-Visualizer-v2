@@ -1,5 +1,5 @@
-import { getRollupParentTotals } from "../attributes";
-import { fetchDeepPheFilterCountBatch } from "../../clients/deepphe-data-api";
+import { getRollupParentTotals, getSummary } from "../attributes";
+import { fetchAttributesSummary, fetchDeepPheFilterCountBatch } from "../../clients/deepphe-data-api";
 
 jest.mock("../../clients/deepphe-data-api", () => ({
   fetchAttributesClasses: jest.fn(),
@@ -37,5 +37,52 @@ describe("getRollupParentTotals", () => {
     fetchDeepPheFilterCountBatch.mockClear();
     await expect(getRollupParentTotals([])).resolves.toEqual({});
     expect(fetchDeepPheFilterCountBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("getSummary", () => {
+  it("makes one class per level, cancer first, each with its own level's counts", async () => {
+    const counts = { value_num_patients: 117, value_text_num_patients: 117 };
+    fetchAttributesSummary.mockResolvedValue({
+      classes: ["Grade", "T Stage"],
+      instancesByClass: {
+        Grade: [
+          { ...counts, level: "tumor", classUri: "Grade1", level_value_num_patients: 64, level_value_text_num_patients: 60 },
+          { ...counts, level: "cancer", classUri: "Grade1", level_value_num_patients: 115, level_value_text_num_patients: 111 },
+        ],
+        "T Stage": [{ level: "cancer", classUri: "T1StageFinding", num_patients: 9 }],
+      },
+      timing: { totalMs: 1 },
+    });
+
+    const summary = await getSummary({ includePatientIds: false });
+
+    expect(fetchAttributesSummary).toHaveBeenCalledWith({ includePatientIds: false });
+    expect(summary.classes).toEqual(["Grade@cancer", "Grade@tumor", "T Stage@cancer"]);
+    expect(summary.instancesByClass["Grade@cancer"]).toEqual([
+      expect.objectContaining({ classUri: "Grade1", value_num_patients: 115, value_text_num_patients: 111 }),
+    ]);
+    expect(summary.instancesByClass["Grade@tumor"]).toEqual([
+      expect.objectContaining({ classUri: "Grade1", value_num_patients: 64, value_text_num_patients: 60 }),
+    ]);
+    expect(summary.timing).toEqual({ totalMs: 1 });
+  });
+
+  it("never shows a both-levels count on a card for one level", async () => {
+    fetchAttributesSummary.mockResolvedValue({
+      classes: ["Grade"],
+      instancesByClass: { Grade: [{ level: "cancer", classUri: "Grade1", num_patients: 5, value_num_patients: 9 }] },
+    });
+    const { instancesByClass } = await getSummary();
+    expect(instancesByClass["Grade@cancer"]).toEqual([{ level: "cancer", classUri: "Grade1", num_patients: 5 }]);
+  });
+
+  it("leaves an API without levels as it was", async () => {
+    const summary = {
+      classes: ["Grade", "Empty"],
+      instancesByClass: { Grade: [{ classUri: "Grade1", num_patients: 5, value_num_patients: 9 }], Empty: [] },
+    };
+    fetchAttributesSummary.mockResolvedValue(summary);
+    await expect(getSummary()).resolves.toEqual(summary);
   });
 });

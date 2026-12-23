@@ -35,3 +35,20 @@ describe("FilterSectionCard concept marker", () => {
     attribute.unmount();
   });
 });
+
+describe("FilterSectionCard level", () => {
+  it("names the level in the card's title and button, apart from the part that can be cut off", () => {
+    const card = render(
+      <FilterSectionCard
+        classNameKey="Grade@tumor"
+        classDisplayName="Grade (Tumor)"
+        filterType="attributes"
+      />
+    );
+    const button = card.container.querySelector('button[aria-label="Grade (Tumor) Details, open filter"]');
+    expect(button).not.toBeNull();
+    const title = button.querySelector('[title="Grade (Tumor)"]');
+    expect([...title.children].map((part) => part.textContent)).toEqual(["Grade", " (Tumor)"]);
+    card.unmount();
+  });
+});

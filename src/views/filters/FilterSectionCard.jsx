@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Alert, Box, Button, Paper } from "@mui/material";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
 import ConceptMarker from "../../components/ConceptMarker";
+import { getAttributeLevelSuffix } from "../../utils/attributeLevels";
 import { ProfileBoundary, countRender, profilePropsComparator } from "../../utils/renderProfile";
 
 // Profiling only: groups the chart timings by how many rows the chart has.
@@ -49,6 +50,10 @@ function FilterSectionCard({
 }) {
   countRender("card");
   const openButtonText = selectedCount > 0 ? `${selectedCount} selected` : "Details";
+  // The level says which values the card counts, so it is never cut off; a long name is.
+  const levelSuffix = filterType === "attributes" ? getAttributeLevelSuffix(classNameKey) : "";
+  const hasLevelSuffix = Boolean(levelSuffix) && classDisplayName.endsWith(levelSuffix);
+  const cardName = hasLevelSuffix ? classDisplayName.slice(0, -levelSuffix.length) : classDisplayName;
   return (
     <ProfileBoundary id="FilterSectionCard">
     <Paper
@@ -93,17 +98,23 @@ function FilterSectionCard({
             <Box
               component="span"
               sx={{
+                display: "flex",
                 flex: 1,
                 minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                whiteSpace: "pre",
                 textAlign: "left",
                 pr: 1,
               }}
               title={classDisplayName}
             >
-              {classDisplayName}
+              <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                {cardName}
+              </Box>
+              {hasLevelSuffix ? (
+                <Box component="span" sx={{ flexShrink: 0 }}>
+                  {levelSuffix}
+                </Box>
+              ) : null}
             </Box>
             {filterType === "concepts" ? <ConceptMarker sx={{ mr: 1 }} /> : null}
             <Box component="span" sx={{ flexShrink: 0 }}>

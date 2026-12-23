@@ -4,6 +4,7 @@ import {
   fetchAttributesSummary,
   fetchDeepPheFilterCountBatch,
 } from "../clients/deepphe-data-api";
+import { ATTRIBUTE_LEVELS, toAttributeClassKey } from "../utils/attributeLevels";
 
 export async function getClasses() {
   return fetchAttributesClasses();
@@ -13,8 +14,60 @@ export async function getInstances(groupname, options = {}) {
   return fetchAttributesInstances({ groupname, ...options });
 }
 
+// A row's patient counts within its own level replace the counts over both levels, so a card counts
+// only the patients that selecting its value returns.
+function toLevelRow(row) {
+  const levelRow = { ...row };
+  [
+    ["value_num_patients", "level_value_num_patients"],
+    ["value_text_num_patients", "level_value_text_num_patients"],
+  ].forEach(([field, levelField]) => {
+    if (row[levelField] !== undefined) {
+      levelRow[field] = row[levelField];
+    } else {
+      delete levelRow[field];
+    }
+  });
+  return levelRow;
+}
+
+/**
+ * Splits each attribute class of a summary into one class per level, cancer first (see
+ * utils/attributeLevels). Rows without a level stay together under the attribute's own name.
+ * @param {{ classes?: string[], instancesByClass?: Record<string, object[]> }} summary
+ */
+export function splitSummaryByLevel(summary) {
+  if (!Array.isArray(summary?.classes)) {
+    return summary;
+  }
+
+  const classes = [];
+  const instancesByClass = {};
+  summary.classes.forEach((rawClassName) => {
+    const className = String(rawClassName);
+    const rows = Array.isArray(summary.instancesByClass?.[className]) ? summary.instancesByClass[className] : [];
+    const withoutLevel = rows.filter((row) => !ATTRIBUTE_LEVELS.includes(row?.level));
+
+    if (withoutLevel.length > 0 || rows.length === 0) {
+      classes.push(className);
+      instancesByClass[className] = withoutLevel;
+    }
+    ATTRIBUTE_LEVELS.forEach((level) => {
+      const levelRows = rows.filter((row) => row?.level === level);
+      if (levelRows.length > 0) {
+        const classKey = toAttributeClassKey(className, level);
+        classes.push(classKey);
+        instancesByClass[classKey] = levelRows.map(toLevelRow);
+      }
+    });
+  });
+
+  return { ...summary, classes, instancesByClass };
+}
+
+/** The attribute summary with cancer and tumor values as separate classes. */
 export async function getSummary(options = {}) {
-  return fetchAttributesSummary(options);
+  return splitSummaryByLevel(await fetchAttributesSummary(options));
 }
 
 /**
