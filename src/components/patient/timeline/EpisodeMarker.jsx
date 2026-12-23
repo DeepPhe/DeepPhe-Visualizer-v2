@@ -38,7 +38,7 @@ export default function EpisodeMarkerIcon({ episodeLabel, color, strokeColor, si
       data-episode-marker={episodeLabel}
       style={{ flexShrink: 0 }}
     >
-      <path d={getEpisodeMarkerPath(episodeLabel, 4.5)} fill={color} stroke={strokeColor} strokeWidth={1} />
+      <path d={getEpisodeMarkerPath(episodeLabel, 5)} fill={color} stroke={strokeColor} strokeWidth={1} />
     </svg>
   );
 }

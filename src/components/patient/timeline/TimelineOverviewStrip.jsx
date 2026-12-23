@@ -345,8 +345,6 @@ export default function TimelineOverviewStrip({
                 width={drawnWidth}
                 height={layout.miniRowHeight}
                 fill={mark.color}
-                stroke={mark.stroke}
-                strokeWidth={mark.stroke ? 0.75 : undefined}
               />
             );
           })
@@ -484,8 +482,6 @@ TimelineOverviewStrip.propTypes = {
           x1: PropTypes.number.isRequired,
           x2: PropTypes.number.isRequired,
           color: PropTypes.string.isRequired,
-          // Optional outline, e.g. to match the detail view's marks.
-          stroke: PropTypes.string,
         })
       ),
     })

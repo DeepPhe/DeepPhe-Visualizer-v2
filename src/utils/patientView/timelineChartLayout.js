@@ -10,13 +10,16 @@ export const EPISODE_ORDER = [
   "Follow-up",
 ];
 
+// For dark backgrounds; a light theme sets its own (theme.custom.timeline.episodeColors).
+// Chosen so that any two stay apart with every common type of color blindness, and each is at
+// least 3:1 against the chart. Unknown is gray, so it doesn't read as one more episode.
 export const EPISODE_COLORS = {
-  "Medical Decision-making": "#A5D6A7",
-  "Pre-diagnostic": "#90CAF9",
-  Unknown: "#90CAF9",
-  Diagnostic: "#FFAB91",
-  Treatment: "#CE93D8",
-  "Follow-up": "#80CBC4",
+  "Medical Decision-making": "#40AF73",
+  "Pre-diagnostic": "#2874BD",
+  Unknown: "#C3CBD3",
+  Diagnostic: "#E17601",
+  Treatment: "#B25EF9",
+  "Follow-up": "#D4187D",
 };
 
 const DEFAULT_DIMENSIONS = {
@@ -37,7 +40,7 @@ function normalizeString(value, fallback = "") {
   return normalized || fallback;
 }
 
-function normalizeEpisodeLabel(episodeValue) {
+export function normalizeEpisodeLabel(episodeValue) {
   const rawLabel = normalizeString(episodeValue, "Unknown");
   const normalized = rawLabel.toLowerCase();
 
@@ -221,7 +224,7 @@ function resolveEpisodeLegend(reports, episodeCounts = {}) {
       label,
       key: label,
       count: Number(mergedCounts[label] || 0),
-      color: EPISODE_COLORS[label] || "#9E9E9E",
+      color: EPISODE_COLORS[label] || EPISODE_COLORS.Unknown,
     }))
     .filter((episode) => episode.count > 0);
 }
@@ -259,10 +262,8 @@ export function resolveTicks(
 /**
  * Overview-strip rows for the document timeline: one row per report type, in
  * lane order, with a zero-width mark per dated document at its full-domain x.
- * `stroke` outlines each mark like the detail dots, so pale episode colors
- * stay visible on the strip.
  */
-export function buildDocumentOverviewRows(rows = [], points = [], { stroke } = {}) {
+export function buildDocumentOverviewRows(rows = [], points = []) {
   return (rows || []).map((row) => ({
     key: row.type,
     marks: (points || [])
@@ -277,7 +278,6 @@ export function buildDocumentOverviewRows(rows = [], points = [], { stroke } = {
         x1: point.x,
         x2: point.x,
         color: point.episodeColor,
-        ...(stroke ? { stroke } : {}),
       })),
   }));
 }
@@ -519,7 +519,7 @@ export function buildTimelineChartModel(timelineData = {}, options = {}) {
         dateLabel: formatDateLabel(resolvedDate),
         dateTimeLabel: formatDateTimeLabel(resolvedDate),
         episodeLabel,
-        episodeColor: EPISODE_COLORS[episodeLabel] || "#9E9E9E",
+        episodeColor: EPISODE_COLORS[episodeLabel] || EPISODE_COLORS.Unknown,
         dateSource: normalizeString(report?.timelineDateSource, "date"),
       };
     })

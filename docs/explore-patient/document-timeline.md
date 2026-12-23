@@ -13,7 +13,8 @@ The **Patient Document Timeline** plots a patient's notes over time so you can p
 
 - **Report types** are arranged as **rows** (for example, pathology, clinical notes).
 - Each **document** is a point positioned by its **date**.
-- **Episode shapes and colors** group documents that belong to the same care episode.
+- **Episode shapes and colors** group documents that belong to the same care episode. The key beside the heading names them. Gray crosses are documents whose episode is unknown.
+- **Stacked** points are separate documents of one type on the same or nearby dates. Zoom in to spread them out.
 - A **document count** near the heading shows how many notes the patient has.
 
 ## Zoom into a date range
@@ -57,11 +58,17 @@ The strips line up on screens at least 620 pixels wide. On narrower screens the 
 
 A handle released within a few pixels of either end snaps to that end.
 
+## Hide an episode
+
+Click an episode in the key to hide its documents, and click it again to show them. All episodes are shown at first, and again when you open another patient.
+
+While an episode is hidden, its name is crossed out and a note beside the heading says how many documents are hidden, for example "14 of 20 documents hidden". The counts beside the report types and the heading still include them.
+
 ## Open a document
 
 - **Click a point** to open that document in the [Document Viewer](document-viewer.md).
 - With the keyboard, move focus to a point and press **Enter** or **Space**.
-- The **currently open** document is drawn as a slightly larger point with a darker outline, so you can see where you are.
+- The **currently open** document is drawn as a slightly larger point with a darker outline, so you can see where you are. The Document Viewer shows its episode.
 
 ## When dates collapse
 

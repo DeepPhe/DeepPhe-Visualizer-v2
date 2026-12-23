@@ -8,7 +8,7 @@ import PatientDocumentsCard, {
   resolveResponsiveTickCount,
 } from "../PatientDocumentsCard";
 import { getEpisodeMarkerPath } from "../timeline/EpisodeMarker";
-import { EPISODE_ORDER } from "../../../utils/patientView/timelineChartLayout";
+import { EPISODE_COLORS, EPISODE_ORDER } from "../../../utils/patientView/timelineChartLayout";
 import { THEME_OPTIONS, getThemeByKey } from "../../../themes";
 import { transformDocumentTimeline } from "../../../utils/patientView/transformDocumentTimeline";
 import { WCAG_AA_TEXT_CONTRAST, WCAG_UI_CONTRAST } from "../../../utils/colorContrast";
@@ -111,10 +111,10 @@ describe("PatientDocumentsCard", () => {
     expect(container.querySelectorAll("select")).toHaveLength(0);
 
     // Height is content-sized: plotTop(8) + rows(2) * rowHeight(30) + axis
-    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(8)
+    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(11)
     // because the two clinical notes overlap and stack in their lane.
     const viewBox = svg.getAttribute("viewBox").split(" ").map(Number);
-    expect(viewBox[3]).toBe(162);
+    expect(viewBox[3]).toBe(165);
 
     const sliderHandle = container.querySelector("[data-testid='document-timeline-slider-end']");
     const handleCoordinates = sliderHandle
@@ -175,19 +175,20 @@ describe("PatientDocumentsCard", () => {
     });
   });
 
-  it("leaves no empty status row under the chart when nothing is selected or hidden", () => {
+  it("puts no text under the chart: no selected document, no date range (#24, #65)", () => {
     const { container, unmount } = renderComponent(
-      <PatientDocumentsCard timelineData={buildTimelineData()} />
+      <PatientDocumentsCard timelineData={buildTimelineData()} selectedDocumentId="doc-1" />
     );
     expect(container.textContent).not.toContain("Selected:");
-    expect(container.textContent).not.toContain("Hidden:");
-    const caption = container.querySelector("[data-testid='document-timeline-range-caption']");
-    const trailing = [...caption.parentElement.children].slice(
-      [...caption.parentElement.children].indexOf(caption) + 1
-    );
-    // Only the screen-reader instructions follow the caption.
+    expect(container.textContent).not.toContain("Showing the full range");
+    const chart = container.querySelector('svg[aria-label="Patient document timeline chart"]');
+    const trailing = [];
+    for (let next = chart.parentElement.nextElementSibling; next; next = next.nextElementSibling) {
+      trailing.push(next.textContent);
+    }
+    // Only the screen-reader instructions follow the chart.
     expect(trailing).toHaveLength(1);
-    expect(trailing[0].textContent).toContain("Click a point");
+    expect(trailing[0]).toContain("Click a point");
     unmount();
   });
 
@@ -235,7 +236,9 @@ describe("PatientDocumentsCard", () => {
 
     expect(container.querySelector(".patient-timeline-relevant-ring")).toBeNull();
     expect(
-      container.querySelectorAll("circle:not(.patient-timeline-point-hitbox)[stroke]")
+      container.querySelectorAll(
+        "svg[aria-label='Patient document timeline chart'] circle:not(.patient-timeline-point-hitbox)[stroke]"
+      )
     ).toHaveLength(0);
     expect(container.querySelector("[data-testid='document-timeline-ring-key']")).toBeNull();
     expect(container.textContent).not.toMatch(/Rings:|Open in viewer|Relevant document/);
@@ -586,32 +589,6 @@ describe("PatientDocumentsCard", () => {
     });
 
 
-    it("names the visible range against the whole range, in the improved view only", () => {
-      const { container, unmount } = renderComponent(
-        <PatientDocumentsCard timelineData={buildLongTimelineData()} />
-      );
-      const caption = () => byTestId(container, "document-timeline-range-caption");
-
-      // At 100% there is no window to contrast with the whole range.
-      expect(caption().textContent).toMatch(
-        /^Showing the full range: [A-Z][a-z]{2} \d{1,2}, 2010 – [A-Z][a-z]{2} \d{1,2}, 2011$/
-      );
-
-      act(() => {
-        container
-          .querySelector('[aria-label="Zoom in timeline"]')
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
-      // Zoomed, it names the window against the whole range.
-      expect(caption().textContent).toMatch(
-        /^Viewing [A-Z][a-z]{2} \d{1,2}, 20\d{2} – [A-Z][a-z]{2} \d{1,2}, 20\d{2} of [A-Z][a-z]{2} \d{1,2}, 2010 – [A-Z][a-z]{2} \d{1,2}, 2011$/
-      );
-      const [visible, whole] = caption().textContent.replace("Viewing ", "").split(" of ");
-      expect(visible).not.toBe(whole);
-
-      unmount();
-    });
-
     it("announces the selected range once the reader stops changing it", () => {
       jest.useFakeTimers();
       const { container, unmount } = renderComponent(
@@ -655,7 +632,9 @@ describe("PatientDocumentsCard", () => {
       collapsedModeFilter.dispatchEvent(new Event("change", { bubbles: true, cancelable: true }));
     });
 
-    expect(container.textContent).toContain("Hidden: 2 doc(s)");
+    expect(
+      container.querySelector("[data-testid='document-timeline-hidden-note']").textContent
+    ).toBe("2 of 2 documents hidden");
 
     unmount();
   });
@@ -769,6 +748,72 @@ describe("PatientDocumentsCard", () => {
     const allShapes = EPISODE_ORDER.map((episode) => getEpisodeMarkerPath(episode, 4));
     expect(new Set(allShapes).size).toBe(EPISODE_ORDER.length);
     unmount();
+  });
+
+  it("hides and shows an episode from the key, and says how many documents are hidden (#45)", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    const toggle = () => container.querySelector("[data-episode-toggle='Diagnostic']");
+    const note = () =>
+      container.querySelector("[data-testid='document-timeline-hidden-note']").textContent;
+    const shownIds = () =>
+      [...container.querySelectorAll(".patient-timeline-point")]
+        .map((point) => point.getAttribute("data-document-id"))
+        .sort();
+    const height = () =>
+      container.querySelector('svg[aria-label="Patient document timeline chart"]').getAttribute("viewBox");
+    const fullHeight = height();
+
+    // Everything is shown at first.
+    expect(shownIds()).toEqual(["doc-1", "doc-2", "doc-3"]);
+    expect(note()).toBe("");
+    expect(toggle().tagName).toBe("BUTTON");
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+
+    act(() => toggle().click());
+    expect(shownIds()).toEqual(["doc-3"]);
+    expect(note()).toBe("2 of 3 documents hidden");
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    // The key keeps the hidden episode, with its count, and the rows stay where they were.
+    expect(toggle().textContent).toBe("Diagnostic (2)");
+    expect(height()).toBe(fullHeight);
+
+    act(() => toggle().click());
+    expect(shownIds()).toEqual(["doc-1", "doc-2", "doc-3"]);
+    expect(note()).toBe("");
+    unmount();
+  });
+
+  it("explains stacked markers in the key, only when the timeline has a stack (#42)", () => {
+    const stacked = renderComponent(<PatientDocumentsCard timelineData={buildTimelineData()} />);
+    const key = stacked.container.querySelector("[data-testid='document-timeline-stack-key']");
+    expect(key.textContent).toBe("Stacked = separate documents, close in date");
+    stacked.unmount();
+
+    const data = buildTimelineData();
+    const flat = renderComponent(
+      <PatientDocumentsCard
+        timelineData={{ ...data, reportData: data.reportData.filter(({ id }) => id !== "doc-2") }}
+      />
+    );
+    expect(flat.container.querySelector("[data-testid='document-timeline-stack-key']")).toBeNull();
+    flat.unmount();
+  });
+
+  it("gives every episode its own color, readable on every theme's chart (#41)", () => {
+    THEME_OPTIONS.forEach(({ key }) => {
+      const colors = getTimelineSvgColors(getThemeByKey(key));
+      const episodeColors = EPISODE_ORDER.map((episode) =>
+        colors.episodeColor(episode, EPISODE_COLORS[episode])
+      );
+      expect(new Set(episodeColors).size).toBe(EPISODE_ORDER.length);
+      episodeColors.forEach((color) => {
+        expect(getContrastRatio(color, TIMELINE_THEME_BACKGROUNDS[key])).toBeGreaterThanOrEqual(
+          WCAG_UI_CONTRAST
+        );
+      });
+    });
   });
 
   it("exposes the chart as a group, so its documents and sliders are not hidden", () => {

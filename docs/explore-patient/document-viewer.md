@@ -23,7 +23,9 @@ In the embedded patient view, a **Close document** control returns focus to the 
 
 ## Where the document came from
 
-A **breadcrumb** line under the title tells you how the current note was chosen. It names the source context — for example:
+The document's **episode** is under its name, with the marker it has on the timeline.
+
+A **breadcrumb** line below that tells you how the current note was chosen. It names the source context — for example:
 
 - **Auto-selected · most recent document**;
 - **Timeline**;
@@ -31,7 +33,7 @@ A **breadcrumb** line under the title tells you how the current note was chosen.
 - **Linked document**; or
 - **Patient summary**.
 
-Where available, it also shows the document **type**, **date**, and **episode**. For a Patient Summary selection, it can show the **confidence** and the number of **sources** the finding was drawn from.
+Where available, it also shows the document **type** and **date**. For a Patient Summary selection, it can show the **confidence** and the number of **sources** the finding was drawn from.
 
 ## Concept List
 

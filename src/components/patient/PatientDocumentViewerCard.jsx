@@ -46,7 +46,10 @@ import {
   fadeHighlightColor,
 } from "../../utils/patientView/documentMentions";
 import { getReadableTextColor } from "../../utils/colorContrast";
+import { EPISODE_COLORS, normalizeEpisodeLabel } from "../../utils/patientView/timelineChartLayout";
+import { getTimelineSvgColors } from "./PatientDocumentsCard";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import EpisodeMarkerIcon from "./timeline/EpisodeMarker";
 import { formatDisplayDate } from "../../utils/patientView/displayDate";
 
 const DEFAULT_GROUP_COLOR = fadeHighlightColor("#e0e0e0");
@@ -681,6 +684,39 @@ function createChipAnchor(columnRef) {
   return anchor;
 }
 
+/** The open document's episode, with the marker it has on the Patient Document Timeline. */
+function DocumentEpisode({ episode }) {
+  const theme = useTheme();
+  if (!String(episode || "").trim()) {
+    return null;
+  }
+
+  const label = normalizeEpisodeLabel(episode);
+  const colors = getTimelineSvgColors(theme);
+  return (
+    <Box
+      component="span"
+      data-testid="document-viewer-episode"
+      sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+    >
+      <EpisodeMarkerIcon
+        episodeLabel={label}
+        color={colors.episodeColor(label, EPISODE_COLORS[label] || EPISODE_COLORS.Unknown)}
+        strokeColor={colors.pointStrokeColor}
+      />
+      <Typography
+        component="span"
+        variant="caption"
+        sx={{ lineHeight: 1.4, color: "text.secondary" }}
+      >
+        {label === "Unknown" ? "Episode unknown" : `Episode: ${label}`}
+      </Typography>
+    </Box>
+  );
+}
+
+DocumentEpisode.propTypes = { episode: PropTypes.string };
+
 function SelectionSummary({ context }) {
   if (!context) {
     return null;
@@ -694,15 +730,6 @@ function SelectionSummary({ context }) {
     if (!normalized) return "";
     if (isUnknownValue(normalized)) {
       return "Document type unknown";
-    }
-    return normalized;
-  };
-
-  const formatEpisodeLabel = (value) => {
-    const normalized = String(value || "").trim();
-    if (!normalized) return "";
-    if (isUnknownValue(normalized)) {
-      return "Episode unknown";
     }
     return normalized;
   };
@@ -722,14 +749,12 @@ function SelectionSummary({ context }) {
       push("most recent document", "muted");
       if (context.documentType) push(formatDocumentType(context.documentType), "meta");
       if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
-      if (context.episodeLabel) push(formatEpisodeLabel(context.episodeLabel), "meta");
       break;
 
     case "timeline":
       push("Timeline", "muted");
       if (context.documentType) push(formatDocumentType(context.documentType), "accent");
       if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
-      if (context.episodeLabel) push(formatEpisodeLabel(context.episodeLabel), "meta");
       break;
 
     case "fact": {
@@ -744,6 +769,8 @@ function SelectionSummary({ context }) {
       }
       if (context.categoryName) push(context.categoryName, "meta");
       if (context.prettyName) push(context.prettyName, "strong");
+      if (context.documentType) push(formatDocumentType(context.documentType), "meta");
+      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
       break;
     }
 
@@ -841,7 +868,6 @@ SelectionSummary.propTypes = {
     source: PropTypes.oneOf(["auto", "timeline", "fact", "related-document", "summary"]),
     documentType: PropTypes.string,
     documentDate: PropTypes.string,
-    episodeLabel: PropTypes.string,
     categoryName: PropTypes.string,
     prettyName: PropTypes.string,
     isTumorLevel: PropTypes.bool,
@@ -1603,7 +1629,12 @@ export default function PatientDocumentViewerCard({
             {selectedDocument?.name || selectedDocument?.id || "Document Viewer"}
           </span>
         }
-        subheader={<SelectionSummary context={selectionContext} />}
+        subheader={
+          <>
+            <DocumentEpisode episode={selectedDocument?.episode} />
+            <SelectionSummary context={selectionContext} />
+          </>
+        }
         sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
         titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
         subheaderTypographyProps={{ component: "div", variant: "caption" }}
@@ -2287,7 +2318,6 @@ PatientDocumentViewerCard.propTypes = {
     source: PropTypes.oneOf(["auto", "timeline", "fact", "related-document", "summary"]),
     documentType: PropTypes.string,
     documentDate: PropTypes.string,
-    episodeLabel: PropTypes.string,
     categoryName: PropTypes.string,
     prettyName: PropTypes.string,
     isTumorLevel: PropTypes.bool,

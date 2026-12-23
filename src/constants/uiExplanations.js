@@ -9,7 +9,7 @@ export function describeCancerCount(count) {
 }
 
 export function describeDocumentCount(count) {
-  return `${plural(count, "document")} for this patient. Each dot is one document, placed on its date; its color is the document's episode (key below the chart).`;
+  return `${plural(count, "document")} for this patient. Each dot is one document, placed on its date; its shape and color show the document's episode (see the key).`;
 }
 
 export const DEMOGRAPHIC_FIELD_EXPLANATIONS = Object.freeze({
@@ -88,7 +88,15 @@ export function describeCardTotal({ total, patientCount, patientsWithValue }) {
   return someHaveSeveral ? "Some patients have more than one" : null;
 }
 
-export const EPISODE_KEY_LABEL = "Shape and color = episode:";
+export const EPISODE_KEY_LABEL = "Episode (click to hide):";
+export const EPISODE_HIDE_EXPLANATION = "Hide this episode's documents on the timeline";
+export const EPISODE_SHOW_EXPLANATION = "Show this episode's documents on the timeline";
+export const STACKED_DOCUMENTS_KEY_LABEL = "Stacked = separate documents, close in date";
+
+/** Shown while any episode is hidden on the Patient Document Timeline. */
+export function describeHiddenDocuments(hiddenCount, totalCount) {
+  return `${hiddenCount} of ${plural(totalCount, "document")} hidden`;
+}
 
 /**
  * The Event Timeline's caption count, in plain words. Relations in the same row
