@@ -18,7 +18,7 @@ While a new result is being calculated the count **dims**, then brightens when i
 
 Next to the count, **Unit of analysis: Patient** says what every number on the page counts: patients. A patient is counted once per filter value, however many times the value appears in their records. Hover or focus the label for the explanation.
 
-![The toolbar showing an active "N of total patients selected" count](../assets/screenshots/end-user/identified-patients-summary.png)
+![The toolbar with a filter active, reading "4 selected of 500 patients"](../assets/screenshots/end-user/identified-patients-summary.png)
 
 ## Counts inside filter cards
 
@@ -45,8 +45,7 @@ The **Total** at the bottom of a card is the sum of its counts. A patient with t
 
 The [Selected Patients drawer](selected-patients.md) adds more context:
 
-- The **active-filter summary** above the drawer lists your current filter selections, each with a per-filter patient count.
-- On the folded bar, the **count and your filters** summarize the cohort — for example, *"7 asian female patients with breast cancer."*
+- The **Selected Patients** tab, which is also what you see on the folded bar, gives the **count and your filters**, for example *"Selected Patients (34) — Stage (Stage IV)"*. If the filters don't fit, hover the tab to read them all.
 
 Each filter matches patients **independently**; your cohort is the **intersection** of those matches. A value can match many patients on its own and still contribute to a small cohort once combined with other cards.
 

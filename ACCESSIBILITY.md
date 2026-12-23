@@ -1,6 +1,6 @@
 # WCAG Compliance Guide for DeepPhe Visualizer v2
 
-This project is configured for WCAG 2.1 AA compliance checking throughout development.
+This project is configured for WCAG 2.2 AA compliance checking throughout development.
 
 ## Tools Configured
 
@@ -167,7 +167,7 @@ Before committing, verify:
 - **Browser**: ChromeVox extension
 
 ## Resources
-- [WCAG 2.1 Guidelines](https://www.w3.org/WAI/WCAG21/quickref/)
+- [WCAG 2.2 Guidelines](https://www.w3.org/WAI/WCAG22/quickref/)
 - [MDN Accessibility](https://developer.mozilla.org/en-US/docs/Web/Accessibility)
 - [A11y Project Checklist](https://www.a11yproject.com/checklist/)
 

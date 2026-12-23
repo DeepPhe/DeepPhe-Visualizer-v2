@@ -17,9 +17,9 @@ The drawer becomes available when there is something to show — that is, when f
 
 The drawer arrives as a **slim bar** at the bottom of the window, showing the patient count and your filters, so your cards stay in view while you select. **Click anywhere on the bar** to open it, and click the bar again to fold it back. Choosing a tab on a folded bar opens the drawer on that tab. The drawer remembers how you left it, so it reopens the same way next time.
 
-## Above the drawer
+## Your filters on the bar
 
-The active-filter summary lists your current filter selections, each with a per-filter count, so you can see what defines the cohort at a glance.
+The first tab names the count and the filters that define the cohort, for example **Selected Patients (34) — Stage (Stage IV)**. If they don't fit, hover the tab to read them all.
 
 ## Tabs
 

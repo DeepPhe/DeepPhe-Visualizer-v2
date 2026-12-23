@@ -21,7 +21,7 @@ Values chosen within a single card are **alternatives**. Selecting both `Stage I
 
 Selections in different cards combine to **narrow** the cohort. For example:
 
-- Race: `White` or `Black`
+- Race: `white` or `black`
 - Stage: `Stage III`
 
 The cohort must satisfy the race selection **and** the stage selection.

@@ -5,7 +5,7 @@ sidebar_label: Patient Summary
 
 # Patient Summary
 
-The **Patient Summary** card gives a structured, at-a-glance overview of a patient and lets you jump from any finding to the note it came from. It appears in the [embedded patient view](overview.md) when the patient has summary data.
+The **Patient Summary** card gives a structured, at-a-glance overview of a patient and lets you jump from any finding to the note it came from. It appears in both the embedded and the standalone [patient view](overview.md).
 
 ![The Patient Summary card with grouped findings and source-linked items](../assets/screenshots/end-user/patient-summary-card.png)
 
@@ -52,9 +52,8 @@ An item that resolves to one or more source notes is shown as an **interactive l
 
 In the picker:
 
-- sources are **ranked by confidence**, highest first;
-- the **highest-confidence** source is labeled;
-- the note that is **currently open** is marked; and
+- sources are **ranked by confidence**, highest first, with the percentage beside each;
+- the note that is **currently open** has a check mark; and
 - choosing a note opens it in the Document Viewer.
 
 ![The multi-source document picker, ranked by confidence](../assets/screenshots/end-user/patient-summary-source-picker.png)

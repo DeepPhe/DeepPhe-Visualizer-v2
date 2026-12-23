@@ -48,11 +48,11 @@ The cohort is now **71 patients**. Every one of them received a HER2-targeted an
 
 Open the **Genes** card's Details dialog and search for `ERBB` (the gene that encodes the HER2 receptor).
 
-![The Genes details dialog showing ERBB2 Gene at 61 of 403](../assets/screenshots/end-user/therapy-gene-repaint.png)
+![The Genes details dialog showing ERBB2 Gene at 61 of 404](../assets/screenshots/end-user/therapy-gene-repaint.png)
 
-**What you see.** `ERBB2 Gene` reads **61 of 403** — of the 403 patients in the whole dataset with that gene extracted, **61 are inside this 71-patient cohort**.
+**What you see.** `ERBB2 Gene` reads **61 of 404** — of the 404 patients in the whole dataset with that gene extracted, **61 are inside this 71-patient cohort**.
 
-**Why this matters.** The treatment and the biomarker corroborate each other. You did not filter on HER2 — you filtered on a drug — and the HER2 gene concentrated in the result anyway. That is the cohort-level version of the provenance check from the first exercise: an independent signal in the data agrees with the clinical action, which is exactly what should happen and a reason to trust the group you have built.
+**Why this matters.** The treatment and the biomarker corroborate each other. You did not filter on HER2 — you filtered on a drug — and most of the result has the HER2 gene anyway. That is the cohort-level version of the provenance check from the first exercise: an independent signal in the data agrees with the clinical action, which is exactly what should happen and a reason to trust the group you have built.
 
 ---
 
@@ -60,13 +60,13 @@ Open the **Genes** card's Details dialog and search for `ERBB` (the gene that en
 
 Now look at the **HER2/Neu Status** card in the same **Molecular Markers & Biomarkers** section.
 
-![The HER2/Neu Status card showing HER2/Neu Status at 40 of 276](../assets/screenshots/end-user/therapy-her2-gap.png)
+![The HER2/Neu Status card, with Positive at 40 of 73, Negative at 0 of 201, and a total of 40 of 277](../assets/screenshots/end-user/therapy-her2-gap.png)
 
-**What you see.** `HER2/Neu Status` reads **40 of 276** — a discrete HER2 status **finding** was extracted for only **40 of the 71** patients in the cohort.
+**What you see.** `Positive` reads **40 of 73**, and `Negative` reads **0 of 201**. The card's **Total** is **40 of 277**: a HER2 status was extracted for only **40 of the 71** patients in the cohort, and every one of them is positive. The line under the total says that some patients have none.
 
-**Why this matters.** This is the payoff of the exercise, and it is easy to miss. Seventy-one patients were treated as HER2-positive. Sixty-one carry the HER2 gene. But a structured HER2 *status* result exists for only forty. The other thirty-one are not HER2-negative — the value is simply **absent** from the extracted record.
+**Why this matters.** This is the payoff of the exercise, and it is easy to miss. Seventy-one patients were treated as HER2-positive. Sixty-one carry the HER2 gene. But a HER2 *status* exists for only forty. The other thirty-one are not HER2-negative: nobody in this cohort is counted under `Negative`. The value is simply **absent** from the extracted record.
 
-Had you started the other way around — filtering on "HER2 status is present," or worse, treating a blank HER2 field as "negative" — you would have silently dropped a third of a genuine HER2-driven cohort. **A missing value is not a negative result.** In a medical dataset built by extraction, coverage is never complete, and the safest single habit is to reach for the more complete signal (here, the treatment) rather than the sparser one (the discrete status finding). See [Understand cohort results](../cohort-explorer/understanding-results.md) on why an absent value is not a confirmed negative.
+Had you started the other way around — selecting HER2/Neu Status `Positive`, or worse, treating a blank HER2 field as "negative" — you would have silently dropped more than a third of this cohort. **A missing value is not a negative result.** In a medical dataset built by extraction, coverage is never complete, and the safest single habit is to reach for the more complete signal (here, the treatment) rather than the sparser one (the discrete status finding). See [Understand cohort results](../cohort-explorer/understanding-results.md) on why an absent value is not a confirmed negative.
 
 ---
 
@@ -74,15 +74,15 @@ Had you started the other way around — filtering on "HER2 status is present," 
 
 Click the **Selected Patients** bar to open the drawer and work the table.
 
-![The Selected Patients table for the Trastuzumab cohort, with the Biomarkers column, the column chooser, and the CSV export control](../assets/screenshots/end-user/therapy-cohort-table.png)
+![The Selected Patients table for the Trastuzumab cohort, sorted by document count, with the search, column and export controls](../assets/screenshots/end-user/therapy-cohort-table.png)
 
-**What you see.** All 71 patients, one row each, with columns for demographics, stage, grade, diagnoses, **Biomarkers**, **Treatments**, procedures, and key findings. The Biomarkers column is full of `ERBB2 Gene` — the same signal from Step 2, now visible per patient.
+**What you see.** The 71 patients, one row each and 10 to a page, with columns for demographics, stage, grade, cancers, **Treatments**, procedures, test results, **Genes**, and ER, PR and **HER2/Neu Status**. The Genes column is full of `ERBB2 Gene` — the same signal from Step 2, now visible per patient.
 
-Three controls in the drawer toolbar finish the workflow:
+Three controls finish the workflow:
 
-- **Sort** by clicking a column header — sort by **Document Count** to bring the richest records to the top, the natural place to start a manual review.
-- **Choose columns** with the column button, to surface or hide fields (the Biomarkers and Treatments columns are what make this cohort worth reading).
-- **Export to CSV** with the download button. The export contains the currently loaded, filtered, and sorted rows with the visible columns.
+- **Sort** by clicking a column header. It sorts the loaded page. Sort by **Document Count** to bring that page's longest records to the top, a natural place to start a manual review.
+- **Choose columns** with the column button, to surface or hide fields (the Genes, HER2/Neu Status and Treatments columns are what make this cohort worth reading).
+- **Export page** saves the loaded page to CSV, with your search, sort, and visible columns. Export each page to save the whole cohort.
 
 **Why this matters.** A cohort you cannot get out of the tool is a dead end. The export is what carries this group into a statistics package, a manuscript table, or a chart review worklist — and because it respects your current sort and column choices, the file matches what you were looking at. See [The Selected Patients table](../cohort-explorer/patients-table.md) and [Export results](../cohort-explorer/exporting-results.md) for the details.
 

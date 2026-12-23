@@ -13,7 +13,7 @@ It appears in both the embedded and the [Standalone Patient View](standalone-pat
 
 Events are grouped into one lane per DeepPhe **concept group** (for example, *Neoplasm*, *Pharmacologic Substance* or *Intervention or Procedure*), labelled on the left with the number of marks in each. Only groups that have events are shown.
 
-The Improved view bands alternate lanes, so a mark reads against its own lane rather than blending into the next.
+Alternate lanes are shaded, so you can see which lane a mark is in.
 
 Within a lane, marks are packed onto as few rows as possible — two events share a row when their date ranges do not overlap. A row is not a single concept, so hover a mark to read which concepts it covers.
 
@@ -30,9 +30,9 @@ The shape of each end tells you how precisely the date is known:
 | Arrow pointing right | **After** — the event occurred some time after that date |
 | Arrow pointing left | **Before** — the event occurred some time before that date |
 
-The legend above the chart shows each of these.
+The legend beside the heading shows each of these.
 
-Marks are **green**. A **red** mark means the concept is **negated** — the note records its absence, not its presence. In the **Improved** view (see [Choose how the patient view reads](overview.md#choose-how-the-patient-view-reads)) a negated mark is also **dashed**, so the distinction does not depend on telling red from green, and the legend includes a key for it. In either view the tooltip and the screen-reader label state the negation, and the relation and dates are given in words.
+Marks are **green**. A **red** mark means the concept is **negated** — the note records its absence, not its presence. A negated mark is also **dashed**, so you don't have to tell red from green, and the legend includes a key for it. The tooltip and the screen-reader label say that it is negated, and give the relation and dates in words.
 
 Dashed vertical guidelines mark every date that carries an event, so you can line marks up across lanes.
 
@@ -88,7 +88,7 @@ The **Showing** control above the chart filters the timeline:
 - **All Patient Events** — every temporal relation for the patient.
 - **Filtered Patient Events** — only relations whose concepts appear in the report currently open in the Document Viewer.
 
-Below the chart, the Improved view gives the number of relations in view (with the patient's total, such as "1 of 3 relations", when the list shows only the current report) and the number of spans drawn: relations that share a lane and both dates are drawn as one span.
+The line under the chart gives the number of relations and the number of bars they are drawn as, for example "56 relations on 38 bars". There are fewer bars than relations when relations in the same row have the same start and end dates, because they share a bar. While the chart shows only the current report, the line also gives the patient's total.
 The current report name appears above the chart. Filtering preserves the date
 range so that the remaining events stay in the same positions. If a report has
 no matching events, the Showing control remains available to return to all events.

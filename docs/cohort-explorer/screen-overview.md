@@ -26,7 +26,8 @@ Beside the title, a running count tells you the size of your cohort:
 | Control | What it does | Changes the cohort? |
 | --- | --- | --- |
 | **Home** | Returns to the Cohort Explorer. | No |
-| **Bars behind dots** | Adds a faint proportional bar behind [patient dots](patient-dots.md) while keeping the dots dominant. | No |
+| **Bars behind dots** | Shows or hides the faint bar behind [patient dots](patient-dots.md). On at first. | No |
+| **Bar length** (the **%** button) | Switches what a full-length bar means: the card's largest value (at first), or all patients. See [Bar length](../customization/display-settings.md#bar-length). | No |
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
 | **Theme** | Chooses a supplied theme (**Standard**, **Obsidian**, **Vapor**) or opens the **Theme Builder**. See [Theme and Theme Builder](../customization/theme-builder.md). | No |
 | **Accessibility** | Opens text size, high contrast and reduced motion settings, the WCAG conformance status, and the Accessibility Statement. See [Accessibility](../customization/accessibility.md). | No |
@@ -36,7 +37,7 @@ Only **Reset filters** affects your cohort. Everything else changes appearance o
 
 :::note What is remembered
 
-Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, and the **bars-behind-dots** setting.
+Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, and **bar length**.
 
 :::
 

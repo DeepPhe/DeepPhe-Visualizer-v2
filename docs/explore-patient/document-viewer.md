@@ -19,7 +19,7 @@ A note opens in the viewer when you:
 - select an item in the [Patient Summary](patient-summary.md); or
 - select a **linked** note related to a fact.
 
-In the embedded patient view, a **Close document** control returns focus to the rest of the view. Use the collapse/expand control in the card header to fold the whole viewer to a slim strip and back. Within the viewer, the **concept column** has its own collapse control, so you can widen the note text when you don't need the concept list.
+The viewer opens as a panel over the patient view. Close it with **×** or **Escape** to go back to the rest of the view. On a narrow screen the concept list sits above the note text, and has its own control to fold it away.
 
 ## Where the document came from
 
@@ -41,7 +41,7 @@ The **Concept List** tab lists the concepts found in the current note and drives
 
 - A **legend** maps each concept group to a color.
 - Each concept shows its **mention count** in the note.
-- Concepts are listed by **family** (Anatomy, Attribute, Device, Disorder, Finding, Intervention, Severity). **Group by label** shows one list; **Group by type** puts a heading on each family.
+- Concepts are listed by **family** (Anatomy, Attribute, Device, Disorder, Finding, Intervention, Severity). **By label** shows one list; **By type** puts a heading on each family.
 - Select one or more concept **chips** to outline their mentions in the text; **Clear** removes the selection. The other concepts keep their colors.
 - Click a highlighted **text mention** to toggle its concept on or off. The text does not move when you do.
 - A **negated** concept (recorded as absent) has a red **⊘** before its name, and its mentions in the text have one at their top right corner.

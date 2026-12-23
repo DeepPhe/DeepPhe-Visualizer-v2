@@ -1,7 +1,7 @@
 # DeepPhe Visualizer v2
 
 [![CI](https://github.com/DeepPhe/DeepPhe-Visualizer-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/DeepPhe/DeepPhe-Visualizer-v2/actions/workflows/ci.yml)
-[![Accessibility](https://img.shields.io/badge/a11y-WCAG%202.1%20AA-green.svg)](https://www.w3.org/WAI/WCAG2AA-Conformance)
+[![Accessibility](https://img.shields.io/badge/a11y-WCAG%202.2%20AA-green.svg)](https://www.w3.org/WAI/WCAG2AA-Conformance)
 ![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react&logoColor=white)
 ![Material-UI](https://img.shields.io/badge/Material--UI-5.16-007FFF?logo=mui&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-18+-339933?logo=node.js&logoColor=white)
@@ -169,7 +169,7 @@ REACT_APP_DEEPPHE_API_LOCATION=http://localhost:3333 npm start
 
 ## Accessibility
 
-This project is committed to WCAG 2.1 Level AA compliance. Key features:
+This project aims for WCAG 2.2 Level AA. The [audit](docs/reference/wcag-2.2-audit.md) records where it stands. Key features:
 
 - Runtime accessibility auditing with axe-core (development mode)
 - ESLint rules for accessibility best practices

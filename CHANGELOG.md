@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Patient Summary in the drawer**: values of one attribute are grouped under a single
   heading with a count (for example "Treatments (20)"), and a list of more than five shows
   five with a "+ N more" button; concept groups fold the same way
+- **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and

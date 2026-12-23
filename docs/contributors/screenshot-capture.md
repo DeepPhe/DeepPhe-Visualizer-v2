@@ -14,7 +14,7 @@ This page describes how the end-user guide's screenshots are produced.
 | Node.js 20 or later (required by `docs:build`; Playwright alone needs only 18) | `node --version` |
 | Visualizer reachable (see `APP_URL`) | `curl -s "$APP_URL"` |
 | Data API on port 3333 | `curl -s http://localhost:3333/health` |
-| Playwright Chromium | `npx playwright install chromium` |
+| A browser: Playwright's Chromium, or your own Chrome with `CAPTURE_BROWSER=chrome` | `npx playwright install chromium` |
 
 Capture against a **production build** of the Visualizer (for example, build the app and serve `build/` as a single-page app). A production build hides development-only diagnostics, so the images are clean.
 
@@ -28,7 +28,8 @@ npm run docs:build
 Useful environment variables:
 
 - `APP_URL` — the Visualizer base URL (default `http://localhost:3000`).
-- `VIZ2_SCREENSHOT_DIR` — where source captures are written (default `../Viz2_screenshots`).
+- `CAPTURE_BROWSER` — set it to `chrome` to use the Chrome installed on your computer instead of downloading Playwright's Chromium.
+- `VIZ2_SCREENSHOT_DIR` — where source captures are written (default `../Viz2_screenshots`). `docs:build` copies from the same folder, so set it for both commands, or an older set of captures replaces the new images.
 - `DOC_PATIENT_ID` — the synthetic patient used for the standalone-patient and Document Viewer captures (default `fake_patient3`).
 - `COLLAPSED_DATE_PATIENT_ID` — a synthetic patient whose notes collapse to one date, used for the timeline's episode-dropdown fallback capture (optional).
 - `CAPTURE_ONLY` — a comma-separated list of file-name fragments. When set, only matching captures are written, so one data-dependent series can be re-taken without re-shooting the whole set. See [Re-take a single series](#re-take-a-single-series).
