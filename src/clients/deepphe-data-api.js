@@ -1,4 +1,5 @@
 import { DEEPPHE_API_LOCATION } from "../config";
+import { parseAttributeClassKey } from "../utils/attributeLevels";
 import { normalizeClassName } from "../utils/dataProcessing";
 import {
   getAttributeBarValueField,
@@ -395,7 +396,12 @@ const normalizeFilterCountFilter = (filterItem, index) => {
   const normalizedType = String(filterItem?.type || "")
     .trim()
     .toLowerCase();
-  const normalizedClass = String(filterItem?.class || "").trim();
+  // An attribute card's key names its level, cancer or tumor (see utils/attributeLevels). The API takes
+  // the two apart.
+  const { className: normalizedClass, level } =
+    normalizedType === "attributes"
+      ? parseAttributeClassKey(filterItem?.class)
+      : { className: String(filterItem?.class || "").trim(), level: "" };
   // An attribute instance of "" selects rows whose value is empty, so it is kept.
   const normalizedInstances = !Array.isArray(filterItem?.instances)
     ? []
@@ -418,6 +424,7 @@ const normalizeFilterCountFilter = (filterItem, index) => {
   return {
     type: normalizedType,
     class: normalizedClass,
+    ...(level ? { level } : {}),
     instances: normalizedInstances,
   };
 };
@@ -659,7 +666,11 @@ const fetchRowsWithPatientIdsForFilter = async (filterItem) => {
 
 const resolvePatientIdsForFilter = async (filterItem) => {
   const payload = await fetchRowsWithPatientIdsForFilter(filterItem);
-  const rows = asRows(payload);
+  const allRows = asRows(payload);
+  if (filterItem.level && allRows.some((row) => !row?.level)) {
+    throw new Error("The DeepPhe API did not say which values belong to a cancer and which to a tumor.");
+  }
+  const rows = filterItem.level ? allRows.filter((row) => row.level === filterItem.level) : allRows;
   const matchKeys = getFilterInstanceMatchKeys(filterItem);
   const patientIds = new Set();
 

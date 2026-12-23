@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Filter page**: cancer values and tumor values are counted and filtered separately, and each card's
+  title says which it shows, such as "Grade (Cancer)" and "Grade (Tumor)". Location, both Topography
+  cards, Laterality, Grade and Test Results used to add the two together (#62). This needs a
+  database loaded with the matching dphe-db-pipeline and dphe-data-api; with older ones the cards
+  stay as they were
 - **Low confidence**: findings below the confidence level are a darker grey with a dashed outline, in
   the Patient Summary and the Document Viewer, so they no longer look like historic or negated ones (#48)
 - **Document Viewer**: the concept list marks concepts below the confidence level the same way as the

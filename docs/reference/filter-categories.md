@@ -21,4 +21,6 @@ The filters shown depend on the available dataset. The Visualizer organizes reco
 
 A configured filter is displayed only when the current services return the corresponding class or data. Different datasets, pipelines, and DeepPhe configurations may therefore show different cards.
 
+A finding that DeepPhe gives to both cancers and tumors, such as Grade or Laterality, has a card for each: **Grade (Cancer)** and **Grade (Tumor)**.
+
 Some cards combine detailed source values into clinically useful parent groups. Expand a grouped value when you need its more specific children.

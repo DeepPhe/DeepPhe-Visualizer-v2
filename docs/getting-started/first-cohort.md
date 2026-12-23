@@ -9,7 +9,7 @@ This walkthrough creates a cohort using the Filters screen.
 
 ## 1. Choose a starting filter
 
-Find a filter card such as **Cancer**, **Age at Dx**, or **Stage**. Select a value by clicking its bar or label.
+Find a filter card such as **Cancer**, **Age at Dx**, or **Stage (Cancer)**. Select a value by clicking its bar or label.
 
 ![Age at diagnosis filter](../assets/screenshots/end-user/age-at-diagnosis-filter.png)
 
