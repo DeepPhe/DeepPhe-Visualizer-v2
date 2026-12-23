@@ -17,7 +17,7 @@ Cards appear only when their data is present in the loaded dataset. Check the pi
 
 ## A value is dimmed and I can't select it
 
-That value's in-cohort (numerator) count is **0** — selecting it would empty the cohort, so it is disabled. Remove or broaden another criterion to bring it back. A value you already selected is never disabled. See [Select and combine filters](../cohort-explorer/selecting-filters.md#values-that-cant-add-anyone-are-disabled).
+No patient with that value matches your filters on the other cards, so selecting it would add nobody. Remove or broaden a filter on another card to bring it back. A value you already selected is never disabled. See [Select and combine filters](../cohort-explorer/selecting-filters.md#values-that-cant-add-anyone-are-disabled).
 
 ## The cohort count stays at zero
 
@@ -45,7 +45,7 @@ Dots appear only for values representing **20 or fewer** patients **and** only w
 
 ## A patient section is missing
 
-Sections are omitted when their supporting data is unavailable. For example, the standalone Patient View never shows the Patient Summary, and any section is dropped when a patient has no data for it. See [View an individual patient](../explore-patient/overview.md).
+Sections are omitted when their supporting data is unavailable. For example, a patient with no temporal relation data has no Event Timeline. See [View an individual patient](../explore-patient/overview.md).
 
 ## The Document Viewer shows no highlights
 

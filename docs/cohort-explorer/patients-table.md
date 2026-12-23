@@ -9,7 +9,7 @@ The cohort table in the [Selected Patients drawer](selected-patients.md) lists o
 
 ## Search the loaded page
 
-Type in **Search patient details...** to filter the visible rows. The search matches patient ID, demographics, cancer type, stage and grade, diagnoses, biomarkers, treatments, procedures, and findings.
+Type in **Search current page…** to filter the visible rows. The search matches patient ID, demographics, cancer type, stage and grade, diagnoses, biomarkers, treatments, procedures, and findings.
 
 The search applies only to the **rows currently loaded** in the drawer. If a patient is on another page, move to that page before searching for them.
 
@@ -33,7 +33,7 @@ The CSV export includes only the columns that are currently visible — see [Exp
 
 ## Loading, empty, and error states
 
-- **Loading** — the table shows *"Loading patient details..."* while a page loads.
+- **Loading** — the table shows *"Loading patients…"* while a page loads.
 - **No results** — an empty search shows *"No patients match your search."*
 - **Error** — if patient details fail to load, the table shows an error message and a **Retry** button. The cohort count can be ready before patient details finish loading, so a retry often succeeds on its own.
 
@@ -45,7 +45,7 @@ Click a row (or its chevron) to expand it and reveal that patient's grouped clin
 
 The expanded panel shows DeepPhe's output as DeepPhe produced it: a section for each cancer and each tumor with its attributes, then a section for each DeepPhe concept group.
 
-Long lists are kept short. When a cancer or tumor has several values of one attribute, they appear together under one heading with a count, for example **Treatments (20)**, instead of repeating the attribute name on every line. A list of more than five shows its first five with a **+ N more** button beside the heading; select it to see the rest, and **− Show fewer** to fold them again. Concept groups (Finding, Gene, Procedure and so on) fold the same way. The confidence slider applies first, so counts reflect only the findings still showing.
+Long lists are kept short. When a cancer or tumor has several values of one attribute, they appear together under one heading with a count, for example **Treatments (20)**, instead of repeating the attribute name on every line. A list of more than five shows its first five with a **+ N more** button beside the heading; select it to see the rest, and **− Show fewer** to fold them again. Concept groups (Finding, Gene, Procedure and so on) fold the same way. The **Confidence** slider at the top right of the panel hides findings below the level you set, and the counts reflect only the findings still showing.
 
 Items carry small indicators when they apply:
 

@@ -5,7 +5,7 @@ sidebar_label: Standalone Patient View
 
 # Standalone Patient View
 
-The **Patient View** is a separate page for looking up one patient by ID. No page links to it: open it by adding `/patient` to the Visualizer's address.
+The **Patient View** is a separate page for looking up one patient by ID. Open it by adding `/patient` to the Visualizer's address, or from the page list in the Accessibility Statement.
 
 ![The standalone Patient Lookup form with a Patient ID field, Load Patient, and Random](../assets/screenshots/end-user/standalone-patient-lookup.png)
 
@@ -26,13 +26,10 @@ When the patient loads, the **most recent document is opened automatically** in 
 The standalone view shows:
 
 - **Patient demographics** — an overview panel.
-- **[Cancer and Tumor Detail](cancer-tumor-detail.md)** — selectable cancer- and tumor-level facts.
+- **[Cancer and Tumor Detail](cancer-tumor-detail.md)** — a table of the patient's cancers and tumors, with facts you can select.
 - **[Patient Document Timeline](document-timeline.md)** — the patient's notes over time.
 - **[Event Timeline](event-timeline.md)** — extracted concepts plotted against the dates they relate to.
+- **[Patient Summary](patient-summary.md)** — DeepPhe's findings for the patient, linked to their source notes.
 - **[Document Viewer](document-viewer.md)** — the selected note, with concept highlights and filters.
 
-:::note Standalone versus embedded
-
-The standalone Patient View does **not** include the structured **Patient Summary** card. For the Patient Summary and its source links, open the patient from the Cohort Explorer instead — see [View an individual patient](overview.md).
-
-:::
+To see a patient beside the cohort they belong to, open them from the Cohort Explorer instead. See [View an individual patient](overview.md).

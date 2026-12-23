@@ -15,9 +15,18 @@ Select **Accessibility** in the toolbar for text size, high contrast and reduced
 
 ## Bars behind dots
 
-Select **Bars behind dots** to draw a faint proportional bar behind [patient dots](../cohort-explorer/patient-dots.md), giving scale while keeping the dots dominant.
+A faint bar behind the [patient dots](../cohort-explorer/patient-dots.md) shows how the value compares with the others on its card. It is on at first. Select **Bars behind dots** to hide or show it.
 
 ![A filter card with faint proportional bars drawn behind the patient dots](../assets/screenshots/end-user/patient-dots-bars-behind.png)
+
+## Bar length
+
+The **%** button changes what a full-length bar stands for:
+
+- **Scaled to largest value** (at first) — the longest bar on each card is its most common value. Use it to compare values within a card.
+- **Absolute (share of all patients)** — a full-length bar is every patient in the dataset. Use it to compare bars across cards.
+
+The counts are the same either way.
 
 ## Theme
 
@@ -25,4 +34,4 @@ Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open
 
 ## What is remembered
 
-Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, and **bars behind dots**.
+Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, and **bar length**.

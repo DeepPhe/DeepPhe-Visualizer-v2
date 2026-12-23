@@ -170,7 +170,7 @@ describe('ComponentName', () => {
 - Manual keyboard testing (Tab, Enter, Space, Arrow keys)
 - Check axe-core warnings in browser console
 - Test with screen reader if possible (VoiceOver, NVDA)
-- Verify color contrast meets WCAG 2.1 AA (4.5:1)
+- Verify color contrast meets WCAG 2.2 AA (4.5:1)
 
 ## Documentation
 

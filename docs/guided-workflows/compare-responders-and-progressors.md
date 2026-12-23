@@ -10,7 +10,7 @@ Comparing subgroups is a core reason researchers reach for a tool like this. The
 
 > **Some tumors responded completely to treatment. Others kept growing. What separates the two groups?**
 
-You will define each group in turn and read the difference directly off the cards — no export, no statistics package, just the repaint. Allow about 10 minutes.
+You will define each group in turn and read the difference directly off the cards — no export, no statistics package, just the counts. Allow about 10 minutes.
 
 ## Before you start
 
@@ -28,13 +28,13 @@ Start unfiltered — **Reset filters** so the toolbar reads **All 500 patients**
 
 ## Step 1 — Define the responders
 
-Scroll to the **Clinical Course of Disease** card and select **`Pathologic Complete Response`** — patients whose tumor was gone at surgery after treatment, the best outcome on offer.
+In the **Clinical Status** section, select **More cards** to unfold the **Clinical Course of Disease** card. On it, select **`Pathologic Complete Response`** — patients whose tumor was gone at surgery after treatment, the best outcome on offer.
 
 The cohort settles at **33 patients**. Open the **Stage** card's Details dialog.
 
 ![The Stage dialog for complete responders, with Stage IV dimmed at 0 of 34](../assets/screenshots/end-user/outcome-responders-stage.png)
 
-**What you see.** Stage I `5 of 196`, Stage II `12 of 121`, Stage III `9 of 48` — and **Stage IV dimmed at `0 of 34`**. The Stage IV row is greyed and cannot be selected.
+**What you see.** Stage I `5 of 196`, Stage II `12 of 122`, Stage III `9 of 48` — and **Stage IV dimmed at `0 of 34`**. The Stage IV row is greyed and cannot be selected.
 
 **Why this matters.** That dimmed row is the Visualizer telling you something with an absence. A value goes disabled when **no patient in the current cohort carries it** — selecting it could only ever produce zero, so the interface takes it off the table (see [Values that can't add anyone are disabled](../cohort-explorer/selecting-filters.md#values-that-cant-add-anyone-are-disabled)). Here it means the clinical headline outright: **not one complete responder was stage IV**. You did not have to run a query to learn that — a whole stage simply went dark.
 
@@ -46,9 +46,9 @@ Without changing the selection, look at the **Behavior** card.
 
 ![The Behavior card for complete responders, with Metastatic at 1 of 30](../assets/screenshots/end-user/outcome-responders-behavior.png)
 
-**What you see.** `Metastatic` reads **1 of 30** — a single responder shows metastatic behavior. The Grade card, meanwhile, is spread evenly across `G1` (6), `G2` (8), and `G3` (8).
+**What you see.** `Metastatic` reads **1 of 30** — a single responder shows metastatic behavior. The Grade card, meanwhile, is spread evenly across `G1` (6), `G2` (7), and `G3` (8).
 
-**Why this matters.** The picture is internally consistent: the group that responded completely is early-stage and almost never metastatic. Note what you are *not* doing — you are not cross-tabulating outcome against stage, then outcome against metastasis, then outcome against grade as three separate queries. You defined the group once and every card now describes it at a glance. That is the cohort-comparison workflow: characterize a group by reading its repaint, not by asking one question at a time.
+**Why this matters.** The picture is internally consistent: the group that responded completely is early-stage and almost never metastatic. Note what you are *not* doing — you are not cross-tabulating outcome against stage, then outcome against metastasis, then outcome against grade as three separate queries. You defined the group once and every card now describes it at a glance. That is the cohort-comparison workflow: characterize a group by reading every card's counts, not by asking one question at a time.
 
 ---
 
@@ -89,7 +89,7 @@ The `Pathologic Complete Response` bar reads **33** and the cohort settles at **
 | Step | Capability | The reason it matters |
 | --- | --- | --- |
 | 1 | A disabled value marks an empty intersection | A whole stage going dark states a finding without a query |
-| 2 | One selection characterizes a group across every card | Compare subgroups by reading the repaint, not one cross-tab at a time |
+| 2 | One selection characterizes a group across every card | Compare subgroups by reading the cards, not one cross-tab at a time |
 | 3 | The disabled value points the other way for the other group | The contrast between two cohorts is legible in a single dimmed bar |
 | 4 | Independent facets move together | Concordant shifts across cards signal a real pattern, not a facet artifact |
 | 4 | A bar counts distinct patients | A value's bar number is the cohort that selecting it alone gives |

@@ -16,11 +16,11 @@ Dots appear only when **both** are true:
 - the value represents **20 or fewer** patients, and
 - patient IDs are available for that value.
 
-A value above the threshold stays a normal proportional bar. The **Bars behind dots** toolbar control adds a faint bar behind the dots for scale while keeping the dots visually dominant; this preference is stored by your browser.
+A value above the threshold stays a normal proportional bar. A faint bar behind the dots shows the scale. The **Bars behind dots** toolbar control hides or shows it, and your browser remembers the choice.
 
 ## Hover a dot to preview a patient
 
-Point at a dot, or move to it with **Tab**, to open a **patient summary** tooltip. It stays open while the pointer is on it, and **Escape** closes it. Depending on the available data, the summary can include diagnoses, stage, biomarkers, treatments and procedures, findings, ruled-out diagnoses, uncertainty flags, and a note count. Hovering never changes your cohort.
+Point at a dot, or move to it with **Tab**, to open a **patient summary** tooltip. It stays open while the pointer is on it, and **Escape** closes it. Depending on the available data, the summary can include cancers, stage, biomarkers, treatments, procedures, test results, negated findings, uncertainty flags, and a note count. If it is longer than the space it has, scroll it, or press **Page Down** and **Page Up**. Hovering never changes your cohort.
 
 ## Click a dot to open a patient
 

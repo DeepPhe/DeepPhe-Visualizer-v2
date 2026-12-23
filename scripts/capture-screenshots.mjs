@@ -177,7 +177,9 @@ async function captureLocatorOrFallback(page, locator, name, fallbackFullPage = 
   }
   const target = locator.first();
   await target.scrollIntoViewIfNeeded().catch(() => {});
-  await sleep(250);
+  // Park the mouse in the page margin, or whatever it was last over shows its tooltip in the picture.
+  await page.mouse.move(2, 2);
+  await sleep(450);
   await target.screenshot({ path: filePath(name), timeout: 45000, animations: "disabled" }).catch(async () => {
     await page.screenshot({
       path: filePath(name),
@@ -286,6 +288,7 @@ async function activateFilterSelection(page) {
 
     const label = (await bar.getAttribute("aria-label")) || "";
     if (/\bSelected\b/i.test(label)) {
+      await bar.blur().catch(() => {}); // the focus would leave the row's tooltip in the pictures
       const openLabel =
         (await card.locator(".filter-card-open-button").first().getAttribute("aria-label")) || "";
       const cardName = openLabel.replace(/^Open\s+/i, "").replace(/\s+filter$/i, "").trim();
@@ -391,7 +394,21 @@ async function capturePatientDetailsSeries(page) {
 
       await expandButton.click();
       await waitForLocator(page.getByText(/^Cancer( 1)?$/).first(), 5000);
-      await captureLocatorOrFallback(page, detailsRegion, "24-patient-details-expanded-row.png", false);
+      // An open row is taller than the drawer. Maximize the drawer, and keep only what it shows.
+      const drawer = page.locator("[data-testid='patient-grid-drawer']").first();
+      await drawer.getByRole("button", { name: /^Maximize/ }).first().click();
+      await page.evaluate(() => document.activeElement?.blur());
+      await sleep(900);
+      await page.mouse.move(2, 2);
+      await sleep(450);
+      const drawerBox = await drawer.boundingBox();
+      await page.screenshot({
+        path: filePath("24-patient-details-expanded-row.png"),
+        clip: { ...drawerBox, height: Math.min(drawerBox.height, 900) },
+        animations: "disabled",
+      });
+      await drawer.getByRole("button", { name: /^Restore/ }).first().click();
+      await sleep(600);
     },
   });
 
@@ -427,7 +444,7 @@ async function capturePatientDetailsSeries(page) {
     target: "Patient Details empty search state",
     fallbackFullPage: false,
     run: async () => {
-      const search = page.getByPlaceholder("Search patient details...").first();
+      const search = page.getByPlaceholder("Search current page…").first();
       const hasSearch = await waitForLocator(search, 5000);
       if (!hasSearch) {
         throw new Error("Patient details search input not found");
@@ -560,13 +577,12 @@ async function captureEmbeddedPatientViewSeries(page) {
     },
   });
 
-  // Patient Summary minimum-confidence slider. Lower the threshold from its
-  // 100% default so the header slider sits mid-track and the "N findings hidden
-  // below X% confidence" live message is visible in the shot.
+  // Patient Summary minimum-confidence slider. Raise the threshold from its 0%
+  // default so the "N findings below X% confidence greyed out." message is in the shot.
   await withCapture(page, {
     file: "35-patient-summary-confidence-slider.png",
     route: "/",
-    target: "Patient Summary confidence slider (findings-hidden state)",
+    target: "Patient Summary confidence slider (findings greyed out)",
     optional: true,
     run: async () => {
       const summaryCard = page
@@ -579,12 +595,13 @@ async function captureEmbeddedPatientViewSeries(page) {
       if (!(await waitForLocator(slider, 5000))) {
         throw new Error("Confidence slider not found in the Patient Summary Card header");
       }
-      // Step down from 100% to 75% (5% steps) via the keyboard, the same path a
-      // keyboard user takes; the MUI slider updates on ArrowDown.
+      // Step up from 0% to 75% (5% steps) via the keyboard, the same path a
+      // keyboard user takes. Leave the slider before the picture, so its value label is gone.
       await slider.focus().catch(() => {});
-      for (let step = 0; step < 5; step += 1) {
-        await page.keyboard.press("ArrowDown");
+      for (let step = 0; step < 15; step += 1) {
+        await page.keyboard.press("ArrowUp");
       }
+      await slider.blur().catch(() => {});
       await sleep(500);
       await captureLocatorOrFallback(
         page,
@@ -629,6 +646,17 @@ async function captureEmbeddedPatientViewSeries(page) {
 
 function documentViewerCard(page) {
   return page.locator('.MuiCard-root:has([aria-label="Document viewer controls"])').first();
+}
+
+// The latest note opens by itself in a drawer over the page. Close it before a capture of the
+// page underneath, or the drawer is in the picture.
+async function closeDocumentDrawer(page) {
+  const closeButton = page.getByRole("button", { name: "Close document" }).first();
+  if (await waitForLocator(closeButton, 4000)) {
+    await closeButton.click();
+    await closeButton.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    await sleep(400);
+  }
 }
 
 async function loadStandalonePatient(page, patientId) {
@@ -732,25 +760,6 @@ async function captureStandaloneSeries(page) {
     return;
   }
 
-  // Patient Document Timeline chart (the normal date-positioned view).
-  await withCapture(page, {
-    file: "46-document-timeline.png",
-    route: "/patient",
-    target: "Patient Document Timeline chart",
-    optional: true,
-    run: async () => {
-      const timelineCard = page
-        .locator('.MuiCard-root:has(:text("Patient Document Timeline"))')
-        .first();
-      if (!(await waitForLocator(timelineCard, 6000))) {
-        throw new Error("Patient Document Timeline card not found");
-      }
-      await timelineCard.scrollIntoViewIfNeeded().catch(() => {});
-      await sleep(300);
-      await captureLocatorOrFallback(page, timelineCard, "46-document-timeline.png", false);
-    },
-  });
-
   // Document Viewer — Concept List (default tab).
   await withCapture(page, {
     file: "42-document-viewer-concept-list.png",
@@ -807,7 +816,28 @@ async function captureStandaloneSeries(page) {
     },
   });
 
-  // Cancer/Tumor fact selected → timeline with the relevant-document ring.
+  await closeDocumentDrawer(page);
+
+  // Patient Document Timeline chart (the normal date-positioned view).
+  await withCapture(page, {
+    file: "46-document-timeline.png",
+    route: "/patient",
+    target: "Patient Document Timeline chart",
+    optional: true,
+    run: async () => {
+      const timelineCard = page
+        .locator('.MuiCard-root:has(:text("Patient Document Timeline"))')
+        .first();
+      if (!(await waitForLocator(timelineCard, 6000))) {
+        throw new Error("Patient Document Timeline card not found");
+      }
+      await timelineCard.scrollIntoViewIfNeeded().catch(() => {});
+      await sleep(300);
+      await captureLocatorOrFallback(page, timelineCard, "46-document-timeline.png", false);
+    },
+  });
+
+  // Cancer/Tumor fact selected, with the note it came from open beside it.
   await withCapture(page, {
     file: "41-patient-fact-linked-timeline.png",
     route: "/patient",
@@ -835,6 +865,14 @@ async function captureStandaloneSeries(page) {
 // rather than clicking — the same approach as activateFilterSelection.
 async function selectFilterValue(page, filterName, value) {
   const card = filterCardLocator(page, filterName);
+  // Some cards start folded under their section's "More cards" button, which names them.
+  if ((await card.count()) === 0) {
+    const moreCards = page.getByRole("button", { name: /More cards/ }).filter({ hasText: filterName }).first();
+    if (await waitForLocator(moreCards, 5000)) {
+      await moreCards.click();
+      await sleep(600);
+    }
+  }
   if (!(await waitForLocator(card, 10000))) {
     throw new Error(`${filterName} filter card not found`);
   }
@@ -857,6 +895,7 @@ async function selectFilterValue(page, filterName, value) {
   if (!/\bSelected\b/i.test(label)) {
     throw new Error(`Value "${value}" did not enter the selected state`);
   }
+  await bar.blur().catch(() => {}); // the focus would leave the row\'s tooltip in the pictures
 
   return card;
 }
@@ -878,6 +917,7 @@ async function scrollElementClearOfDrawer(page, locator, topMargin = 120) {
 // Open the most recent document of a given type from the patient timeline.
 // Points are rendered in date order, so the last match is the latest one.
 async function selectLatestTimelineDocument(page, typeLabel) {
+  await closeDocumentDrawer(page);
   const points = page.locator(`.patient-timeline-point[aria-label*="Type ${typeLabel}."]`);
   const count = await points.count();
   if (count === 0) {
@@ -888,8 +928,9 @@ async function selectLatestTimelineDocument(page, typeLabel) {
   await target.scrollIntoViewIfNeeded().catch(() => {});
   await target.click({ force: true });
 
+  // The viewer's breadcrumb names the timeline once the clicked document is the open one.
   const loaded = await waitForLocator(
-    page.getByText(`Selected:`, { exact: false }).first(),
+    documentViewerCard(page).getByText(/Timeline/).first(),
     8000
   );
   if (!loaded) {
@@ -972,6 +1013,8 @@ async function captureGuidedExerciseSeries(page) {
     }
     return captureGuidedExerciseSecondPatient(page);
   }
+
+  await closeDocumentDrawer(page);
 
   await withCapture(page, {
     file: "62-exercise-cancer-tumor-detail.png",
@@ -1083,8 +1126,8 @@ async function captureGuidedExerciseSecondPatient(page) {
         .catch(() => {});
       await sleep(700);
 
-      // The scroll region — and the confidence slider with its hidden-findings
-      // count — render only while the section is expanded.
+      // The scroll region and the confidence slider render only while the
+      // section is expanded.
       const expandToggle = page
         .locator('button[aria-label="Expand Patient Summary section"]')
         .first();
@@ -1101,6 +1144,8 @@ async function captureGuidedExerciseSecondPatient(page) {
       if (!(await waitForLocator(card, 8000))) {
         throw new Error("Patient Summary card not found or has no summary sections");
       }
+      // The dot still has the focus, so its patient card is open over the summary. Escape closes it.
+      await page.keyboard.press("Escape");
       await card.scrollIntoViewIfNeeded().catch(() => {});
       await sleep(300);
       await captureLocatorOrFallback(page, card, "65-exercise-negated-summary.png", false);
@@ -1450,7 +1495,7 @@ async function captureDisplayControls(page) {
   });
 }
 
-// Bars-behind-dots effect. The toggle defaults OFF, so enable it, capture a card
+// Bars-behind-dots effect. The toggle is on unless it was turned off, so make sure it is, and capture a card
 // that shows the proportional bar drawn behind the patient dots, then restore it.
 async function captureBarsBehindDots(page) {
   await withCapture(page, {
@@ -1629,7 +1674,7 @@ async function captureCsvExportButton(page) {
     optional: true,
     run: async () => {
       const exportButton = page
-        .getByRole("button", { name: "Export filtered cohort rows to CSV" })
+        .getByRole("button", { name: "Export page of patients to CSV" })
         .first();
       if (!(await waitForLocator(exportButton, 6000))) {
         throw new Error("CSV export button not found");
@@ -1646,7 +1691,11 @@ async function captureCsvExportButton(page) {
 async function run() {
   await ensureOutput();
 
-  const browser = await chromium.launch({ headless: true });
+  // CAPTURE_BROWSER=chrome uses the installed Chrome instead of Playwright's own Chromium.
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.CAPTURE_BROWSER ? { channel: process.env.CAPTURE_BROWSER } : {}),
+  });
   const context = await browser.newContext({
     viewport: VIEWPORT,
     colorScheme: "light",
@@ -1711,7 +1760,7 @@ async function run() {
 
     // Cohort filtering: one representative filter card.
     await captureFilterCard(page, "09-filter-age-at-dx.png", "Age at Dx");
-    // Bars-behind-dots display toggle: enable it, capture the effect, restore.
+    // Bars-behind-dots display toggle: on by default; make sure it is, and capture the effect.
     await captureBarsBehindDots(page);
     // The Accessibility panel (text size, high contrast, reduced motion).
     await captureDisplayControls(page);
@@ -1747,7 +1796,7 @@ async function run() {
     });
 
     // Re-capture the patient-count panel now that a filter is active, so the
-    // results guide shows the "N of total patients selected" state (the earlier
+    // results guide shows the "N selected of M patients" state (the earlier
     // 03 capture shows the unfiltered "All N patients" state).
     if (activeSelection.activated) {
       await withCapture(page, {

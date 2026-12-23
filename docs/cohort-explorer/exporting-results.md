@@ -5,7 +5,7 @@ sidebar_label: Export results
 
 # Export results
 
-Use the download button in the [Selected Patients table](patients-table.md) to create `cohort-patients.csv`.
+Use the **Export page** button in the [Selected Patients table](patients-table.md) to create `cohort-patients.csv`.
 
 ![The CSV export button in the Selected Patients drawer toolbar](../assets/screenshots/end-user/csv-export-button.png)
 
@@ -26,7 +26,7 @@ Hidden columns are not exported, and the export does **not** automatically combi
 2. Clear or apply the table search.
 3. Set the sort order you want.
 4. Open the column chooser and show the fields you need.
-5. Select **Export filtered cohort rows to CSV**.
+5. Select **Export page**.
 
 ## Exporting a large cohort
 

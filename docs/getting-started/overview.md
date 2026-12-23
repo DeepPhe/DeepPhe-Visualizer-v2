@@ -19,7 +19,7 @@ The **DeepPhe Patient Cohort Explorer** presents each available patient characte
 ## How filtering works
 
 - Values selected in the **same** card are alternatives — selecting `Stage II` and `Stage III` includes patients matching **either**.
-- Selections in **different** cards combine — selecting `Stage III` **and** `Female` requires **both**.
+- Selections in **different** cards combine — selecting `Stage III` **and** `female` requires **both**.
 - As the cohort changes, the toolbar count and the counts inside other cards update.
 - A value that can no longer add any matching patient is **disabled**. See [Select and combine filters](../cohort-explorer/selecting-filters.md).
 

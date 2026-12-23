@@ -23,7 +23,7 @@ For example:
 
 - Cancer: `Breast`
 - Stage: `Stage II`
-- Gender: `Female`
+- Gender: `female`
 
 This describes patients matching the selected cancer, stage, and gender criteria.
 
@@ -41,7 +41,7 @@ Click the bar to open the Selected Patients drawer and inspect the current page.
 
 ## 5. Save the current page
 
-Use the CSV download button in the patient table. The export contains the currently loaded, filtered, and sorted rows and the columns that are visible.
+Use the **Export page** button in the patient table. The export contains the currently loaded, filtered, and sorted rows and the columns that are visible.
 
 For details, see [Export results](../cohort-explorer/exporting-results.md).
 
