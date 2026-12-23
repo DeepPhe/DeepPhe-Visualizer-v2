@@ -153,7 +153,10 @@ describe("PatientDocumentViewerCard", () => {
     expect(mentions.length).toBe(2);
     expect(mentions[0].hasAttribute("data-greyed")).toBe(false);
     expect(mentions[1].getAttribute("data-greyed")).toBe("true");
-    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(211, 211, 211)");
+    // A darker grey and a dashed outline that no other mention has (#48).
+    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(191, 197, 204)");
+    expect(getComputedStyle(mentions[1]).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(mentions[0]).borderTopStyle).not.toBe("dashed");
     act(() => {
       mentions[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -169,6 +172,56 @@ describe("PatientDocumentViewerCard", () => {
     );
     expect(view.container.querySelectorAll("[data-greyed]").length).toBe(0);
     view.unmount();
+  });
+
+  test("marks low-confidence concepts in the list as in the text, and names the mark (#52)", () => {
+    const doc = {
+      id: "d",
+      text: "Tumor, tumor, left.",
+      mentions: [
+        { id: "m1", begin: 0, end: 5, confidence: 90 },
+        { id: "m2", begin: 7, end: 12, confidence: 30 },
+        { id: "m3", begin: 14, end: 18, confidence: 30 },
+      ],
+    };
+    const concepts = [
+      { id: "c1", name: "Neoplasm", dpheGroup: "Neoplasm", mentionIds: ["m1", "m2"], confidence: 20 },
+      { id: "c2", name: "Left", dpheGroup: "Side", mentionIds: ["m3"], confidence: 80 },
+    ];
+    const lowChips = (container) =>
+      [...container.querySelectorAll(".MuiChip-root[data-below-confidence]")].map(
+        (chip) => chip.getAttribute("aria-label").split(".")[0]
+      );
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={50} />
+    );
+    // By Concept (default): the concept's own confidence, 20.
+    expect(lowChips(container)).toEqual(["Neoplasm"]);
+    const chip = container.querySelector(".MuiChip-root[data-below-confidence]");
+    expect(chip.getAttribute("aria-label")).toContain("Below confidence threshold.");
+    expect(getComputedStyle(chip).borderTopStyle).toBe("dashed");
+    expect(container.querySelector('[data-testid="low-confidence-legend"]').textContent).toBe(
+      "Below 50% confidence"
+    );
+    act(() => {
+      container.querySelector("#document-viewer-tab-2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    act(() => {
+      container.querySelector('input[value="byMention"]').click();
+    });
+    act(() => {
+      container.querySelector("#document-viewer-tab-0").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    // By Mention: Neoplasm still has a mention at 90%; all of Left's are below.
+    expect(lowChips(container)).toEqual(["Left"]);
+    unmount();
+
+    const atZero = renderComponent(
+      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={0} />
+    );
+    expect(lowChips(atZero.container)).toEqual([]);
+    expect(atZero.container.querySelector('[data-testid="low-confidence-legend"]')).toBeNull();
+    atZero.unmount();
   });
 
   test("By Concept greys by the concept's own confidence, By Mention by each mention", () => {
@@ -297,6 +350,8 @@ describe("PatientDocumentViewerCard", () => {
     expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(2);
     expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
     expect(container.querySelector("[data-greyed]").getAttribute("aria-label")).toContain("Group switched off");
+    // Not the mark for low confidence.
+    expect(container.querySelectorAll("[data-below-confidence]").length).toBe(0);
     act(() => {
       container.querySelector("#document-viewer-tab-1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });

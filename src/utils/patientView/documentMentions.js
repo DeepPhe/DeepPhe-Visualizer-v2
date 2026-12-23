@@ -117,9 +117,21 @@ function getGroupName(concept = {}) {
   return "Unknown";
 }
 
+// DeepPhe gives a pathologic TNM value and a generic one the same text, "T3". Only the class name
+// tells them apart: PT3StageFinding and T3StageFinding.
+const PREFIXED_TNM_CLASS = /^([PC])[TNM]\w*StageFinding$/;
+
+function addTnmPrefix(text, classUri) {
+  const prefix = PREFIXED_TNM_CLASS.exec(String(classUri || "").trim())?.[1];
+  return prefix && /^[TNM]/.test(text) ? `${prefix.toLowerCase()}${text}` : text;
+}
+
 export function getConceptLabel(concept = {}) {
   return (
-    String(concept?.name || concept?.preferredText || "").trim() ||
+    addTnmPrefix(
+      String(concept?.name || concept?.preferredText || "").trim(),
+      concept?.classUri
+    ) ||
     toDisplayName(String(concept?.classUri || "").trim()) ||
     String(concept?.classUri || concept?.id || "Unknown concept").trim()
   );
@@ -574,6 +586,29 @@ export function buildDocumentMentionData(document = {}, concepts = []) {
   };
 }
 
+// The concepts the list marks as below the confidence threshold. By Concept goes by the concept's own
+// confidence, as the text does. By Mention marks a concept when all of its mentions are below.
+function findConceptIdsBelowThreshold({ conceptRows, mentionRecords }, minConfidence, confidenceMode) {
+  const highestMentionByConceptId = new Map();
+  if (confidenceMode !== "byConcept") {
+    mentionRecords.forEach((record) => {
+      record.conceptIds.forEach((conceptId) => {
+        const highest = highestMentionByConceptId.get(conceptId) ?? 0;
+        highestMentionByConceptId.set(conceptId, Math.max(highest, record.confidence));
+      });
+    });
+  }
+  return new Set(
+    conceptRows
+      .filter(
+        (row) =>
+          (highestMentionByConceptId.get(row.conceptId) ?? row.conceptConfidence) <
+          minConfidence - EPSILON
+      )
+      .map((row) => row.conceptId)
+  );
+}
+
 export function buildMentionHighlightModel({
   document,
   concepts,
@@ -622,12 +657,23 @@ export function buildMentionHighlightModel({
     if (isSelected && firstSelectedSegmentIndex < 0) {
       firstSelectedSegmentIndex = index;
     }
-    return { ...segment, isSelected, isGreyed: getGreyLevel(segment.mention) > 0 };
+    const greyLevel = getGreyLevel(segment.mention);
+    return {
+      ...segment,
+      isSelected,
+      isGreyed: greyLevel > 0,
+      isBelowThreshold: greyLevel === 1,
+    };
   });
 
   return {
     ...mentionData,
     segments,
     firstSelectedSegmentIndex,
+    conceptIdsBelowThreshold: findConceptIdsBelowThreshold(
+      mentionData,
+      minConfidence,
+      confidenceMode
+    ),
   };
 }

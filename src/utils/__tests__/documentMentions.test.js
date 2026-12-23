@@ -1,4 +1,5 @@
 import {
+  getConceptLabel,
   buildConfidenceHistogram,
   buildGroupColorByName,
 } from "../patientView/documentMentions";
@@ -51,5 +52,24 @@ describe("documentMentions utilities", () => {
     expect(histogram[8].byConcept.Neoplasm).toBe(1);
     expect(histogram[9].byConcept.Finding).toBe(1);
     expect(histogram[2].byConcept.Neoplasm).toBe(0);
+  });
+});
+
+describe("getConceptLabel", () => {
+  it("tells a pathologic TNM value from a generic one with the same text (#59)", () => {
+    const label = (classUri, preferredText) => getConceptLabel({ classUri, preferredText });
+    expect(label("PT3StageFinding", "T3")).toBe("pT3");
+    expect(label("T3StageFinding", "T3")).toBe("T3");
+    expect(label("PN1miStageFinding", "N1mi")).toBe("pN1mi");
+    expect(label("PM0StageFinding", "M0")).toBe("pM0");
+    // Already prefixed, or without DeepPhe's text.
+    expect(label("PT3StageFinding", "pT3")).toBe("pT3");
+    expect(label("PT3StageFinding", "")).toBe("pT3");
+  });
+
+  it("leaves every other concept's text alone", () => {
+    expect(getConceptLabel({ classUri: "Tamoxifen", preferredText: "Tamoxifen" })).toBe("Tamoxifen");
+    expect(getConceptLabel({ classUri: "StageII", preferredText: "Stage II" })).toBe("Stage II");
+    expect(getConceptLabel({ classUri: "PTEN", preferredText: "PTEN Gene" })).toBe("PTEN Gene");
   });
 });

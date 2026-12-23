@@ -34,7 +34,7 @@ Each finding carries an **extraction confidence** — how sure the natural-langu
 ![The Patient Summary confidence slider, with a message noting how many findings are below the threshold](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
 
 - Drag the slider between **0%** and **100%** (in 5% steps) to set the minimum confidence.
-- Findings below the threshold turn grey but stay in place, and still open their notes. A live message reports how many — for example, *"3 findings below 85% confidence greyed out."*
+- Findings below the threshold turn grey with a **dashed outline**, but stay in place and still open their notes. A live message reports how many — for example, *"3 findings below 85% confidence greyed out."*
 - Findings with **no confidence score** are never greyed out.
 
 :::note
