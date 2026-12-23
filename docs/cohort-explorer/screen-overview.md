@@ -19,7 +19,7 @@ Beside the title, a running count tells you the size of your cohort:
 - After you select filters, it reads ***N* of *total* patients selected**.
 - While a new result is being calculated, the count **dims** to show it is updating, then brightens when the new number is ready.
 - Beside it, **Unit of analysis: Patient** says what the counts on the page are counts of. Each patient is counted once per filter value, however many times the value appears in their records. Hover or focus the label for that explanation.
-- Below it, one line says what the two numbers of a count such as **48/185** are: the selected patients with that value, then all patients with that value.
+- Below it, one line says what the counts on the page mean. With no filter on, each number is how many of all patients have that value. With filters on, it says how many patients match them. Then, where a count has two numbers, such as **3/48**, the first is how many of those patients have the value and the second is how many of all patients do.
 
 ### Controls
 

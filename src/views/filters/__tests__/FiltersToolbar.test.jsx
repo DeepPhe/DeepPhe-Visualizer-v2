@@ -25,14 +25,23 @@ function render(element) {
 }
 
 describe("FiltersToolbar count meaning", () => {
-  it.each([true, false])("says what the two numbers are as visible text (filters active: %p)", (hasActiveFilters) => {
-    const { container, unmount } = render(
-      <FiltersToolbar hasActiveFilters={hasActiveFilters} totalPatientCount={500} selectedPatientCount={24} />
-    );
-    expect(container.querySelector('[data-testid="count-meaning"]').textContent).toBe(
-      "Counts such as 48/185: the first number is the selected patients with that value, the second is all " +
-        "patients with that value. One number: both are the same, or no filter is on."
-    );
+  const TWO_NUMBERS =
+    "First number: how many of them have the value. Second number: how many of all 500 patients do. " +
+    "Only one number? Both are the same.";
+  it.each([
+    ["no filter", { hasActiveFilters: false }, "Each number is how many of all 500 patients have that value."],
+    ["filters", { hasActiveFilters: true, selectedPatientCount: 24 }, `24 patients match your filters. ${TWO_NUMBERS}`],
+    ["one match", { hasActiveFilters: true, selectedPatientCount: 1 }, `1 patient matches your filters. ${TWO_NUMBERS}`],
+    ["no match", { hasActiveFilters: true, selectedPatientCount: 0 }, `0 patients match your filters. ${TWO_NUMBERS}`],
+    // The last count belongs to other filters by now, so it is not shown.
+    [
+      "a count under way",
+      { hasActiveFilters: true, selectedPatientCount: 24, isSelectedCountLoading: true },
+      `… patients match your filters. ${TWO_NUMBERS}`,
+    ],
+  ])("says what the counts mean as visible text, with %s", (_name, props, expected) => {
+    const { container, unmount } = render(<FiltersToolbar totalPatientCount={500} {...props} />);
+    expect(container.querySelector('[data-testid="count-meaning"]').textContent).toBe(expected);
     unmount();
   });
 });
