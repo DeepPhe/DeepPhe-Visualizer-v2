@@ -25,7 +25,7 @@ Build a cohort, review patient results, then explore an individual patient.
 
 ## 2. Low-count patient dots
 
-When a value represents **20 or fewer** patients, each patient is a **dot**. **Hover** a dot, or move to it with **Tab**, to preview the patient; **click** a dot on a card to open that patient as a drawer tab (this never changes the cohort). **Bars behind dots** adds a faint bar for scale.
+When a value represents **20 or fewer** patients, each patient is a **dot**. **Hover** a dot, or move to it with **Tab**, to preview the patient; **click** a dot on a card to open that patient as a drawer tab (this never changes the cohort). Where dots are close together, a click lists the row's patients to choose from. **Bars behind dots** adds a faint bar for scale.
 
 <div className="print-page-break" />
 

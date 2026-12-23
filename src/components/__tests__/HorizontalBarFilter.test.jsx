@@ -292,12 +292,14 @@ describe("HorizontalBarFilter patient dots", () => {
       />
     );
 
-    const targetDot = container.querySelector(
-      'circle.horizontal-bar-filter-patient-dot-hitbox[aria-label^="Patient PATIENT_BRAVO"]'
+    // Two dots this close share one target, which lists their patients.
+    const strip = container.querySelector(".horizontal-bar-filter-patient-strip");
+    expect(strip).not.toBeNull();
+    await clickAsync(strip);
+    const item = [...document.body.querySelectorAll('[role="menuitem"]')].find(
+      (node) => node.textContent === "PATIENT_BRAVO"
     );
-    expect(targetDot).not.toBeNull();
-
-    await clickAsync(targetDot);
+    await clickAsync(item);
 
     await waitFor(() => {
       expect(getPatientSummary).toHaveBeenCalledWith("PATIENT_BRAVO");

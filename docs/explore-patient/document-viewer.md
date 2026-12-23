@@ -67,6 +67,7 @@ The **Confidence Filter** tab greys out mentions below a confidence threshold. I
 
 - Drag or click the **histogram** or use the slider to set the threshold in **1%** steps; the current **confidence percentage** is shown.
 - Mentions below the threshold turn grey with a **dashed outline** in the text, and stay clickable.
+- A word can belong to several concepts, and takes the color of the most certain one. If any of the others is below the threshold, the word keeps its color but gets the dashed outline too, and its tooltip names them.
 - Concepts below the threshold get the same mark in the **Concept List**, and the legend above the list names it. In **By Mention** mode, a concept is marked when all of its mentions in the note are below.
 - **By Mention** counts **every** mention in each confidence bucket.
 - **By Concept** (the default) counts each concept **once**, at the concept's own confidence.

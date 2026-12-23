@@ -5,7 +5,7 @@ sidebar_label: WCAG 2.2 audit
 
 # WCAG 2.2 Level AA audit
 
-**First audit December 21, 2026. Fixes rechecked December 22, 2026.** Of the 55 Level A and AA criteria, **42 are met, 2 are not met and 11 do not apply**. The first audit found 27 met and 17 not met. The Visualizer is partially conformant, so it can't carry the W3C conformance logo yet.
+**First audit December 21, 2026. Fixes rechecked December 22, 2026.** Of the 55 Level A and AA criteria, **44 are met, none is known to be not met and 11 do not apply**. The first audit found 27 met and 17 not met. No one has tested the Visualizer with a screen reader yet, so it still says it is partially conformant and can't carry the W3C conformance logo.
 
 This page has what a developer needs to fix what is left, and what was found and fixed. The result for every criterion is on the Accessibility Statement (`/accessibility`), which reads it from `src/constants/wcagAudit.js`.
 
@@ -13,10 +13,24 @@ This page has what a developer needs to fix what is left, and what was found and
 
 | Problem | Criteria | What it needs |
 | --- | --- | --- |
-| Patient dots are too close together (finding 9) | 2.5.8 | A design decision. A row holds up to 20 dots about 6 pixels apart, so 24-pixel targets don't fit. One option is to draw dots only where they fit and a bar where they don't |
-| Event Timeline rows are 15 pixels apart (found in the recheck) | 2.5.8 | A design decision. Rows 24 pixels apart would make the chart about 60% taller (`LANE.height` in `src/constants/eventRelationTimeline.js`) |
-| Nothing links to the standalone Patient View (finding 17) | 2.4.5 | A decision. It was left without a link on purpose; removing the page, or linking it from somewhere less prominent, would also meet this |
 | No screen reader test | All | A person, with VoiceOver and NVDA |
+
+## Fixed after the recheck
+
+A third pass on December 22, 2026 closed what was open and found five more problems, now fixed too.
+
+| Problem | Criteria | Fix |
+| --- | --- | --- |
+| Patient dots were too close together (finding 9). Their targets overlapped, so a click could open the neighbor's patient | 2.5.8 | Where dots are less than 24 pixels apart, the strip of dots is one button that lists its patients, starting at the one nearest the click |
+| Event Timeline rows were 15 pixels apart | 2.5.8 | Rows are 24 pixels apart (`LANE.height` in `src/constants/eventRelationTimeline.js`). The sample patient's chart is about 30% taller |
+| Rows were 20 pixels tall in the compact layout | 2.5.8 | 24 pixels |
+| Nothing linked to the standalone Patient View (finding 17) | 2.4.5 | The Accessibility Statement ends with a list of every page |
+| Concept highlights in the Document Viewer were as pale as 1.1:1 | 1.4.11 | A line in a darker shade of the same color, at 3:1 or better, on highlights, the concept list, the legend and the confidence chart |
+| A scrolling card in which every value shown was unavailable could not be scrolled from the keyboard | 2.1.1 | The list itself takes the focus then |
+| A patient summary with more than fits could not be scrolled from the keyboard | 2.1.1 | **Page Down** and **Page Up** scroll it while the focus stays on the dot, and a line in it says so. axe-core still reports it, because it only looks for something inside that takes the focus |
+| Scrolling a long card far enough dropped the focus | 2.4.3 | The focused value is kept |
+
+The third pass repeated the axe-core scans and the target-size check on every page in all three themes, at 1600 and 390 pixels wide. It did not repeat the zoom, text-spacing and high-contrast checks on every page.
 
 ## What was tested
 
@@ -103,7 +117,7 @@ These need 3:1. In the Standard theme, Event Timeline bars reach 2.12 (green) an
 
 - **Where:** `src/components/patient/EventRelationTimelineCard.jsx`, `src/components/HorizontalBarFilter.jsx`, `src/themes.js`
 
-### 9. Small, crowded targets (2.5.8, AA) — partly fixed: crowded patient dots and Event Timeline rows remain
+### 9. Small, crowded targets (2.5.8, AA) — fixed
 
 Targets need to be 24 by 24 pixels or have that much space around them.
 
@@ -158,9 +172,9 @@ A card's button shows "Age at Dx Details" but is named "Open Age at Dx filter". 
 
 All of them are "DeepPhe Cohort Filter". Give each page its own, with the patient's ID on the Patient View only where that is safe to show in a browser tab.
 
-### 17. Nothing links to the standalone Patient View (2.4.5, AA) — left as it is
+### 17. Nothing links to the standalone Patient View (2.4.5, AA) — fixed
 
-It opens only from a typed address. A link from the Cohort Explorer was added and then removed, because having two patient views confused people.
+It opens only from a typed address. A link from the Cohort Explorer was added and then removed, because having two patient views confused people. The Accessibility Statement now lists every page instead.
 
 ### 18. The email field has no autofill hint (1.3.5, AA) — fixed
 
@@ -175,11 +189,11 @@ Some collapse buttons have an `aria-controls` that names a panel that isn't on t
 - **An unknown patient ID looked like a real patient.** Fixed: the page now says that no patient was found.
 - **Theme Builder's Reset buttons all had the same name.** Fixed.
 - **Fast tabbing right after a selection can lose focus.** It happened once in the first audit, when tabbing with no pause while new counts were loading. It did not happen at normal speed or with Tab held down.
-- **Long tab order.** Every patient dot is a Tab stop, so one card can hold dozens. A skip link now passes the toolbar. Arrow keys within a card would be quicker still.
+- **Long tab order.** A row of crowded dots is now one Tab stop instead of up to 20, and a skip link passes the toolbar. Arrow keys within a card would be quicker still.
 
 ## Before claiming full conformance
 
-1. Close what is still open above and repeat the same checks.
+1. Repeat all of the checks above on the current version.
 2. Test the main tasks with VoiceOver and with NVDA.
 3. Check Firefox and Safari.
 4. Write a W3C conformance claim with the date, the pages covered and the technologies relied on. The logo needs one, and it is the owner's statement, because W3C does not verify it.

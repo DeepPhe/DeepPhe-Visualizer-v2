@@ -27,6 +27,7 @@ Point at a dot, or move to it with **Tab**, to open a **patient summary** toolti
 What a click does depends on **where** the dot is:
 
 - **On a main Cohort Explorer card** — clicking a dot opens that patient as a **tab in the Selected Patients drawer**. This works even when no filters are active, and it does **not** select the filter value or change the cohort.
+- **Where dots are close together** — clicking opens a **list of the row's patients**, starting at the one nearest your click, so you can't open a neighbor by mistake. Point at a name for its summary, or choose it.
 - **In the [Filter Details dialog](filter-details.md)** — clicking a dot **pins** the summary in place so you can read it. It does not open a patient tab.
 
 :::note

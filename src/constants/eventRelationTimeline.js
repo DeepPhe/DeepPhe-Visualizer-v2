@@ -66,7 +66,9 @@ export const TEXT = Object.freeze({
 
 export const TIMESPAN = Object.freeze({ padding: 8 });
 
-export const LANE = Object.freeze({ height: 15, GROUP_TOP_PADDING: 10 });
+// The alpha's rows were 15px. At 24px every event has the room a pointer target needs (WCAG
+// 2.5.8). `markOffset` keeps the marks in the middle of the taller rows.
+export const LANE = Object.freeze({ height: 24, GROUP_TOP_PADDING: 10, markOffset: 5 });
 
 // The overview strip's own height comes from computeOverviewStripLayout in
 // utils/patientView/timelineViewport.js, shared with the document timeline.

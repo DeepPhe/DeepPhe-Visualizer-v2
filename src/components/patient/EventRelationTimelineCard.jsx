@@ -540,6 +540,11 @@ SpanMark.propTypes = {
 // label gutter, so a long label breaks onto a second line.
 const LANE_LABEL_MAX_CHARS = 34;
 
+// The middle of a group's marks, for its label and its collapse button.
+function getGroupCenterY(group) {
+  return LANE.markOffset + (group.height - LANE.height) / 2;
+}
+
 function LaneLabel({ text }) {
   const breakAt = text.length > LANE_LABEL_MAX_CHARS ? text.indexOf(" ") : -1;
   if (breakAt === -1) {
@@ -1258,7 +1263,7 @@ export default function EventRelationTimelineCard({
                               <text
                                 className="report_type_label"
                                 fill={colors.labelText}
-                                transform={`translate(${-TEXT.marginLeft}, ${group.height / 2 - 5})`}
+                                transform={`translate(${-TEXT.marginLeft}, ${getGroupCenterY(group)})`}
                                 dy="0.35em"
                                 textAnchor="end"
                                 fontSize={TIMELINE_TYPE.rowLabelFont}
@@ -1268,7 +1273,7 @@ export default function EventRelationTimelineCard({
                               </text>
                               <FocusableGroup
                                 className="group-toggle"
-                                transform={`translate(${dimensions.svgWidth + 10}, ${group.height / 2 - 5})`}
+                                transform={`translate(${dimensions.svgWidth + 10}, ${getGroupCenterY(group)})`}
                                 role="button"
                                 tabIndex={0}
                                 aria-expanded={group.expanded}
@@ -1281,7 +1286,7 @@ export default function EventRelationTimelineCard({
                                   }
                                 }}
                               >
-                                <circle r={10} fill="transparent" />
+                                <circle r={12} fill="transparent" />
                                 <path
                                   className="toggle-icon"
                                   d="M -4 -2.67 L 0 1.33 L 4 -2.67"
@@ -1372,7 +1377,8 @@ export default function EventRelationTimelineCard({
                                     key={span.id}
                                     className="lane"
                                     transform={`translate(0, ${
-                                      group.expanded ? span.laneIndex * LANE.height : 0
+                                      LANE.markOffset +
+                                      (group.expanded ? span.laneIndex * LANE.height : 0)
                                     })`}
                                   >
                                     <SpanMark
