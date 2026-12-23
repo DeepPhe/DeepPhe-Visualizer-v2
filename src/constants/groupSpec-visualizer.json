@@ -1,0 +1,21 @@
+{
+  "specVersion": "0.1",
+  "status": "draft",
+  "headingSources": {
+    "visualizer": "The heading is the visualizer's own, not DeepPhe's. The items are the cards the visualizer builds from OMOP data, which is not DeepPhe output."
+  },
+  "sections": [
+    {
+      "id": "omop-data",
+      "heading": "OMOP Data",
+      "headingSource": "visualizer",
+      "items": [
+        { "from": "omop", "key": "AGE_AT_DX", "label": "Age at Dx" },
+        { "from": "omop", "key": "RACE", "label": "Race" },
+        { "from": "omop", "key": "GENDER", "label": "Gender" },
+        { "from": "omop", "key": "ETHNICITY", "label": "Ethnicity" },
+        { "from": "omop", "key": "CANCER", "label": "Cancer" }
+      ]
+    }
+  ]
+}
