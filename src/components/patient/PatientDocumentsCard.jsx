@@ -14,7 +14,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { alpha, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import {
   buildDocumentOverviewRows,
   buildTimelineChartModel,
@@ -26,7 +26,6 @@ import {
 import {
   computeOverviewStripLayout,
   describeViewportRange,
-  formatHandleDate,
   getMinimumWindowRatio,
   viewportToDateWindow,
 } from "../../utils/patientView/timelineViewport";
@@ -48,6 +47,7 @@ import {
   TIMELINE_HEADER_WRAP_SX,
 } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import EpisodeKey, { HiddenDocumentsNote } from "./timeline/EpisodeKey";
 import EpisodeMarkerIcon, { getEpisodeMarkerPath } from "./timeline/EpisodeMarker";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
@@ -59,7 +59,6 @@ import {
   SHOW_DOCUMENT_RINGS,
   RESET_SELECTION_EXPLANATION,
   RESET_SELECTION_NOTHING_SELECTED,
-  EPISODE_KEY_LABEL,
 } from "../../constants/uiExplanations";
 
 export { resolveResponsiveTickCount };
@@ -112,10 +111,12 @@ export function getTimelineSvgColors(theme) {
   const episodeOverrides = tuning.episodeColors || {};
   // An episode's marker color: the theme's tone for that episode, if it sets one.
   const episodeColor = (label, fallback) => episodeOverrides[label] || fallback;
+  // The background's own color: a thin gap around each marker, so stacked ones stay apart and the
+  // episode color fills the whole shape.
   const pointStrokeColor =
     theme?.palette?.mode === "dark"
       ? theme?.palette?.background?.default || "#0B1220"
-      : alpha(theme?.palette?.common?.black || "#000000", 0.55);
+      : theme?.palette?.background?.paper || "#FFFFFF";
   const docCountBadgeBackground = theme?.palette?.info?.main || relatedStrokeColor;
   const docCountBadgeText = getReadableTextColor(docCountBadgeBackground, {
     candidates: [theme?.palette?.info?.contrastText],
@@ -164,9 +165,9 @@ function computeChartLayout({ width }) {
     plotTop,
     rowHeight: Math.round(rowHeight),
     footerHeight,
-    stackSpacing: compact ? 11 : 8,
+    stackSpacing: compact ? 13 : 11,
     // Two dots closer than this (diameter of a dot plus a 2px gap) stack.
-    stackMinDistance: 2 * (compact ? 5 : 4) + 2,
+    stackMinDistance: 2 * (compact ? 6 : 5) + 2,
   };
   const plotWidth = dimensions.svgWidth - plotLeft - plotRight;
   const maxTickCount = compact ? 4 : 7;
@@ -178,8 +179,8 @@ function computeChartLayout({ width }) {
     ...getTimelineTypeScale(compact),
     tickLabelOffset,
     tickCount: resolveResponsiveTickCount(plotWidth, maxTickCount),
-    pointRadius: compact ? 5 : 4,
-    selectedRadius: compact ? 7 : 5.5,
+    pointRadius: compact ? 6 : 5,
+    selectedRadius: compact ? 8 : 6.5,
     selectedRingRadius: compact ? 13 : 10,
     eventRelatedRingRadius: compact ? 11 : 8.5,
   };
@@ -518,16 +519,23 @@ export default function PatientDocumentsCard({
     () => chartModel.points.filter((point) => !hiddenEpisodes.has(point.episodeLabel)),
     [chartModel.points, hiddenEpisodes]
   );
+  const hiddenCount = chartModel.points.length - shownPoints.length;
   const isCollapsedTimestampMode = Boolean(chartModel.dateDiagnostics?.hasDateCollapse);
+  // At the full range, where stacks are deepest, so the key doesn't come and go while zooming.
+  const hasStacks = useMemo(
+    () => chartModel.points.some((point) => point.stackCount > 1),
+    [chartModel.points]
+  );
 
-  const selectedPoint = useMemo(() => {
-    const normalizedSelectedId = String(selectedDocumentId || "").trim();
-    if (!normalizedSelectedId) {
-      return null;
-    }
-
-    return chartModel.points.find((point) => point.id === normalizedSelectedId) || null;
-  }, [chartModel.points, selectedDocumentId]);
+  const handleToggleEpisode = useCallback((episodeLabel) => {
+    setHiddenEpisodes((previousSet) => {
+      const nextSet = new Set(previousSet);
+      if (!nextSet.delete(episodeLabel)) {
+        nextSet.add(episodeLabel);
+      }
+      return nextSet;
+    });
+  }, []);
 
   const pointsByEpisode = useMemo(() => {
     const map = new Map();
@@ -597,8 +605,7 @@ export default function PatientDocumentsCard({
         shownPoints.map((point) => ({
           ...point,
           episodeColor: timelineColors.episodeColor(point.episodeLabel, point.episodeColor),
-        })),
-        { stroke: timelineColors.pointStrokeColor }
+        }))
       ),
     [chartModel.rows, shownPoints, timelineColors]
   );
@@ -647,14 +654,6 @@ export default function PatientDocumentsCard({
   }, [viewport, dateDomain, plotWidth, plotLeft, typeScale.tickCount]);
 
   const clientToSvgX = useCallback((clientX) => clientXToSvgX(svgRef.current, clientX), []);
-
-  const formatRange = (startDate, endDate) =>
-    `${formatHandleDate(startDate, { includeYear: true })} – ${formatHandleDate(endDate, {
-      includeYear: true,
-    })}`;
-  const visibleWindow = viewportToDateWindow(viewport, dateDomain.startDate, dateDomain.endDate);
-  const visibleRangeLabel = formatRange(visibleWindow.startDate, visibleWindow.endDate);
-  const fullRangeLabel = formatRange(dateDomain.startDate, dateDomain.endDate);
 
   const handlePointerDown = (event) => {
     handlePlotPointerDown(event, { clientToX: clientToSvgX, plotWidth });
@@ -715,32 +714,17 @@ export default function PatientDocumentsCard({
       data-testid="document-timeline-legends"
     >
       {chartModel.episodes.length > 0 ? (
-        <Stack
-          direction="row"
-          spacing={1.25}
-          alignItems="center"
-          flexWrap="wrap"
-          useFlexGap
-          data-testid="document-timeline-episode-key"
-          role="group"
-          aria-label="Document marker shapes and colors by episode"
-        >
-          <Typography variant="caption" color="text.secondary">
-            {EPISODE_KEY_LABEL}
-          </Typography>
-          {chartModel.episodes.map((episode) => (
-            <Stack key={episode.key} direction="row" spacing={0.5} alignItems="center">
-              <EpisodeMarkerIcon
-                episodeLabel={episode.label}
-                color={timelineColors.episodeColor(episode.label, episode.color)}
-                strokeColor={timelineColors.pointStrokeColor}
-              />
-              <Typography variant="caption" color="text.secondary">
-                {`${episode.label} (${episode.count})`}
-              </Typography>
-            </Stack>
-          ))}
-        </Stack>
+        <EpisodeKey
+          episodes={chartModel.episodes.map((episode) => ({
+            ...episode,
+            color: timelineColors.episodeColor(episode.label, episode.color),
+          }))}
+          hiddenEpisodes={hiddenEpisodes}
+          onToggleEpisode={handleToggleEpisode}
+          hasStacks={hasStacks}
+          strokeColor={timelineColors.pointStrokeColor}
+          textColor={timelineColors.textColor}
+        />
       ) : null}
       {SHOW_DOCUMENT_RINGS ? <DocumentRingKey typeScale={typeScale} colors={timelineColors} /> : null}
     </Stack>
@@ -776,6 +760,13 @@ export default function PatientDocumentsCard({
             >
               Patient Document Timeline
             </Typography>
+            {/* Beside the title, so the chart doesn't move when an episode is hidden. */}
+            {expanded ? (
+              <HiddenDocumentsNote
+                hiddenCount={hiddenCount}
+                totalCount={chartModel.totalReports}
+              />
+            ) : null}
             {legends}
           </Box>
         }
@@ -1124,7 +1115,6 @@ export default function PatientDocumentsCard({
                               )}
                               transform={`translate(${pointX} ${point.y})`}
                               fill={timelineColors.episodeColor(point.episodeLabel, point.episodeColor)}
-                              fillOpacity={isSelected ? 0.95 : 0.72}
                               stroke={
                                 isSelected
                                   ? selectedMarkerColor
@@ -1154,19 +1144,6 @@ export default function PatientDocumentsCard({
                   </svg>
                 </Box>
 
-                {isImproved ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    data-testid="document-timeline-range-caption"
-                    sx={{ lineHeight: 1.35 }}
-                  >
-                    {isZoomed
-                      ? `Viewing ${visibleRangeLabel} of ${fullRangeLabel}`
-                      : `Showing the full range: ${fullRangeLabel}`}
-                  </Typography>
-                ) : null}
-
                 <Typography variant="caption" color="text.secondary" sx={visuallyHiddenSx}>
                   Click a point to load that document (Tab + Enter/Space for keyboard selection).
                   Use the zoom buttons, the + and − keys, or the handles on the overview strip below
@@ -1181,35 +1158,6 @@ export default function PatientDocumentsCard({
                 dropdowns to select documents.
               </Typography>
             )}
-
-            {/* Only when there is something to report, so no empty row sits under the chart. */}
-            {selectedPoint || hiddenEpisodes.size > 0 ? (
-              <Stack
-                direction="row"
-                spacing={1.25}
-                alignItems="center"
-                useFlexGap
-                sx={{ flexWrap: "wrap", rowGap: 0 }}
-              >
-              {selectedPoint ? (
-                <Tooltip title={selectedPoint.id} placement="top-start">
-                  <Typography
-                    variant="caption"
-                    sx={{ cursor: "default", color: "text.primary", lineHeight: 1.35 }}
-                  >
-                    <strong>Selected:</strong> {selectedPoint.name} • {selectedPoint.type} •{" "}
-                    {selectedPoint.dateLabel}
-                  </Typography>
-                </Tooltip>
-              ) : null}
-
-              {hiddenEpisodes.size > 0 ? (
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.35 }}>
-                  Hidden: {chartModel.points.length - visiblePoints.length} doc(s)
-                </Typography>
-              ) : null}
-              </Stack>
-            ) : null}
           </Stack>
         )}
       </CardContent>

@@ -29,7 +29,6 @@ import { formatDisplayDate } from "../utils/patientView/displayDate";
  * @property {"auto"|"timeline"|"fact"|"related-document"|"summary"} source
  * @property {string|null} [documentType]   - report type, e.g. "NOTE"
  * @property {string|null} [documentDate]   - formatted date string, e.g. "2010/02/05"
- * @property {string|null} [episodeLabel]   - e.g. "Treatment"
  * @property {string|null} [categoryName]   - fact category, e.g. "Location"
  * @property {string|null} [prettyName]     - fact value, e.g. "Upper-Outer Quadrant of the Breast"
  * @property {boolean}     [isTumorLevel]   - true when fact is on a tumor, not the cancer
@@ -513,7 +512,6 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         source: "timeline",
         documentType: String(report?.type || "").trim() || null,
         documentDate: String(report?.formattedDate || "").trim() || null,
-        episodeLabel: String(report?.episode || "").trim() || null,
       });
     },
     [timelineData]
@@ -651,6 +649,9 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         nextSelection.cancerId,
         nextSelection.tumorId
       );
+      const firstReport = (timelineData?.reportData || []).find(
+        (r) => String(r?.id || "").trim() === firstDocId
+      );
 
       setSelectionContext({
         source: "fact",
@@ -659,6 +660,8 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         isTumorLevel: nextSelection.source === "tumor-attribute",
         cancerIndex,
         tumorIndex,
+        documentType: String(firstReport?.type || "").trim() || null,
+        documentDate: String(firstReport?.formattedDate || "").trim() || null,
       });
     }
   };

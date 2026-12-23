@@ -618,9 +618,9 @@ describe("PatientDocumentViewerCard", () => {
   test("says an unknown episode or document type is unknown, with no reason of our own", () => {
     const { container, unmount } = renderComponent(
       <PatientDocumentViewerCard
-        document={buildDocumentPayload()}
+        document={{ ...buildDocumentPayload(), episode: "unknown" }}
         concepts={buildConceptPayload()}
-        selectionContext={{ source: "auto", documentType: "unknown", episodeLabel: "unknown" }}
+        selectionContext={{ source: "auto", documentType: "unknown" }}
       />
     );
 
@@ -629,6 +629,28 @@ describe("PatientDocumentViewerCard", () => {
     expect(container.textContent).not.toMatch(/source data/i);
 
     unmount();
+  });
+
+  test("names the open document's episode under its name, however it was opened", () => {
+    [
+      { source: "timeline", documentType: "Clinical note" },
+      { source: "fact", prettyName: "Grade 2", documentType: "Clinical note" },
+      { source: "summary", prettyName: "Tamoxifen" },
+      null,
+    ].forEach((selectionContext) => {
+      const { container, unmount } = renderComponent(
+        <PatientDocumentViewerCard
+          document={{ ...buildDocumentPayload(), episode: "Treatment" }}
+          concepts={buildConceptPayload()}
+          selectionContext={selectionContext}
+        />
+      );
+      const episode = container.querySelector("[data-testid='document-viewer-episode']");
+      expect(episode.textContent).toBe("Episode: Treatment");
+      expect(episode.querySelector("[data-episode-marker='Treatment']")).not.toBeNull();
+      expect(container.textContent.match(/Treatment/g)).toHaveLength(1);
+      unmount();
+    });
   });
 
   test("lists only the flags DeepPhe set on a mention", () => {

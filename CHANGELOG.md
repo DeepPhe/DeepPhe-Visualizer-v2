@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Patient Document Timeline**:
+  - Episode markers are larger, with stronger colors that stay apart for color-blind readers;
+    documents with an unknown episode are now gray
+  - Click an episode in the key to hide its documents, and again to show them. A note beside
+    the title says how many documents are hidden
+  - The key explains that stacked markers are separate documents
+  - The date range line under the chart is gone; the date axes already show the range (#65)
+  - The "Selected:" line under the chart is gone. The Document Viewer shows the open document's
+    episode under its name instead, however the document was opened
 - **Filter cards**:
   - Each card ends with a **Total** of its counts and, when that is not the number of
     patients, the reason: some patients have none of the values, some more than one, or both
