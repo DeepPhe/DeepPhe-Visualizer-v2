@@ -1,11 +1,8 @@
-import React, { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import useTimelineViewport from "../../../hooks/useTimelineViewport";
-import {
-  describeViewportRange,
-  rebaseViewport,
-  sameDateDomain,
-} from "../../../utils/patientView/timelineViewport";
+import useKeepDatesOnDomainChange from "../../../hooks/useKeepDatesOnDomainChange";
+import { describeViewportRange } from "../../../utils/patientView/timelineViewport";
 
 export const TimelineLinkContext = createContext(null);
 
@@ -15,6 +12,10 @@ export const TimelineLinkContext = createContext(null);
  * announcement. Moving a slider, button or key in any linked timeline moves them
  * all, and with the shared frame (constants/timelineFrame.js) their strips and
  * handles line up.
+ *
+ * The reader can unlink them (TimelineLinkButton). Each timeline then zooms and pans on its own, but
+ * they still share the date range, so their strips stay lined up. Linking them again takes the zoom
+ * of the timeline it was done from. A new patient starts linked.
  *
  * Renders no DOM. Timelines join through useLinkedTimelineViewport; outside a
  * provider each timeline keeps its own state.
@@ -76,23 +77,30 @@ export default function TimelineLinkProvider({ resetKey = "", children }) {
   const { setViewport } = viewportApi;
 
   // A timeline's data can arrive after another's (the Event Timeline loads
-  // separately) and widen the shared domain. Keep a zoomed reader's dates on
-  // screen instead of letting their window drift. Layout effect, so the chart
-  // never paints the old viewport against the new domain.
-  const previousDomainRef = useRef(domain);
-  useLayoutEffect(() => {
-    const previous = previousDomainRef.current;
-    previousDomainRef.current = domain;
-    if (!previous || !domain || sameDateDomain(previous, domain)) {
-      return;
-    }
-    setViewport((current) => rebaseViewport(current, previous, domain), { announce: false });
-  }, [domain, setViewport]);
+  // separately) and widen the shared domain.
+  useKeepDatesOnDomainChange(domain, setViewport);
+
+  const [isLinked, setIsLinked] = useState(true);
+  useEffect(() => {
+    setIsLinked(true);
+  }, [resetKey]);
+  const unlink = useCallback(() => setIsLinked(false), []);
+  const relink = useCallback(
+    (viewport) => {
+      setViewport(viewport);
+      setIsLinked(true);
+    },
+    [setViewport]
+  );
 
   const value = {
     ...viewportApi,
     domain,
     announcerId,
+    isLinked,
+    canUnlink: entries.length > 1,
+    unlink,
+    relink,
     registerTimeline,
     unregisterTimeline,
   };

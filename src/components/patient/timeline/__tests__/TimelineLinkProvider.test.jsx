@@ -116,6 +116,66 @@ describe("TimelineLinkProvider", () => {
     unmount();
   });
 
+  it("lets the reader unlink the timelines, and link them again from either one", () => {
+    const results = {};
+    const tree = (resetKey) => (
+      <TimelineLinkProvider resetKey={resetKey}>
+        <Probe id="documents" domain={DOCUMENTS_DOMAIN} priority={0} results={results} />
+        <Probe id="events" domain={EVENTS_DOMAIN} priority={1} results={results} />
+      </TimelineLinkProvider>
+    );
+    const { rerender, unmount } = renderRoot(tree("patient-1"));
+    expect(results.documents.canToggleLink).toBe(true);
+    act(() => results.documents.zoomIn());
+    const shared = results.documents.viewport;
+
+    // Unlinking moves nothing, and the strips keep the same dates end to end.
+    act(() => results.documents.toggleLink());
+    expect(results.documents.isLinked).toBe(false);
+    expect(results.events.isLinked).toBe(false);
+    expect(results.documents.viewport).toEqual(shared);
+    expect(results.events.viewport).toEqual(shared);
+    expect(results.documents.domain).toEqual(EVENTS_DOMAIN);
+    // Each now announces its own range.
+    expect(results.documents.isAnnouncer).toBe(true);
+    expect(results.events.isAnnouncer).toBe(true);
+
+    act(() => results.events.zoomIn());
+    const eventsViewport = results.events.viewport;
+    expect(eventsViewport).not.toEqual(shared);
+    expect(results.documents.viewport).toEqual(shared);
+
+    // Linking from the events brings the documents to the events' dates.
+    act(() => results.events.toggleLink());
+    expect(results.documents.isLinked).toBe(true);
+    expect(results.documents.viewport).toEqual(eventsViewport);
+    expect(results.events.viewport).toEqual(eventsViewport);
+
+    // And from the documents, the other way round. Old unlinked ranges don't come back.
+    act(() => results.events.toggleLink());
+    expect(results.documents.viewport).toEqual(eventsViewport);
+    act(() => results.documents.reset());
+    act(() => results.documents.toggleLink());
+    expect(results.events.viewport).toEqual({ zoom: 1, panRatio: 0 });
+
+    // A new patient starts linked.
+    act(() => results.documents.toggleLink());
+    rerender(tree("patient-2"));
+    expect(results.documents.isLinked).toBe(true);
+    unmount();
+  });
+
+  it("offers no unlinking when there is only one timeline", () => {
+    const results = {};
+    const { unmount } = renderRoot(
+      <TimelineLinkProvider resetKey="patient-1">
+        <Probe id="documents" domain={DOCUMENTS_DOMAIN} priority={0} results={results} />
+      </TimelineLinkProvider>
+    );
+    expect(results.documents.canToggleLink).toBe(false);
+    unmount();
+  });
+
   it("resets for a new patient, and leaves unlinked timelines independent", () => {
     const results = {};
     const tree = (resetKey) => (
@@ -245,6 +305,36 @@ describe("linked document and event timelines", () => {
         .getAttribute("aria-valuetext"),
     };
   }
+
+  it("unlinks and relinks both timelines with the button in either header", async () => {
+    const { container, unmount } = await renderLinked();
+    const button = (prefix) => container.querySelector(`[data-testid='${prefix}-timeline-link']`);
+    const click = (node) =>
+      act(() => {
+        node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    try {
+      expect(button("document").getAttribute("aria-label")).toBe("Unlink timelines");
+      click(button("document"));
+      expect(button("document").getAttribute("aria-label")).toBe("Link timelines");
+      expect(button("event").getAttribute("aria-label")).toBe("Link timelines");
+      expect(container.textContent).toContain("Timelines unlinked");
+
+      const full = stripGeometry(container, "event-timeline").windowWidth;
+      click(container.querySelector('button[aria-label="Zoom in timeline"]'));
+      expect(stripGeometry(container, "event-timeline").windowWidth).toBeCloseTo(full, 6);
+      expect(stripGeometry(container, "document-timeline").windowWidth).toBeLessThan(full);
+
+      click(button("document"));
+      expect(button("event").getAttribute("aria-label")).toBe("Unlink timelines");
+      expect(stripGeometry(container, "event-timeline").windowWidth).toBeCloseTo(
+        stripGeometry(container, "document-timeline").windowWidth,
+        6
+      );
+    } finally {
+      unmount();
+    }
+  });
 
   it("lines both strips up and moves the event slider with the document slider", async () => {
     const { container, unmount } = await renderLinked();

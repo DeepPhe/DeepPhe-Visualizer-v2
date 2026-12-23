@@ -50,6 +50,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import EpisodeKey, { HiddenDocumentsNote } from "./timeline/EpisodeKey";
 import EpisodeMarkerIcon, { getEpisodeMarkerPath } from "./timeline/EpisodeMarker";
 import TimelineAxis from "./timeline/TimelineAxis";
+import TimelineLinkButton from "./timeline/TimelineLinkButton";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
 import {
@@ -486,6 +487,9 @@ export default function PatientDocumentsCard({
     isDragging,
     announcement: rangeAnnouncement,
     isAnnouncer,
+    isLinked,
+    canToggleLink,
+    toggleLink,
     domain: sharedDateDomain,
     isZoomed,
     zoomPercent,
@@ -780,6 +784,13 @@ export default function PatientDocumentsCard({
         action={
           <Stack direction="row" spacing={0.25} alignItems="center" justifyContent="flex-end" flexWrap="wrap" useFlexGap>
             {showZoomControls ? zoomControls : null}
+            {showZoomControls && canToggleLink ? (
+              <TimelineLinkButton
+                isLinked={isLinked}
+                onToggle={toggleLink}
+                testId="document-timeline-link"
+              />
+            ) : null}
             {onResetSelection && expanded && chartModel.totalReports > 0 ? (
               <Tooltip
                 title={hasSelection ? RESET_SELECTION_EXPLANATION : RESET_SELECTION_NOTHING_SELECTED}

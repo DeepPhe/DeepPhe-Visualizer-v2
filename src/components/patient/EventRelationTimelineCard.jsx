@@ -76,6 +76,7 @@ import {
 } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
+import TimelineLinkButton from "./timeline/TimelineLinkButton";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
 import { describeRelationBars } from "../../constants/uiExplanations";
@@ -744,6 +745,9 @@ export default function EventRelationTimelineCard({
     isDragging,
     announcement: rangeAnnouncement,
     isAnnouncer,
+    isLinked,
+    canToggleLink,
+    toggleLink,
     domain: sharedDomain,
     isZoomed,
     zoomPercent,
@@ -952,6 +956,13 @@ export default function EventRelationTimelineCard({
   const headerControls = showHeaderTools ? (
     <>
       {zoomControls}
+      {canToggleLink ? (
+        <TimelineLinkButton
+          isLinked={isLinked}
+          onToggle={toggleLink}
+          testId="event-timeline-link"
+        />
+      ) : null}
       <Typography
         component="label"
         variant="caption"

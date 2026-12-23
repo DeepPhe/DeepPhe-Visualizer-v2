@@ -54,6 +54,12 @@ When the patient also has an [Event Timeline](event-timeline.md), the two timeli
 - Moving a handle, a button, or a key in either timeline moves both.
 - Their overview strips, handles, and date axes line up, so a date sits directly above the same date in the other timeline.
 
+### Unlink the timelines
+
+Press **Unlink**, beside the zoom buttons in either timeline, to zoom and pan each timeline on its own. Nothing moves when you unlink, and the strips stay lined up.
+
+The same button then reads **Link**. Press it to move the timelines together again. The other timeline moves to the dates of the one whose button you pressed. The timelines are linked again when you open another patient.
+
 The strips line up on screens at least 620 pixels wide. On narrower screens the timelines stay linked but do not line up.
 
 A handle released within a few pixels of either end snaps to that end.
