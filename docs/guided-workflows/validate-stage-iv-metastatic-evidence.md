@@ -52,7 +52,7 @@ In **Staging & Disease Extent**, on the **Stage** card, select `Stage IV`.
 
 The repaint is easiest to read on a card you did not touch. Behavior now reports each value as in-cohort over total:
 
-![The Behavior card showing Invasive 21/246, Metastatic 7/30, and In Situ 0/12](../assets/screenshots/end-user/exercise-cross-filter-counts.png)
+![The Behavior card showing Invasive 21 of 246, Metastatic 7 of 30, and In Situ 0 of 12](../assets/screenshots/end-user/exercise-cross-filter-counts.png)
 
 **Why this matters.** That third change is the one to dwell on. Characterizing a cohort normally means running one query per variable — stage by receptor status, then stage by treatment, then stage by grade. Here, defining the cohort *is* the characterization: you can read its distribution across every extracted concept simultaneously, without leaving the screen or losing your selection.
 
@@ -74,7 +74,7 @@ Use the expand control beside `Stage III` on the same card. It opens into `Stage
 
 ## Step 3 — Discovery 1: a record that corroborates itself
 
-On the **Behavior** card, select `Metastatic` (`7/30`). The cohort narrows from 34 to 7.
+On the **Behavior** card, select `Metastatic` (`7 of 30`). The cohort narrows from 34 to 7.
 
 In the Selected Patients drawer, expand the row for **`fake_patient125`** and choose **Show in Document Viewer**.
 
@@ -110,7 +110,7 @@ Select the **Surgical Pathology Report** point dated **2021/03/05**.
 
 ## Step 4 — Discovery 2: a record that disagrees with itself
 
-Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Patient** section on the **Age at Dx** card, select `30-39` — it now reads `1/19`.
+Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Patient** section on the **Age at Dx** card, select `30-39` — it now reads `1 of 19`.
 
 **What you see.** **Selected Patients (1)**. Across the page, cards collapse to a single [patient dot](../cohort-explorer/patient-dots.md) each.
 

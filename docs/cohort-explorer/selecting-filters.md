@@ -28,7 +28,7 @@ The cohort must satisfy the race selection **and** the stage selection.
 
 ## Read the counts and bars once you have a selection
 
-Each value's count becomes two numbers, such as **20/500**: 20 of the selected patients have the value, out of the 500 patients in the whole dataset who have it. The bar shows the same two numbers. The **solid** part is the selected patients, and the **outlined** part behind it is everyone with the value. A value with one number has the same count for both. The line under the page title repeats what the two numbers mean, and the **Total** at the bottom of each card has the same two.
+Each value's count becomes two numbers, such as **20 of 500**: 20 of the selected patients have the value, out of the 500 patients in the whole dataset who have it. The bar shows the same two numbers. The **solid** part is the selected patients, and the **outlined** part behind it is everyone with the value. The patient count beside the page title is the key to both. The **Total** at the bottom of each card has the same two.
 
 ## Values that can't add anyone are disabled
 

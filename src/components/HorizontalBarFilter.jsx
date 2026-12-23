@@ -1160,7 +1160,7 @@ function HorizontalBarFilter({
       return count > 0 ? Math.min(barMaxWidth, Math.max(barMinWidth, rawBarWidth)) : 0;
     };
     // With a selection, the bars match the count beside them: the solid bar is the
-    // selected patients with the value (20 in "20/500"), and the value's total in all
+    // selected patients with the value (20 in "20 of 500"), and the value's total in all
     // patients (500) is a lighter bar behind it, on the same scale.
     const numericIncludedValue =
       row.includedValue === null || row.includedValue === undefined || row.includedValue === ""
@@ -1412,7 +1412,16 @@ function HorizontalBarFilter({
           fontWeight={isSelected ? 500 : 400}
           style={{ fontVariantNumeric: "tabular-nums" }}
         >
-          {valueLabel}
+          {valueLabel.includes(" of ") ? (
+            <>
+              <tspan fontWeight={700} fill={isDisabled ? countFill : theme.palette.text.primary}>
+                {valueLabel.split(" of ")[0]}
+              </tspan>
+              {` of ${valueLabel.split(" of ")[1]}`}
+            </>
+          ) : (
+            valueLabel
+          )}
         </text>
 
         {/* Interactive overlay. Wrapped in an MUI Tooltip so the

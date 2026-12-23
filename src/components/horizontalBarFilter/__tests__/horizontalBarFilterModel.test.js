@@ -128,14 +128,16 @@ describe("partitionRowsBySelection (hierarchical)", () => {
 });
 
 describe("formatCountLabel", () => {
-  it("shows the total alone when there is no distinct included value", () => {
+  it("shows the total alone when no filter is on", () => {
     expect(formatCountLabel(5)).toBe("5");
-    expect(formatCountLabel(5, 5)).toBe("5");
     expect(formatCountLabel(1000)).toBe("1,000");
   });
 
-  it("shows included/total when they differ", () => {
-    expect(formatCountLabel(5, 3)).toBe("3/5");
+  it("reads like the page header with a filter on, also at none and all", () => {
+    expect(formatCountLabel(5, 3)).toBe("3 of 5");
+    expect(formatCountLabel(5, 0)).toBe("0 of 5");
+    expect(formatCountLabel(5, 5)).toBe("5 of 5");
+    expect(formatCountLabel(6496, 1200)).toBe("1,200 of 6,496");
   });
 });
 

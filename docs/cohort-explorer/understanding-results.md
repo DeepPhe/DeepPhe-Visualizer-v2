@@ -12,7 +12,7 @@ The Visualizer gives you several kinds of feedback as you build a cohort. This p
 The count beside the title is the size of your cohort:
 
 - **All *N* patients** before any selection — the whole dataset.
-- ***N* of *total* patients selected** once filters are active.
+- ***N* selected of *total* patients** once filters are active.
 
 While a new result is being calculated the count **dims**, then brightens when it is ready.
 
@@ -22,18 +22,18 @@ Next to the count, **Unit of analysis: Patient** says what every number on the p
 
 ## Counts inside filter cards
 
-When no filters are active, a value shows its total patient count. Once filters are active, a value can show two numbers:
+When no filters are active, a value shows its total patient count. Once filters are active, each value shows two numbers:
 
 ```text
-included / total
+included of total
 ```
 
-For example `12/40` means:
+For example `12 of 40` means:
 
 - **40** patients in the whole dataset have that value (the denominator), and
 - **12** of your currently selected patients have it (the numerator).
 
-The line under the page title says the same. A single number means both are equal, or that no filter is active.
+The patient count beside the page title is written the same way, such as **15 selected of 500 patients**. A single number means that no filter is active.
 
 Both numbers count patients, each patient once. The numerator therefore never exceeds the number of selected patients or the denominator. This holds on every card, including the card where you made a selection.
 
