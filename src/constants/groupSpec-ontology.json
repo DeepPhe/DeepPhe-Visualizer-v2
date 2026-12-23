@@ -2,9 +2,22 @@
   "specVersion": "0.1",
   "status": "draft",
   "headingSources": {
-    "deepphe-ontology": "Everything here comes from DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. The items are the concept types the ontology files its classes under (its grouping property). The heading is the highest class above each type. Types with no class above them and none below them have no heading. The ontology gives no order, so sections and items are alphabetical."
+    "deepphe-ontology": "Everything here comes from DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. The items are the concept types the ontology files its classes under (its grouping property). The heading is the highest class above a type. A type with no class above it takes its heading from the relation that most often points to it, without the 'has': Organ is under Associated Site because of hasAssociatedSite. Two types have no heading: nothing points to Imaging Device, and only one relation points to a class in Body Fluid or Substance. Body Cavity also has only one, but it points to Body Cavity itself. The ontology gives no order, so sections and items are alphabetical."
   },
   "sections": [
+    {
+      "id": "concepts-associated-site",
+      "heading": "Associated Site",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Body Cavity" },
+        { "from": "concepts", "dpheGroup": "Body Part" },
+        { "from": "concepts", "dpheGroup": "Body Region" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" },
+        { "from": "concepts", "dpheGroup": "Organ" },
+        { "from": "concepts", "dpheGroup": "Organ System" }
+      ]
+    },
     {
       "id": "concepts-disease-or-disorder",
       "heading": "Disease or Disorder",
@@ -24,7 +37,17 @@
         { "from": "concepts", "dpheGroup": "Finding" },
         { "from": "concepts", "dpheGroup": "Generic TNM Finding" },
         { "from": "concepts", "dpheGroup": "Mass" },
+        { "from": "concepts", "dpheGroup": "Pathologic Process" },
         { "from": "concepts", "dpheGroup": "Pathologic TNM Finding" }
+      ]
+    },
+    {
+      "id": "concepts-gene",
+      "heading": "Gene",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Gene" },
+        { "from": "concepts", "dpheGroup": "Gene Product" }
       ]
     },
     {
@@ -52,25 +75,28 @@
       ]
     },
     {
+      "id": "concepts-tissue",
+      "heading": "Tissue",
+      "headingSource": "deepphe-ontology",
+      "items": [{ "from": "concepts", "dpheGroup": "Tissue" }]
+    },
+    {
+      "id": "concepts-treatment",
+      "heading": "Treatment",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
+        { "from": "concepts", "dpheGroup": "Intervention or Procedure" },
+        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" }
+      ]
+    },
+    {
       "id": "concepts-no-group",
       "heading": null,
       "headingSource": null,
       "items": [
-        { "from": "concepts", "dpheGroup": "Body Cavity" },
         { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
-        { "from": "concepts", "dpheGroup": "Body Part" },
-        { "from": "concepts", "dpheGroup": "Body Region" },
-        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
-        { "from": "concepts", "dpheGroup": "Gene" },
-        { "from": "concepts", "dpheGroup": "Gene Product" },
-        { "from": "concepts", "dpheGroup": "Imaging Device" },
-        { "from": "concepts", "dpheGroup": "Intervention or Procedure" },
-        { "from": "concepts", "dpheGroup": "Lymph Node" },
-        { "from": "concepts", "dpheGroup": "Organ" },
-        { "from": "concepts", "dpheGroup": "Organ System" },
-        { "from": "concepts", "dpheGroup": "Pathologic Process" },
-        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
-        { "from": "concepts", "dpheGroup": "Tissue" }
+        { "from": "concepts", "dpheGroup": "Imaging Device" }
       ]
     }
   ]
