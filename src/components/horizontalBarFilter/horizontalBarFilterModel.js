@@ -382,16 +382,34 @@ export function computeSelectedChipsLayout({
   };
 }
 
+const MIN_ROW_SQUEEZE = 0.85;
+
 /**
- * Splits the room below the Selected container between the list and the strip that
- * says how many values are out of view. The list gets a whole number of rows, so
- * its last row is never cut off part-way, and the strip gets the rest (at least one row).
+ * Sizes a scrolling list so that its last visible row is never cut off part-way. With
+ * `fillsRoom` the list takes all of its room: it shows the nearest whole number of rows, each
+ * a little taller or shorter than usual, so no blank space is left under it. Otherwise the
+ * rows keep their height and the list ends at the last one that fits.
  */
-export function computeListCueLayout({ availableHeight, rowHeight, verticalPaddingTop }) {
-  const rowRoom = availableHeight - verticalPaddingTop - rowHeight;
-  const wholeRows = Math.max(1, Math.floor(rowRoom / rowHeight + 0.01));
-  const listHeight = Math.max(0, Math.min(availableHeight, verticalPaddingTop + wholeRows * rowHeight));
-  return { listHeight, cueHeight: Math.max(0, availableHeight - listHeight) };
+export function computeListRowLayout({
+  availableHeight,
+  rowHeight,
+  verticalPaddingTop,
+  rowCount,
+  fillsRoom = false,
+}) {
+  const rowRoom = Math.max(0, availableHeight - verticalPaddingTop);
+  if (!fillsRoom) {
+    const wholeRows = Math.max(1, Math.floor(rowRoom / rowHeight + 0.01));
+    return {
+      listHeight: Math.max(0, Math.min(availableHeight, verticalPaddingTop + wholeRows * rowHeight)),
+      rowHeight,
+    };
+  }
+  const nearestRows = Math.min(Math.max(1, Math.round(rowRoom / rowHeight)), Math.max(1, rowCount));
+  // One value left out is worth squeezing in, as long as the rows stay easy to read and click.
+  const fitsLastRow = nearestRows === rowCount - 1 && rowRoom / rowCount >= rowHeight * MIN_ROW_SQUEEZE;
+  const wholeRows = fitsLastRow ? rowCount : nearestRows;
+  return { listHeight: availableHeight, rowHeight: rowRoom > 0 ? rowRoom / wholeRows : rowHeight };
 }
 
 /** Rows of the list that are not fully in view below the current scroll position. */
@@ -552,8 +570,8 @@ export function computeChartGeometry({
 
   const columnHeaderHeight = Math.max(24, Math.round(26 * safeFontScale));
   const columnHeaderFontSize = Math.max(10, Math.round(10 * safeFontScale));
-  const verticalPaddingTop = isCompactDensity ? 3 : 10;
-  const verticalPaddingBottom = isCompactDensity ? 3 : 10;
+  const verticalPaddingTop = isCompactDensity ? 3 : 4;
+  const verticalPaddingBottom = isCompactDensity ? 3 : 4;
   const calculatedHeight = Math.max(
     rowHeight + verticalPaddingTop + verticalPaddingBottom,
     rowCount * rowHeight + verticalPaddingTop + verticalPaddingBottom

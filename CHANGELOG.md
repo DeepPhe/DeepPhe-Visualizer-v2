@@ -13,9 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     patients, the reason: some patients have none of the values, some more than one, or both
   - A line under the page title says what the two numbers of a count such as 48/185 are
   - A selected value stays in its place in a long card's list, so nothing moves when you pick
-    one. The card names all of its selected values in a strip under the list, and grows to fit
+    one. The card names all of its selected values in a strip at the bottom, and grows to fit
     it; click a value there to remove it
-  - A long list says how many values are below, and when the end is reached
+  - A long list says how many values are below, and when the end is reached, on the same line as
+    the total
+  - A long card shows seven rows before it scrolls, or fits all of them in when only one would be
+    hidden, and no space is left blank between its list and its total
   - The cards behind a section's **Concepts** button are now below its other cards, under a
     **More cards** button that names them
 - **Selected Patients drawer**: starts as a slim bar, so a selection no longer covers the
@@ -29,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   five with a "+ N more" button; concept groups fold the same way
 
 ### Fixed
+- The summary for a patient dot lists each test result, treatment, procedure, stage and biomarker
+  value once, instead of once for the cancer and again for each tumor that has it
 - **Filter cards**: in a section with several long lists, the cards could get so narrow that
   their counts were cut off
 - **Filter cards**: selecting several values in a long card hid some of them in a small box and

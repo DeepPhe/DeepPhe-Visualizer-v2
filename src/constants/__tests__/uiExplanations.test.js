@@ -43,9 +43,9 @@ describe("uiExplanations", () => {
     expect(explain(400, 400)).toBeNull();
     expect(explain(300, 300)).toBe("Some patients have none");
     expect(explain(450, 400)).toBe("Some patients have more than one");
-    expect(explain(450, 380)).toBe("Some patients have none, some more than one");
+    expect(explain(450, 380)).toBe("Some have none, some more than one");
     // A total that happens to equal the patient count can still hide both.
-    expect(explain(400, 350)).toBe("Some patients have none, some more than one");
+    expect(explain(400, 350)).toBe("Some have none, some more than one");
   });
 
   it("goes by the total alone until the patients with a value are known", () => {

@@ -1212,7 +1212,7 @@ describe("FiltersView", () => {
       expect(mStageCard).not.toBeNull();
       expect(mStageCard.hasAttribute("data-card-height-override")).toBe(false);
       expect(Number.parseFloat(String(mStageCard.style.minHeight || "0"))).toBe(0);
-      expect(Number(mStageCard.getAttribute("data-card-height-cap"))).toBe(284);
+      expect(Number(mStageCard.getAttribute("data-card-height-cap"))).toBe(302);
     } finally {
       unmount();
       Object.defineProperty(window, "matchMedia", {
@@ -1282,7 +1282,7 @@ describe("FiltersView", () => {
       // The long card grew into the room beside its short siblings, never past
       // its own content (804), and exactly to the bottom of the other column.
       const stretched = Number(longCard.getAttribute("data-card-height-override"));
-      expect(stretched).toBeGreaterThan(284);
+      expect(stretched).toBeGreaterThan(302);
       expect(stretched).toBeLessThanOrEqual(804);
       ["T Stage", "N Stage", "M Stage"].forEach((title) => {
         expect(findFilterCardByTitle(title).hasAttribute("data-card-height-override")).toBe(false);

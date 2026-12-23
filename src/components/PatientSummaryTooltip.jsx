@@ -125,9 +125,10 @@ export default function PatientSummaryTooltip({
         {activeDxRows.length > 0 ? (
           <Box sx={{ mb: 0.9 }}>
             <Typography sx={sectionLabelSx}>Cancers</Typography>
-            {activeDxRows.map((item) => (
+            {activeDxRows.map((item, index) => (
               <Box
-                key={`${item.name}-${item.site || ""}-${item.laterality || ""}`}
+                // Two cancers can have the same name.
+                key={`${item.name}-${index}`}
                 sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.35, flexWrap: "wrap" }}
               >
                 <Typography variant="body2">

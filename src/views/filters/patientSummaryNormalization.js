@@ -331,6 +331,15 @@ function normalizeSummaryList(items, { includeUncertain = false } = {}) {
     .filter(Boolean);
 }
 
+/**
+ * One entry per displayed value. DeepPhe attaches the same value to a cancer and to its tumors,
+ * so it can come back several times for one patient. Cancers don't go through here: two with
+ * the same name are two cancers.
+ */
+function mergeRepeatedValues(items) {
+  return [...new Map(items.map((item) => [item.name, item])).values()];
+}
+
 export function buildPatientSummaryFromFilterSummary(payload, patientId) {
   const normalizedPatientId = String(patientId || "").trim();
   const summaryRows = normalizePatientSummaryRows(payload);
@@ -369,20 +378,21 @@ export function buildPatientSummaryFromFilterSummary(payload, patientId) {
     attributeNames.flatMap((name) => values(name).map((value) => ({ name: `${name}: ${formatFlagged(value.value, value)}` })));
   const plain = (items) => items.map((value) => ({ name: formatFlagged(value.value, { ...value, negated: false }) }));
   const testResults = values("Test Results");
+  const valueList = (items) => mergeRepeatedValues(normalizeSummaryList(items));
 
   return {
     patientId: summaryPatientId || normalizedPatientId,
     docCount: resolveSummaryDocumentCount(summaryPayload, matchingRow),
     activeDx: normalizeSummaryList(cancerItems(false), { includeUncertain: true }),
     negatedDx: normalizeSummaryList(cancerItems(true)),
-    staging: normalizeSummaryList(named(["Stage", "T Stage", "N Stage", "M Stage"])),
-    biomarkers: normalizeSummaryList(
+    staging: valueList(named(["Stage", "T Stage", "N Stage", "M Stage"])),
+    biomarkers: valueList(
       named(["Estrogen Receptor Status", "Progesterone Receptor Status", "HER2/Neu Status"])
     ),
-    procedures: normalizeSummaryList(plain(values("Procedures").filter((value) => !value.negated))),
-    treatments: normalizeSummaryList(plain(values("Treatments").filter((value) => !value.negated))),
-    activeFindings: normalizeSummaryList(plain(testResults.filter((value) => !value.negated))),
-    negatedFindings: normalizeSummaryList(plain(testResults.filter((value) => value.negated))),
+    procedures: valueList(plain(values("Procedures").filter((value) => !value.negated))),
+    treatments: valueList(plain(values("Treatments").filter((value) => !value.negated))),
+    activeFindings: valueList(plain(testResults.filter((value) => !value.negated))),
+    negatedFindings: valueList(plain(testResults.filter((value) => value.negated))),
   };
 }
 

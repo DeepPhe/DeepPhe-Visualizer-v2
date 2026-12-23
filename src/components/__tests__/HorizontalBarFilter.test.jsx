@@ -1023,7 +1023,15 @@ describe("HorizontalBarFilter list end and total", () => {
     unmount();
   });
 
-  it("has no strip under a list that shows everything", () => {
+  it("says how many are below on the same line as the total", () => {
+    const { container, unmount } = renderComponent(<HorizontalBarFilter data={LETTER_ROWS} height={240} />);
+    const cue = container.querySelector(".horizontal-bar-filter-more-cue");
+    const total = container.querySelector(".horizontal-bar-filter-total-count");
+    expect(cue.parentElement).toBe(total.parentElement);
+    unmount();
+  });
+
+  it("says nothing about more values when the list shows everything", () => {
     const { container, unmount } = renderComponent(
       <HorizontalBarFilter data={LETTER_ROWS.slice(0, 3)} height={240} />
     );
@@ -1040,7 +1048,7 @@ describe("HorizontalBarFilter list end and total", () => {
       <HorizontalBarFilter data={rows} height={240} patientCount={500} patientsWithValue={420} />
     );
     expect(totalText(container)).toBe("27/438");
-    expect(explanation(container)).toBe("Some patients have none, some more than one");
+    expect(explanation(container)).toBe("Some have none, some more than one");
     unmount();
   });
 

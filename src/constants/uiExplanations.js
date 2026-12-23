@@ -80,7 +80,7 @@ export function describeCardTotal({ total, patientCount, patientsWithValue }) {
   const someHaveNone = (isKnown ? patientsWithValue : total) < patientCount;
   const someHaveSeveral = total > (isKnown ? patientsWithValue : patientCount);
   if (someHaveNone && someHaveSeveral) {
-    return "Some patients have none, some more than one";
+    return "Some have none, some more than one";
   }
   if (someHaveNone) {
     return "Some patients have none";

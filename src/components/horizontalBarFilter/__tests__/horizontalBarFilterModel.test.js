@@ -4,7 +4,7 @@ import {
   formatCountLabel,
   normalizeChartData,
   computeCardChipsLayout,
-  computeListCueLayout,
+  computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
   countRowsBelow,
@@ -178,8 +178,8 @@ describe("computeChartGeometry", () => {
       fullBarMaxWidth: 622,
       barMaxWidth: 622,
       maxLabelCharacters: 11,
-      verticalPaddingTop: 10,
-      calculatedHeight: 170, // 5 rows * 30 + 20 padding
+      verticalPaddingTop: 4,
+      calculatedHeight: 158, // 5 rows * 30 + 8 padding
     });
   });
 
@@ -359,12 +359,31 @@ describe("selected chips", () => {
   });
 });
 
-describe("the strip under a scrolling list", () => {
-  it("gives the list whole rows and the strip the rest", () => {
-    expect(computeListCueLayout({ availableHeight: 200, rowHeight: 30, verticalPaddingTop: 4 })).toEqual({
-      listHeight: 154, // 4 + 5 rows
-      cueHeight: 46,
-    });
+describe("the rows of a scrolling list", () => {
+  const layoutFor = (availableHeight, options) =>
+    computeListRowLayout({ availableHeight, rowHeight: 30, verticalPaddingTop: 4, rowCount: 12, ...options });
+
+  it("ends on a whole row", () => {
+    expect(layoutFor(200)).toEqual({ listHeight: 184, rowHeight: 30 }); // 4 + 6 rows
+  });
+
+  it("fills its room with whole rows, a little taller or shorter, and leaves no blank space", () => {
+    expect(layoutFor(214, { fillsRoom: true })).toEqual({ listHeight: 214, rowHeight: 30 });
+    expect(layoutFor(224, { fillsRoom: true })).toEqual({ listHeight: 224, rowHeight: 220 / 7 });
+    // Closer to 8 rows than to 7.
+    expect(layoutFor(236, { fillsRoom: true })).toEqual({ listHeight: 236, rowHeight: 29 });
+  });
+
+  it("never makes room for more rows than there are", () => {
+    expect(layoutFor(236, { fillsRoom: true, rowCount: 7 }).rowHeight).toBeCloseTo(232 / 7);
+  });
+
+  it("squeezes in a lone hidden row, but not two, and not if the rows get too short", () => {
+    // Room for 7 rows of 30.
+    expect(layoutFor(214, { fillsRoom: true, rowCount: 8 }).rowHeight).toBe(210 / 8);
+    expect(layoutFor(214, { fillsRoom: true, rowCount: 9 }).rowHeight).toBe(30);
+    // Room for 3: a fourth would take a quarter off each.
+    expect(layoutFor(94, { fillsRoom: true, rowCount: 4 }).rowHeight).toBe(30);
   });
 
   it("counts the rows not fully in view below, down to none at the end", () => {
