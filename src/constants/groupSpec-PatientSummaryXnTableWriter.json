@@ -2,7 +2,7 @@
   "specVersion": "0.1",
   "status": "draft",
   "headingSources": {
-    "deepphe-code": "Everything here comes from PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54), which writes one table of cancers and one of tumors. The headings are the names of its three lists: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES and BIOMARKERS. Items follow its column order, starting with the diagnosis it writes before the attributes. It does not write concepts."
+    "deepphe-code": "Everything here comes from PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54), which writes one table of cancers and one of tumors. The headings are the names of its three lists: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES and BIOMARKERS. Items follow its column order, starting with the diagnosis it writes before the attributes, labeled with the table's name. It writes the biomarkers in the tumor table. It does not write concepts."
   },
   "sections": [
     {
