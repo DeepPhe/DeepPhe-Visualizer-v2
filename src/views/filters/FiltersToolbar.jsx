@@ -22,7 +22,7 @@ import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
 import FeedbackWidget from "../../components/FeedbackWidget";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
-import { COUNT_MEANING, UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
+import { describeCounts, UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
   SLACK_DISTRIBUTION_MODE,
@@ -465,13 +465,17 @@ export default function FiltersToolbar({
                 color: "text.primary",
               }}
             >
-              {"Counts such as "}
-              <strong>{COUNT_MEANING.example}</strong>
-              {": the first number is the "}
-              <strong>{COUNT_MEANING.selected}</strong>
-              {", the second is "}
-              <strong>{COUNT_MEANING.all}</strong>
-              {`. ${COUNT_MEANING.single}`}
+              {describeCounts({
+                hasActiveFilters,
+                selectedCount: isCountingSelected ? null : selectedPatientCount,
+                totalCount: totalPatientCount,
+              }).map((piece) =>
+                piece.strong ? (
+                  <strong key={piece.text}>{piece.text}</strong>
+                ) : (
+                  <React.Fragment key={piece.text}>{piece.text}</React.Fragment>
+                )
+              )}
             </Typography>
           </Box>
         </Paper>

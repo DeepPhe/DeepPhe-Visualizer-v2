@@ -26,13 +26,30 @@ export const DEMOGRAPHIC_FIELD_EXPLANATIONS = Object.freeze({
 export const UNIT_OF_ANALYSIS_DESCRIPTION =
   "Each patient is counted once per filter value, however many times the value appears in their records.";
 
-/** The two numbers of a filter row's count, as the filter page's header explains them. */
-export const COUNT_MEANING = Object.freeze({
-  example: "48/185",
-  selected: "selected patients with that value",
-  all: "all patients with that value",
-  single: "One number: both are the same, or no filter is on.",
-});
+/**
+ * What the counts on the filter page mean right now, in plain words and with the page's own numbers.
+ * Returned in pieces; the `strong` ones are drawn bold. Pass `selectedCount` as null while it is
+ * being counted, so a number that is out of date is never shown.
+ */
+export function describeCounts({ hasActiveFilters, selectedCount, totalCount }) {
+  const text = (value) => ({ text: value });
+  const strong = (value) => ({ text: value, strong: true });
+  const toLabel = (value) => Math.max(0, Math.round(Number(value) || 0)).toLocaleString();
+  const all = totalCount ? `all ${toLabel(totalCount)} patients` : "all patients";
+  if (!hasActiveFilters) {
+    return [text("Each number is how many of "), strong(all), text(" have that value.")];
+  }
+  const isKnown = Number.isFinite(selectedCount);
+  const isOne = isKnown && Math.round(selectedCount) === 1;
+  return [
+    strong(`${isKnown ? toLabel(selectedCount) : "…"} ${isOne ? "patient" : "patients"}`),
+    text(` ${isOne ? "matches" : "match"} your filters. `),
+    strong("First number:"),
+    text(" how many of them have the value. "),
+    strong("Second number:"),
+    text(` how many of ${all} do. Only one number? Both are the same.`),
+  ];
+}
 
 export const DISABLED_FILTER_ROW_EXPLANATION = "Unavailable: no patients with this value match the other filters.";
 
