@@ -1,10 +1,11 @@
 {
   "specVersion": "0.1",
   "status": "draft",
+  "scope": "Only labels DeepPhe can send to the visualizer. Organ, Body Cavity and Body Region are left out because DeepPhe sends them as Body Part (DpheGroupAccessor.java, DeepPhe/dphe-nlp2, 426369cb54). Unknown, Number, Quantity, Unit of Measure, Age Unit, Unit of Time, Abnormal Cell and Molecular Sequence Variation are left out because DeepPhe's dictionary has no terms of those types.",
   "headingSources": {
     "deepphe-output": "The heading is a name in DeepPhe's output.",
     "deepphe-code": "The heading and item order come from a list in DeepPhe's code: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES or BIOMARKERS in PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54).",
-    "deepphe-ontology": "The heading is the highest class above these items in DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. Concept types with no class above them, or no class in the ontology, have no heading. Item order follows DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54).",
+    "deepphe-ontology": "The heading comes from DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. It is the highest class above the type or, for a type with no class above it, the relation that most often points to it, without the 'has'. groupSpec-ontology.json has the details. Item order follows DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54).",
     "visualizer": "The heading is the visualizer's own, not DeepPhe's."
   },
   "unlisted": {
@@ -55,6 +56,7 @@
       "heading": "Tumor Attributes",
       "headingSource": "deepphe-code",
       "items": [
+        { "from": "tumors", "key": "classUri", "label": "Tumor" },
         { "from": "tumor.attributes", "name": "Location" },
         { "from": "tumor.attributes", "name": "Topography, major" },
         { "from": "tumor.attributes", "name": "Topography, minor" },
@@ -96,6 +98,7 @@
       "items": [
         { "from": "concepts", "dpheGroup": "Finding" },
         { "from": "concepts", "dpheGroup": "Clinical Course of Disease" },
+        { "from": "concepts", "dpheGroup": "Pathologic Process" },
         { "from": "concepts", "dpheGroup": "Clinical Test Result" },
         { "from": "concepts", "dpheGroup": "Mass" },
         { "from": "concepts", "dpheGroup": "Generic TNM Finding" },
@@ -136,33 +139,47 @@
       ]
     },
     {
+      "id": "concepts-treatment",
+      "heading": "Treatment",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
+        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
+        { "from": "concepts", "dpheGroup": "Intervention or Procedure" }
+      ]
+    },
+    {
+      "id": "concepts-associated-site",
+      "heading": "Associated Site",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Body Part" },
+        { "from": "concepts", "dpheGroup": "Organ System" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" }
+      ]
+    },
+    {
+      "id": "concepts-tissue",
+      "heading": "Tissue",
+      "headingSource": "deepphe-ontology",
+      "items": [{ "from": "concepts", "dpheGroup": "Tissue" }]
+    },
+    {
+      "id": "concepts-gene",
+      "heading": "Gene",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Gene" },
+        { "from": "concepts", "dpheGroup": "Gene Product" }
+      ]
+    },
+    {
       "id": "concepts-no-group",
       "heading": null,
       "headingSource": null,
       "items": [
-        { "from": "concepts", "dpheGroup": "Unknown" },
         { "from": "concepts", "dpheGroup": "Imaging Device" },
-        { "from": "concepts", "dpheGroup": "Number" },
-        { "from": "concepts", "dpheGroup": "Quantity" },
-        { "from": "concepts", "dpheGroup": "Unit of Measure" },
-        { "from": "concepts", "dpheGroup": "Age Unit" },
-        { "from": "concepts", "dpheGroup": "Unit of Time" },
-        { "from": "concepts", "dpheGroup": "Pathologic Process" },
-        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
-        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
-        { "from": "concepts", "dpheGroup": "Intervention or Procedure" },
-        { "from": "concepts", "dpheGroup": "Body Part" },
-        { "from": "concepts", "dpheGroup": "Organ System" },
-        { "from": "concepts", "dpheGroup": "Body Cavity" },
-        { "from": "concepts", "dpheGroup": "Body Region" },
-        { "from": "concepts", "dpheGroup": "Organ" },
-        { "from": "concepts", "dpheGroup": "Lymph Node" },
-        { "from": "concepts", "dpheGroup": "Tissue" },
-        { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
-        { "from": "concepts", "dpheGroup": "Abnormal Cell" },
-        { "from": "concepts", "dpheGroup": "Gene" },
-        { "from": "concepts", "dpheGroup": "Molecular Sequence Variation" },
-        { "from": "concepts", "dpheGroup": "Gene Product" }
+        { "from": "concepts", "dpheGroup": "Body Fluid or Substance" }
       ]
     }
   ]
