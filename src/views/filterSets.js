@@ -1,10 +1,13 @@
+import { getAttributeLevelSuffix, parseAttributeClassKey } from "../utils/attributeLevels";
+
 /**
  * @typedef {"omop" | "attributes"} FilterType
  * @typedef {"value-desc" | "value-asc" | "alpha-asc" | "alpha-desc"} FilterSortMode
  * @typedef {"distribution" | "compact" | "auto"} FilterDisplayMode
  *
  * @typedef {Object} FilterEntry
- * @property {string} key Raw class name used in API requests
+ * @property {string} key Raw class name used in API requests; on an attribute card, with the card's
+ *   level added (see utils/attributeLevels)
  * @property {FilterType} type
  * @property {string | undefined} displayName
  * @property {boolean} enabled
@@ -567,19 +570,26 @@ export function resolveFilterSetsForAttributesAndConcepts({
   attributes: attrClasses,
   concepts: conceptClasses,
 } = {}) {
-  const makeAvailableMap = (apiClasses) => {
+  // Lookup key -> the class keys it stands for. An attribute has one per level (cancer, tumor), and
+  // each gets its own card.
+  const makeAvailableMap = (apiClasses, getClassName = (classKey) => classKey) => {
     const map = new Map();
     (Array.isArray(apiClasses) ? apiClasses : []).forEach((raw) => {
-      const className = String(raw || "").trim();
-      if (!className) return;
-      const key = normalizeLookupKey(className);
-      if (key && !map.has(key)) map.set(key, className);
+      const classKey = String(raw || "").trim();
+      if (!classKey) return;
+      const key = normalizeLookupKey(getClassName(classKey));
+      if (!key) return;
+      const classKeys = map.get(key) || [];
+      const suffix = getAttributeLevelSuffix(classKey);
+      if (!classKeys.some((existing) => getAttributeLevelSuffix(existing) === suffix)) {
+        map.set(key, [...classKeys, classKey]);
+      }
     });
     return map;
   };
 
   const availableByType = {
-    attributes: makeAvailableMap(attrClasses),
+    attributes: makeAvailableMap(attrClasses, (classKey) => parseAttributeClassKey(classKey).className),
     concepts: makeAvailableMap(conceptClasses),
   };
   const usedByType = { attributes: new Set(), concepts: new Set() };
@@ -591,17 +601,23 @@ export function resolveFilterSetsForAttributesAndConcepts({
 
     const matchedFilters = filterSet.filters
       .filter((f) => f.type === "attributes" || f.type === "concepts")
-      .map((filter) => {
+      .flatMap((filter) => {
         const type = filter.type;
-        const available = availableByType[type];
-        if (!available) return null;
         const lookupKey = normalizeLookupKey(filter.key);
-        const matchedClass = available.get(lookupKey);
-        if (!matchedClass || usedByType[type].has(lookupKey)) return null;
+        const matchedClasses = availableByType[type].get(lookupKey);
+        if (!matchedClasses || usedByType[type].has(lookupKey)) return [];
         usedByType[type].add(lookupKey);
-        return normalizeFilterEntry({ ...filter, key: matchedClass });
-      })
-      .filter(Boolean);
+        return matchedClasses.map((classKey) =>
+          normalizeFilterEntry({
+            ...filter,
+            key: classKey,
+            displayName:
+              type === "attributes" && filter.displayName
+                ? `${filter.displayName}${getAttributeLevelSuffix(classKey)}`
+                : filter.displayName,
+          })
+        );
+      });
 
     if (matchedFilters.length > 0) {
       resolvedSets.push({ ...filterSet, filters: matchedFilters });
@@ -610,10 +626,10 @@ export function resolveFilterSetsForAttributesAndConcepts({
 
   // Uncategorized attributes
   const uncatAttr = [];
-  availableByType.attributes.forEach((className, lookupKey) => {
+  availableByType.attributes.forEach((classKeys, lookupKey) => {
     if (usedByType.attributes.has(lookupKey)) return;
     if (knownLookupKeysByType.attributes.has(lookupKey)) return;
-    uncatAttr.push(createDefaultFilterEntry("attributes", className));
+    classKeys.forEach((classKey) => uncatAttr.push(createDefaultFilterEntry("attributes", classKey)));
   });
   if (uncatAttr.length > 0) {
     resolvedSets.push({
@@ -628,7 +644,7 @@ export function resolveFilterSetsForAttributesAndConcepts({
 
   // Uncategorized concepts
   const uncatConcept = [];
-  availableByType.concepts.forEach((className, lookupKey) => {
+  availableByType.concepts.forEach(([className], lookupKey) => {
     if (usedByType.concepts.has(lookupKey)) return;
     if (knownLookupKeysByType.concepts.has(lookupKey)) return;
     uncatConcept.push(createDefaultFilterEntry("concepts", className));

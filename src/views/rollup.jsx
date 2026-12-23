@@ -1,3 +1,4 @@
+import { parseAttributeClassKey } from "../utils/attributeLevels";
 import { parsePatientIds } from "../utils/patientIds";
 
 const CLASS_NAME_TOKEN_PATTERN = /[^A-Z0-9]+/g;
@@ -6,9 +7,8 @@ const STAGE_SUFFIX_PATTERN = /(StageFinding|StageFind)$/i;
 const rollupRulesByClassKey = new Map();
 
 function normalizeClassKey(className) {
-  return String(className || "")
-    .trim()
-    .toUpperCase()
+  return parseAttributeClassKey(className)
+    .className.toUpperCase()
     .replace(CLASS_NAME_TOKEN_PATTERN, "");
 }
 

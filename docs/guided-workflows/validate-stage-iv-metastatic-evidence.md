@@ -40,7 +40,7 @@ Scroll from the top of the page to the bottom without selecting anything.
 
 ## Step 2 — Narrow to a clinically meaningful group
 
-In **Staging & Disease Extent**, on the **Stage** card, select `Stage IV`.
+In **Staging & Disease Extent**, on the **Stage (Cancer)** card, select `Stage IV`.
 
 **What you see.** Three things change at once:
 
@@ -50,7 +50,7 @@ In **Staging & Disease Extent**, on the **Stage** card, select `Stage IV`.
 
 ![The Stage card with Stage IV selected and its header reading "1 selected"](../assets/screenshots/end-user/exercise-stage-filter-selected.png)
 
-It is easiest to read on a card you did not touch, such as Behavior:
+It is easiest to read on a card you did not touch, such as Behavior (Tumor):
 
 ![The Behavior card showing Invasive 21 of 247, Metastatic 7 of 30, and In Situ 0 of 12](../assets/screenshots/end-user/exercise-cross-filter-counts.png)
 
@@ -74,7 +74,7 @@ Use the expand control beside `Stage III` on the same card. It opens into `Stage
 
 ## Step 3 — Discovery 1: a record that corroborates itself
 
-On the **Behavior** card, select `Metastatic` (`7 of 30`). The cohort narrows from 34 to 7.
+On the **Behavior (Tumor)** card, select `Metastatic` (`7 of 30`). The cohort narrows from 34 to 7.
 
 In the Selected Patients drawer, expand the row for **`fake_patient125`** and choose **Show in Document Viewer**.
 

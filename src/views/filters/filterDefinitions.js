@@ -1,5 +1,6 @@
 import { getAgeDecileLabel, normalizeClassName } from "../../utils/dataProcessing";
 import { toDisplayName } from "../../utils/displayNames";
+import { getAttributeLevelSuffix, parseAttributeClassKey } from "../../utils/attributeLevels";
 import { hasRollup } from "../rollup";
 import { FILTER_ENTRY_BY_TYPE_CLASS } from "../filterSets";
 import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../constants/attributeValues";
@@ -61,7 +62,21 @@ function normalizeClassLookupKey(value) {
   return normalizeClassName(value).replace(/[^A-Z0-9]+/g, "");
 }
 
+const isAttributeType = (type) =>
+  String(type || "")
+    .trim()
+    .toLowerCase() === "attributes";
+
+// An attribute card's key can end with its level (see utils/attributeLevels). Everything that depends
+// on the attribute itself (its configuration, its values' names) goes by DeepPhe's name alone.
+const getBaseClassName = (type, className) =>
+  isAttributeType(type) ? parseAttributeClassKey(className).className : String(className || "").trim();
+
 export function prettifyClassName(className, type = "") {
+  if (isAttributeType(type) && getAttributeLevelSuffix(className)) {
+    return `${prettifyClassName(getBaseClassName(type, className), type)}${getAttributeLevelSuffix(className)}`;
+  }
+
   const rawValue = String(className || "").trim();
   if (!rawValue) {
     return "";
@@ -93,7 +108,7 @@ function getFilterEntry(type, className) {
   const normalizedType = String(type || "")
     .trim()
     .toLowerCase();
-  const rawClassName = String(className || "").trim();
+  const rawClassName = getBaseClassName(type, className);
   if (!normalizedType || !rawClassName) {
     return null;
   }
@@ -118,7 +133,11 @@ function getFilterEntry(type, className) {
 }
 
 export function getFilterDisplayName(type, className) {
-  return getFilterEntry(type, className)?.displayName || prettifyClassName(className, type);
+  const configuredName = getFilterEntry(type, className)?.displayName;
+  if (!configuredName) {
+    return prettifyClassName(className, type);
+  }
+  return isAttributeType(type) ? `${configuredName}${getAttributeLevelSuffix(className)}` : configuredName;
 }
 
 export function getFilterDefaultSortMode(type, className) {
@@ -237,10 +256,10 @@ export function toDisplayInstanceValue(type, className, value) {
           .trim()
           .toLowerCase()
           .replace(/[\s_]+/g, "_")
-      : String(className || "").trim();
+      : getBaseClassName(type, className);
 
   const displayValue = toDisplayName(rawValue, source);
-  const normalizedClass = normalizeClassName(className);
+  const normalizedClass = normalizeClassName(getBaseClassName(type, className));
   const isTnmStageClass =
     normalizedType === "attributes" &&
     (normalizedClass === "T STAGE" || normalizedClass === "N STAGE" || normalizedClass === "M STAGE");

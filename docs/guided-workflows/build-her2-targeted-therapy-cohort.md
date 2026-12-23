@@ -28,7 +28,7 @@ Start at the Cohort Explorer in its unfiltered state — **Reset filters** if ne
 
 ## Step 1 — Find a value in a facet you cannot scroll
 
-In the **Treatment & Interventions** section, find the **Treatments** card and open its **Details** dialog.
+In the **Treatment & Interventions** section, find the **Treatments (Cancer)** card and open its **Details** dialog.
 
 The Treatments facet holds hundreds of distinct values — regimens, agents, procedures. Scrolling to a specific drug is hopeless. Type `Trastuzumab` into the dialog's search box.
 
@@ -46,7 +46,7 @@ Select the standalone **`Trastuzumab`** row (not a combination regimen) and clos
 
 The cohort is now **71 patients**. Every one of them received a HER2-targeted antibody, which should mean every one of them has HER2-positive disease. Check that against the extracted molecular data.
 
-Open the **Genes** card's Details dialog and search for `ERBB` (the gene that encodes the HER2 receptor).
+Open the **Genes (Cancer)** card's Details dialog and search for `ERBB` (the gene that encodes the HER2 receptor).
 
 ![The Genes details dialog showing ERBB2 Gene at 61 of 404](../assets/screenshots/end-user/therapy-gene-repaint.png)
 
@@ -58,7 +58,7 @@ Open the **Genes** card's Details dialog and search for `ERBB` (the gene that en
 
 ## Step 3 — Notice what is *not* there
 
-Now look at the **HER2/Neu Status** card in the same **Molecular Markers & Biomarkers** section.
+Now look at the **HER2/Neu Status (Tumor)** card in the same **Molecular Markers & Biomarkers** section.
 
 ![The HER2/Neu Status card, with Positive at 40 of 73, Negative at 0 of 201, and a total of 40 of 277](../assets/screenshots/end-user/therapy-her2-gap.png)
 

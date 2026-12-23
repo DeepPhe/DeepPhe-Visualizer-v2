@@ -64,6 +64,8 @@ The **Total** at the bottom of a card adds up its counts. It can differ from the
 
 Some sections have more cards that start folded. The **More cards** button at the end of the section names them; select it to show or hide them.
 
+DeepPhe gives some findings to a cancer and some to one of its tumors, and the two can differ. For example, a cancer can be Grade 3 while a tumor in it is Grade 2. A card shows one or the other, never both, and its title says which: **Grade (Cancer)** or **Grade (Tumor)**. The two cards count and filter separately. Selecting a value on each finds patients who match both.
+
 The ER, PR and HER2 status cards show DeepPhe's result (Positive, Negative) for each patient, and "No value" when DeepPhe gave a status without a result.
 
 The HER2 IHC Score card (0, 1+, 2+, 3+) reads the IHC score words DeepPhe matched in its HER2 Test Results. A patient whose notes give more than one score counts in each of those bars. A patient with no score word isn't on the card.
