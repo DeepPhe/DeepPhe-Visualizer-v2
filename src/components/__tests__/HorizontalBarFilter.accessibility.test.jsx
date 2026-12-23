@@ -228,4 +228,30 @@ describe("HorizontalBarFilter accessibility", () => {
     unmount();
     spies.forEach((spy) => spy.mockRestore());
   });
+
+  it("puts a row's label above the row for the keyboard, and at the pointer for the mouse", async () => {
+    const { container, unmount } = renderFilter();
+    const row = container.querySelector('.horizontal-bar-filter-row-overlay[data-row-label="A"]');
+    row.getBoundingClientRect = () => ({
+      x: 300, y: 400, left: 300, top: 400, right: 500, bottom: 430, width: 200, height: 30,
+    });
+    const getLabel = () => document.body.querySelector('[role="tooltip"].MuiTooltip-popper');
+    row.matches = () => true;
+    act(() => row.focus());
+    await wait(250);
+
+    // At the row, not at the corner of the page. jsdom has no widths, so it is not centered here.
+    expect(getLabel().style.transform).toContain("translate(300px, 400px)");
+
+    act(() => row.blur());
+    await wait(500);
+    await wait(500);
+    expect(getLabel()).toBeNull();
+
+    fire(row, "mousemove", { clientX: 350, clientY: 410 });
+    fire(row, "mouseover", { clientX: 350, clientY: 410 });
+    await wait(250);
+    expect(getLabel().style.transform).toContain("translate(350px, 410px)");
+    unmount();
+  });
 });

@@ -165,6 +165,36 @@ function findFirstRowInView(viewport) {
   );
 }
 
+/**
+ * The full label of a row. It follows the mouse, or sits above the row when the keyboard opens it:
+ * the keyboard has no pointer, so the label would otherwise be at the page's corner.
+ */
+function RowLabelTooltip({ label, children }) {
+  // The row, while the keyboard has its label open.
+  const [keyboardAnchor, setKeyboardAnchor] = useState(null);
+
+  return (
+    <Tooltip
+      title={label}
+      placement="top"
+      describeChild
+      followCursor
+      onOpen={(event) => setKeyboardAnchor(event.type === "focus" ? event.currentTarget : null)}
+      PopperProps={keyboardAnchor ? { anchorEl: keyboardAnchor } : undefined}
+      enterDelay={0}
+      enterNextDelay={0}
+      enterTouchDelay={0}
+    >
+      {children}
+    </Tooltip>
+  );
+}
+
+RowLabelTooltip.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.element.isRequired,
+};
+
 function HorizontalBarFilter({
   title = "",
   data = [],
@@ -1430,15 +1460,7 @@ function HorizontalBarFilter({
             slow, browser-controlled delay and was skipped entirely
             for patient-dot rows. describeChild keeps the rect's own
             aria-label as the accessible name. */}
-        <Tooltip
-          title={String(row.displayLabel)}
-          placement="top"
-          describeChild
-          followCursor
-          enterDelay={0}
-          enterNextDelay={0}
-          enterTouchDelay={0}
-        >
+        <RowLabelTooltip label={String(row.displayLabel)}>
         <rect
           className="horizontal-bar-filter-row-overlay"
           x={0}
@@ -1504,7 +1526,7 @@ function HorizontalBarFilter({
               : undefined
           }
         />
-        </Tooltip>
+        </RowLabelTooltip>
         {showPatientDots
           ? dotPatientIds.map((patientId, dotIndex) => {
               const dotCenterX =

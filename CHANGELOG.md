@@ -53,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
+- **Filter cards**: when you move to a value with the keyboard, its full label appears above the row
+  instead of in the corner of the page
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and
   compact filter rows are large enough to click; concept highlights have an edge of 3:1 or better;
   long cards and long patient summaries can be scrolled from the keyboard, and keep the focus; and
