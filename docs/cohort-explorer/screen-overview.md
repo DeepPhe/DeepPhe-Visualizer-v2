@@ -16,10 +16,10 @@ The toolbar stays near the top of the screen as you scroll.
 Beside the title, a running count tells you the size of your cohort:
 
 - Before you select anything, it reads **All *N* patients** — the whole dataset.
-- After you select filters, it reads ***N* of *total* patients selected**.
+- After you select filters, it reads ***N* selected of *total* patients**.
 - While a new result is being calculated, the count **dims** to show it is updating, then brightens when the new number is ready.
 - Beside it, **Unit of analysis: Patient** says what the counts on the page are counts of. Each patient is counted once per filter value, however many times the value appears in their records. Hover or focus the label for that explanation.
-- Below it, one line says what the counts on the page mean. With no filter on, the number at the end of each row is how many patients are in that group. With filters on, it says how many patients match them. Then, where a count has two numbers, such as **3/48**, the first is how many of those patients are in the group and the second is how many of all patients are.
+- With filters on, it is also the key to the rows: **15 selected of 500 patients** at the top and **2 of 23** on a row mean the same thing, for everyone and for the patients with that value. The solid and outlined boxes beside the numbers are the two parts of each bar.
 
 ### Controls
 

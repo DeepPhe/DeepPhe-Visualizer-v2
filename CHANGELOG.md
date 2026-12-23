@@ -30,8 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Filter cards**:
   - Each card ends with a **Total** of its counts and, when that is not the number of
     patients, the reason: some patients have none of the values, some more than one, or both
-  - A line under the page title says what the counts mean, in plain words and with the number of
-    patients who match your filters
+  - Counts read "48 of 185", like the "122 selected of 500 patients" beside the page title, which
+    is also the key to the two parts of each bar
   - A selected value stays in its place in a long card's list, so nothing moves when you pick
     one. The card names all of its selected values in a strip at the bottom, and grows to fit
     it; click a value there to remove it

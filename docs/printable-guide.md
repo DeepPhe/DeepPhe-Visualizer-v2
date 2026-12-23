@@ -16,7 +16,7 @@ Build a cohort, review patient results, then explore an individual patient.
 2. Add values in the **same** card as alternatives (**OR**).
 3. Add selections from **different** cards to narrow the cohort (**AND**).
 
-- The toolbar shows **All *N* patients**, then ***N* of *total* patients selected**.
+- The toolbar shows **All *N* patients**, then ***N* selected of *total* patients**.
 - A value that can no longer add a matching patient is **disabled**; a value you already selected stays removable.
 - Select a value again to remove it. **Reset filters** clears all selections.
 - After criteria are active, a value may read `included / total` — how many of that value's patients remain in the cohort.

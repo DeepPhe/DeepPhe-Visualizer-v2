@@ -17,12 +17,13 @@ import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
 import PercentIcon from "@mui/icons-material/Percent";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import { alpha } from "@mui/material/styles";
 import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
 import FeedbackWidget from "../../components/FeedbackWidget";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
-import { describeCounts, UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
+import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
   SLACK_DISTRIBUTION_MODE,
@@ -35,6 +36,24 @@ import { THEME_OPTIONS } from "../../themes";
 // The underlying density modes and layout logic are kept; flip this to true to
 // expose the picker again.
 const DENSITY_CONTROLS_VISIBLE = false;
+
+// The two bars of a filter row, as the key to them: solid for the selected patients, and the same
+// color as an outline for all patients.
+const getBarColor = (theme) => theme.custom?.barFill || theme.palette.primary.main;
+const barSwatchSx = {
+  display: "inline-block",
+  width: 18,
+  height: 12,
+  mr: 0.625,
+  borderRadius: "2px",
+  verticalAlign: "-1px",
+  border: "1px solid",
+  borderColor: getBarColor,
+  bgcolor: getBarColor,
+  // Windows high contrast would otherwise blank both, as it does any background.
+  forcedColorAdjust: "none",
+};
+const totalBarSwatchSx = { bgcolor: (theme) => alpha(getBarColor(theme), 0.25) };
 
 export default function FiltersToolbar({
   spacingUnits = 1,
@@ -211,10 +230,18 @@ export default function FiltersToolbar({
                       >
                         {hasActiveFilters ? (
                           <>
+                            <Box component="span" sx={barSwatchSx} data-testid="count-key-selected" />
                             <Box component="span" sx={{ fontWeight: 700, color: "text.primary" }}>
                               {isCountingSelected ? "Counting…" : formattedSelectedPatientCount}
                             </Box>
-                            {hasTotalPatientCount ? ` of ${formattedTotalPatientCount}` : ""} patients selected
+                            {isCountingSelected ? null : " selected"}
+                            {hasTotalPatientCount ? (
+                              <>
+                                {" of "}
+                                <Box component="span" sx={[barSwatchSx, totalBarSwatchSx]} data-testid="count-key-all" />
+                                {`${formattedTotalPatientCount} patients`}
+                              </>
+                            ) : null}
                           </>
                         ) : (
                           <>
@@ -451,32 +478,6 @@ export default function FiltersToolbar({
                 <FeedbackWidget />
               </Box>
             </Box>
-            <Typography
-              component="p"
-              variant="body2"
-              data-testid="count-meaning"
-              sx={{
-                alignSelf: "flex-start",
-                px: 1,
-                py: 0.25,
-                borderLeft: "4px solid",
-                borderLeftColor: "primary.main",
-                bgcolor: "action.hover",
-                color: "text.primary",
-              }}
-            >
-              {describeCounts({
-                hasActiveFilters,
-                selectedCount: isCountingSelected ? null : selectedPatientCount,
-                totalCount: totalPatientCount,
-              }).map((piece) =>
-                piece.strong ? (
-                  <strong key={piece.text}>{piece.text}</strong>
-                ) : (
-                  <React.Fragment key={piece.text}>{piece.text}</React.Fragment>
-                )
-              )}
-            </Typography>
           </Box>
         </Paper>
       </Box>

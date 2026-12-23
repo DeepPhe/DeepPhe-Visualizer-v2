@@ -917,7 +917,7 @@ describe("HorizontalBarFilter bar length mode", () => {
     ]);
   });
 
-  // Both modes: "20/500" is a short solid bar in front of an outlined bar for the 500.
+  // Both modes: "20 of 500" is a short solid bar in front of an outlined bar for the 500.
   it.each([
     ["scaled", [20 / 500, 11 / 500], [1, 391 / 500]],
     ["absolute", [20 / 1000, 11 / 1000], [500 / 1000, 391 / 1000]],
@@ -1049,7 +1049,7 @@ describe("HorizontalBarFilter list end and total", () => {
     const { container, unmount } = renderComponent(
       <HorizontalBarFilter data={rows} height={240} patientCount={500} patientsWithValue={420} />
     );
-    expect(totalText(container)).toBe("27/438");
+    expect(totalText(container)).toBe("27 of 438");
     expect(explanation(container)).toBe("Some have none, some more than one");
     unmount();
   });

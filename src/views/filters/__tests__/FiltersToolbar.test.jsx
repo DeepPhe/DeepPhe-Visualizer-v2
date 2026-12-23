@@ -24,29 +24,18 @@ function render(element) {
   };
 }
 
-describe("FiltersToolbar count meaning", () => {
-  const TWO_NUMBERS =
-    "First number: how many of them are in that group. Second number: how many of all 500 patients are. " +
-    "Only one number? Both are the same.";
+describe("FiltersToolbar patient count", () => {
   it.each([
-    [
-      "no filter",
-      { hasActiveFilters: false },
-      "The number at the end of each row is how many of the 500 patients are in that group. " +
-        "Click a row's name to pick that group.",
-    ],
-    ["filters", { hasActiveFilters: true, selectedPatientCount: 24 }, `24 patients match your filters. ${TWO_NUMBERS}`],
-    ["one match", { hasActiveFilters: true, selectedPatientCount: 1 }, `1 patient matches your filters. ${TWO_NUMBERS}`],
-    ["no match", { hasActiveFilters: true, selectedPatientCount: 0 }, `0 patients match your filters. ${TWO_NUMBERS}`],
-    // The last count belongs to other filters by now, so it is not shown.
-    [
-      "a count under way",
-      { hasActiveFilters: true, selectedPatientCount: 24, isSelectedCountLoading: true },
-      `… patients match your filters. ${TWO_NUMBERS}`,
-    ],
-  ])("says what the counts mean as visible text, with %s", (_name, props, expected) => {
-    const { container, unmount } = render(<FiltersToolbar totalPatientCount={500} {...props} />);
-    expect(container.querySelector('[data-testid="count-meaning"]').textContent).toBe(expected);
+    ["no filter", { hasActiveFilters: false }, "All 500 patients", 0],
+    ["filters", { hasActiveFilters: true }, "24 selected of 500 patients", 2],
+    ["a count under way", { hasActiveFilters: true, isSelectedCountLoading: true }, "Counting… of 500 patients", 2],
+  ])("is the key to the rows' counts and bars, with %s", (_name, props, expected, swatches) => {
+    const { container, unmount } = render(
+      <FiltersToolbar totalPatientCount={500} selectedPatientCount={24} {...props} />
+    );
+    const readout = container.querySelector('[data-testid="patient-count-readout"]');
+    expect(readout.textContent).toBe(expected);
+    expect(readout.querySelectorAll('[data-testid^="count-key-"]').length).toBe(swatches);
     unmount();
   });
 });

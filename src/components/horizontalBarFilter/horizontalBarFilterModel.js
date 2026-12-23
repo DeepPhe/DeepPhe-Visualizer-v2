@@ -30,6 +30,10 @@ export function truncateLabel(label, maxCharacters) {
   return `${label.slice(0, Math.max(1, maxCharacters - 1))}…`;
 }
 
+/**
+ * A row's count, written the way the page header writes the cohort's: "3 of 48" is 3 selected
+ * patients of the 48 with the value. With no filter on there is no included value, and it is "48".
+ */
 export function formatCountLabel(totalValue, includedValue) {
   const numericTotalValue = Number(totalValue);
   const safeTotalValue = Number.isFinite(numericTotalValue)
@@ -45,10 +49,7 @@ export function formatCountLabel(totalValue, includedValue) {
 
   const safeIncludedValue = Math.max(0, Math.round(numericIncludedValue));
   const includedLabel = safeIncludedValue.toLocaleString();
-  if (safeIncludedValue === safeTotalValue) {
-    return totalLabel;
-  }
-  return `${includedLabel}/${totalLabel}`;
+  return `${includedLabel} of ${totalLabel}`;
 }
 
 export function shouldShowPatientDots(row, threshold) {
