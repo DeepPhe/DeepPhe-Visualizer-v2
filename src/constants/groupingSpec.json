@@ -4,16 +4,13 @@
   "headingSources": {
     "deepphe-output": "The heading is a name in DeepPhe's output.",
     "deepphe-code": "The heading and item order come from a list in DeepPhe's code: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES or BIOMARKERS in PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54).",
-    "deepphe-ontology": "The heading is the highest class above these items in DeepPhe's ontology (DeepPhe/dphe-onto-src, e2f737ebeb). Item order follows DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54).",
+    "deepphe-ontology": "The heading is the highest class above these items in DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. Concept types with no class above them, or no class in the ontology, have no heading. Item order follows DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54).",
     "visualizer": "The heading is the visualizer's own, not DeepPhe's."
   },
   "unlisted": {
     "heading": "Not in the spec",
     "headingSource": "visualizer"
   },
-  "openQuestions": [
-    "Behavior is a concept type in DeepPhe's code but not a class in its ontology, so it has no group. Does it belong in one?"
-  ],
   "sections": [
     {
       "id": "omop-data",
@@ -119,18 +116,14 @@
         { "from": "concepts", "dpheGroup": "Size" },
         { "from": "concepts", "dpheGroup": "Dimension" },
         { "from": "concepts", "dpheGroup": "Dose" },
-        { "from": "concepts", "dpheGroup": "Number" },
         { "from": "concepts", "dpheGroup": "Quantitative Concept" },
-        { "from": "concepts", "dpheGroup": "Quantity" },
-        { "from": "concepts", "dpheGroup": "Unit of Measure" },
         { "from": "concepts", "dpheGroup": "Severity" },
         { "from": "concepts", "dpheGroup": "Status" },
         { "from": "concepts", "dpheGroup": "Susceptibility" },
-        { "from": "concepts", "dpheGroup": "Age Unit" },
-        { "from": "concepts", "dpheGroup": "Unit of Time" },
         { "from": "concepts", "dpheGroup": "Temporal Qualifier" },
         { "from": "concepts", "dpheGroup": "Disease Stage Qualifier" },
-        { "from": "concepts", "dpheGroup": "Disease Grade Qualifier" }
+        { "from": "concepts", "dpheGroup": "Disease Grade Qualifier" },
+        { "from": "concepts", "dpheGroup": "Behavior" }
       ]
     },
     {
@@ -143,21 +136,17 @@
       ]
     },
     {
-      "id": "concepts-organ",
-      "heading": "Organ",
-      "headingSource": "deepphe-ontology",
-      "items": [
-        { "from": "concepts", "dpheGroup": "Organ" },
-        { "from": "concepts", "dpheGroup": "Lymph Node" }
-      ]
-    },
-    {
       "id": "concepts-no-group",
       "heading": null,
       "headingSource": null,
       "items": [
         { "from": "concepts", "dpheGroup": "Unknown" },
         { "from": "concepts", "dpheGroup": "Imaging Device" },
+        { "from": "concepts", "dpheGroup": "Number" },
+        { "from": "concepts", "dpheGroup": "Quantity" },
+        { "from": "concepts", "dpheGroup": "Unit of Measure" },
+        { "from": "concepts", "dpheGroup": "Age Unit" },
+        { "from": "concepts", "dpheGroup": "Unit of Time" },
         { "from": "concepts", "dpheGroup": "Pathologic Process" },
         { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
         { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
@@ -166,13 +155,14 @@
         { "from": "concepts", "dpheGroup": "Organ System" },
         { "from": "concepts", "dpheGroup": "Body Cavity" },
         { "from": "concepts", "dpheGroup": "Body Region" },
+        { "from": "concepts", "dpheGroup": "Organ" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" },
         { "from": "concepts", "dpheGroup": "Tissue" },
         { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
         { "from": "concepts", "dpheGroup": "Abnormal Cell" },
         { "from": "concepts", "dpheGroup": "Gene" },
         { "from": "concepts", "dpheGroup": "Molecular Sequence Variation" },
-        { "from": "concepts", "dpheGroup": "Gene Product" },
-        { "from": "concepts", "dpheGroup": "Behavior" }
+        { "from": "concepts", "dpheGroup": "Gene Product" }
       ]
     }
   ]
