@@ -360,7 +360,8 @@ export default function PatientDrawer({
                 overflowX: "hidden",
                 overflowY: "auto",
                 overscrollBehavior: "contain",
-                py: 1.5,
+                // No padding here: it would show as a strip of the drawer's color between the tabs
+                // and the patient view's own background.
                 flexDirection: "column",
               }}
             >

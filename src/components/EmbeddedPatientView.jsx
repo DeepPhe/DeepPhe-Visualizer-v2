@@ -732,9 +732,14 @@ export default function EmbeddedPatientView({ patientId = "" }) {
         // shorter than the combined panel minimums.
         height: "auto",
         minHeight: "100%",
+        // Shrunk to the drawer's height, the background would end part-way down the cards.
+        flexShrink: 0,
         overflow: "visible",
+        boxSizing: "border-box",
+        // Space between the drawer's tabs and the first cards. The stack below has its own margin.
+        pt: 1.5,
         // The improved view's sections sit on a quiet canvas.
-        ...(isImproved ? { bgcolor: sectionChrome.canvas } : {}),
+        ...(isImproved ? { bgcolor: sectionChrome.canvas } : { pb: 1.5 }),
       }}
     >
       {false && patientSummarySections.length > 0 ? (
