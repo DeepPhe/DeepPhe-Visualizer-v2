@@ -1,0 +1,75 @@
+{
+  "specVersion": "0.1",
+  "status": "draft",
+  "headingSources": {
+    "deepphe-code": "Everything here comes from PatientSummaryXnTableWriter.java (DeepPhe/dphe-nlp2, 426369cb54), which writes one table of cancers and one of tumors. The headings are the names of its three lists: CANCER_ATTRIBUTES, TUMOR_ATTRIBUTES and BIOMARKERS. Items follow its column order, starting with the diagnosis it writes before the attributes. It does not write concepts."
+  },
+  "sections": [
+    {
+      "id": "cancer-attributes",
+      "heading": "Cancer Attributes",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "cancers", "key": "classUri", "label": "Cancer" },
+        { "from": "cancer.attributes", "name": "Location" },
+        { "from": "cancer.attributes", "name": "Topography, major" },
+        { "from": "cancer.attributes", "name": "Topography, minor" },
+        { "from": "cancer.attributes", "name": "Laterality" },
+        { "from": "cancer.attributes", "name": "Lymph Involvement" },
+        { "from": "cancer.attributes", "name": "Metastatic Site" },
+        { "from": "cancer.attributes", "name": "Histology" },
+        { "from": "cancer.attributes", "name": "Grade" },
+        { "from": "cancer.attributes", "name": "Stage" },
+        { "from": "cancer.attributes", "name": "T Stage" },
+        { "from": "cancer.attributes", "name": "N Stage" },
+        { "from": "cancer.attributes", "name": "M Stage" },
+        { "from": "cancer.attributes", "name": "Course" },
+        { "from": "cancer.attributes", "name": "Test Results" },
+        { "from": "cancer.attributes", "name": "Treatments" },
+        { "from": "cancer.attributes", "name": "Procedures" },
+        { "from": "cancer.attributes", "name": "Genes" },
+        { "from": "cancer.attributes", "name": "Comorbidities" }
+      ]
+    },
+    {
+      "id": "tumor-attributes",
+      "heading": "Tumor Attributes",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "tumors", "key": "classUri", "label": "Tumor" },
+        { "from": "tumor.attributes", "name": "Location" },
+        { "from": "tumor.attributes", "name": "Topography, major" },
+        { "from": "tumor.attributes", "name": "Topography, minor" },
+        { "from": "tumor.attributes", "name": "Laterality" },
+        { "from": "tumor.attributes", "name": "Clockface" },
+        { "from": "tumor.attributes", "name": "Quadrant" },
+        { "from": "tumor.attributes", "name": "Grade" },
+        { "from": "tumor.attributes", "name": "Tissue" },
+        { "from": "tumor.attributes", "name": "Behavior" },
+        { "from": "tumor.attributes", "name": "Receptor Status" },
+        { "from": "tumor.attributes", "name": "Test Results" }
+      ]
+    },
+    {
+      "id": "biomarkers",
+      "heading": "Biomarkers",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "tumor.attributes", "name": "Estrogen Receptor Status" },
+        { "from": "tumor.attributes", "name": "Progesterone Receptor Status" },
+        { "from": "tumor.attributes", "name": "HER2/Neu Status" },
+        { "from": "tumor.attributes", "name": "Antigen KI-67" },
+        { "from": "tumor.attributes", "name": "Breast Cancer Type 1 Susceptibility Protein" },
+        { "from": "tumor.attributes", "name": "Breast Cancer Type 2 Susceptibility Protein" },
+        { "from": "tumor.attributes", "name": "ALK Tyrosine Kinase Receptor" },
+        { "from": "tumor.attributes", "name": "Epidermal Growth Factor Receptor" },
+        { "from": "tumor.attributes", "name": "Serine/Threonine-Protein Kinase B-Raf" },
+        { "from": "tumor.attributes", "name": "Proto-Oncogene Tyrosine-Protein Kinase ROS" },
+        { "from": "tumor.attributes", "name": "Programmed Cell Death Protein 1" },
+        { "from": "tumor.attributes", "name": "Microsatellite Stable" },
+        { "from": "tumor.attributes", "name": "GTPase KRas" },
+        { "from": "tumor.attributes", "name": "Prostate-Specific Antigen" }
+      ]
+    }
+  ]
+}

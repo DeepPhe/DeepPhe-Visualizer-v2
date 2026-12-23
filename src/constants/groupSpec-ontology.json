@@ -1,0 +1,77 @@
+{
+  "specVersion": "0.1",
+  "status": "draft",
+  "headingSources": {
+    "deepphe-ontology": "Everything here comes from DeepPhe's ontology: DeepPhe_2023_v1.db in DeepPhe/dphe-onto-db2 0.7.1, 660adb85bc. The items are the concept types the ontology files its classes under (its grouping property). The heading is the highest class above each type. Types with no class above them and none below them have no heading. The ontology gives no order, so sections and items are alphabetical."
+  },
+  "sections": [
+    {
+      "id": "concepts-disease-or-disorder",
+      "heading": "Disease or Disorder",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Disease or Disorder" },
+        { "from": "concepts", "dpheGroup": "Neoplasm" }
+      ]
+    },
+    {
+      "id": "concepts-finding",
+      "heading": "Finding",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Clinical Course of Disease" },
+        { "from": "concepts", "dpheGroup": "Clinical Test Result" },
+        { "from": "concepts", "dpheGroup": "Finding" },
+        { "from": "concepts", "dpheGroup": "Generic TNM Finding" },
+        { "from": "concepts", "dpheGroup": "Mass" },
+        { "from": "concepts", "dpheGroup": "Pathologic TNM Finding" }
+      ]
+    },
+    {
+      "id": "concepts-property-or-attribute",
+      "heading": "Property or Attribute",
+      "headingSource": "deepphe-ontology",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Behavior" },
+        { "from": "concepts", "dpheGroup": "Dimension" },
+        { "from": "concepts", "dpheGroup": "Disease Grade Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Stage Qualifier" },
+        { "from": "concepts", "dpheGroup": "Dose" },
+        { "from": "concepts", "dpheGroup": "General Qualifier" },
+        { "from": "concepts", "dpheGroup": "Position" },
+        { "from": "concepts", "dpheGroup": "Property or Attribute" },
+        { "from": "concepts", "dpheGroup": "Quantitative Concept" },
+        { "from": "concepts", "dpheGroup": "Severity" },
+        { "from": "concepts", "dpheGroup": "Side" },
+        { "from": "concepts", "dpheGroup": "Size" },
+        { "from": "concepts", "dpheGroup": "Spatial Qualifier" },
+        { "from": "concepts", "dpheGroup": "Status" },
+        { "from": "concepts", "dpheGroup": "Susceptibility" },
+        { "from": "concepts", "dpheGroup": "Temporal Qualifier" }
+      ]
+    },
+    {
+      "id": "concepts-no-group",
+      "heading": null,
+      "headingSource": null,
+      "items": [
+        { "from": "concepts", "dpheGroup": "Body Cavity" },
+        { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
+        { "from": "concepts", "dpheGroup": "Body Part" },
+        { "from": "concepts", "dpheGroup": "Body Region" },
+        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
+        { "from": "concepts", "dpheGroup": "Gene" },
+        { "from": "concepts", "dpheGroup": "Gene Product" },
+        { "from": "concepts", "dpheGroup": "Imaging Device" },
+        { "from": "concepts", "dpheGroup": "Intervention or Procedure" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" },
+        { "from": "concepts", "dpheGroup": "Organ" },
+        { "from": "concepts", "dpheGroup": "Organ System" },
+        { "from": "concepts", "dpheGroup": "Pathologic Process" },
+        { "from": "concepts", "dpheGroup": "Pharmacologic Substance" },
+        { "from": "concepts", "dpheGroup": "Tissue" }
+      ]
+    }
+  ]
+}

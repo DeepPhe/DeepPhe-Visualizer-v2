@@ -1,0 +1,134 @@
+{
+  "specVersion": "0.1",
+  "status": "draft",
+  "headingSources": {
+    "deepphe-code": "Everything here comes from DpheGroup.java (DeepPhe/dphe-nlp2, 426369cb54). The items are its concept types. The heading is the annotation class the file gives each type, with spaces added, such as AnatomicalSite. Sections and items follow the file's order."
+  },
+  "sections": [
+    {
+      "id": "concepts-event",
+      "heading": "Event",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Unknown" }]
+    },
+    {
+      "id": "concepts-sign-symptom",
+      "heading": "Sign Symptom",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Finding" },
+        { "from": "concepts", "dpheGroup": "Pathologic Process" },
+        { "from": "concepts", "dpheGroup": "Tissue" },
+        { "from": "concepts", "dpheGroup": "Body Fluid or Substance" },
+        { "from": "concepts", "dpheGroup": "Abnormal Cell" },
+        { "from": "concepts", "dpheGroup": "Gene" },
+        { "from": "concepts", "dpheGroup": "Molecular Sequence Variation" },
+        { "from": "concepts", "dpheGroup": "Gene Product" },
+        { "from": "concepts", "dpheGroup": "Mass" }
+      ]
+    },
+    {
+      "id": "concepts-procedure-device",
+      "heading": "Procedure Device",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Imaging Device" }]
+    },
+    {
+      "id": "concepts-attribute",
+      "heading": "Attribute",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Property or Attribute" },
+        { "from": "concepts", "dpheGroup": "Disease Qualifier" },
+        { "from": "concepts", "dpheGroup": "General Qualifier" },
+        { "from": "concepts", "dpheGroup": "Spatial Qualifier" },
+        { "from": "concepts", "dpheGroup": "Clinical Course of Disease" },
+        { "from": "concepts", "dpheGroup": "Position" },
+        { "from": "concepts", "dpheGroup": "Size" },
+        { "from": "concepts", "dpheGroup": "Dimension" },
+        { "from": "concepts", "dpheGroup": "Quantity" },
+        { "from": "concepts", "dpheGroup": "Status" },
+        { "from": "concepts", "dpheGroup": "Susceptibility" },
+        { "from": "concepts", "dpheGroup": "Temporal Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Stage Qualifier" },
+        { "from": "concepts", "dpheGroup": "Disease Grade Qualifier" },
+        { "from": "concepts", "dpheGroup": "Behavior" },
+        { "from": "concepts", "dpheGroup": "Generic TNM Finding" },
+        { "from": "concepts", "dpheGroup": "Pathologic TNM Finding" }
+      ]
+    },
+    {
+      "id": "concepts-body-laterality",
+      "heading": "Body Laterality",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Side" }]
+    },
+    {
+      "id": "concepts-dose",
+      "heading": "Dose",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Dose" }]
+    },
+    {
+      "id": "concepts-element",
+      "heading": "Element",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Number" },
+        { "from": "concepts", "dpheGroup": "Quantitative Concept" },
+        { "from": "concepts", "dpheGroup": "Unit of Measure" },
+        { "from": "concepts", "dpheGroup": "Age Unit" },
+        { "from": "concepts", "dpheGroup": "Unit of Time" }
+      ]
+    },
+    {
+      "id": "concepts-severity",
+      "heading": "Severity",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Severity" }]
+    },
+    {
+      "id": "concepts-disease-disorder",
+      "heading": "Disease Disorder",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Disease or Disorder" },
+        { "from": "concepts", "dpheGroup": "Neoplasm" }
+      ]
+    },
+    {
+      "id": "concepts-medication",
+      "heading": "Medication",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Pharmacologic Substance" }]
+    },
+    {
+      "id": "concepts-procedure",
+      "heading": "Procedure",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Chemo/immuno/hormone Therapy Regimen" },
+        { "from": "concepts", "dpheGroup": "Intervention or Procedure" }
+      ]
+    },
+    {
+      "id": "concepts-anatomical-site",
+      "heading": "Anatomical Site",
+      "headingSource": "deepphe-code",
+      "items": [
+        { "from": "concepts", "dpheGroup": "Body Part" },
+        { "from": "concepts", "dpheGroup": "Organ System" },
+        { "from": "concepts", "dpheGroup": "Body Cavity" },
+        { "from": "concepts", "dpheGroup": "Body Region" },
+        { "from": "concepts", "dpheGroup": "Organ" },
+        { "from": "concepts", "dpheGroup": "Lymph Node" }
+      ]
+    },
+    {
+      "id": "concepts-lab",
+      "heading": "Lab",
+      "headingSource": "deepphe-code",
+      "items": [{ "from": "concepts", "dpheGroup": "Clinical Test Result" }]
+    }
+  ]
+}
