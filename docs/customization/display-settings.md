@@ -28,10 +28,21 @@ The **%** button changes what a full-length bar stands for:
 
 The counts are the same either way.
 
+## Sort
+
+The **Sort** box sets the order of the values in every filter card:
+
+- **Alphabetically** (at first) — A to Z.
+- **By count** — the most common value first.
+
+The arrow beside them reverses the order. Sorted alphabetically, some cards keep a **clinical order** instead, such as T0 to T4 or in situ before benign.
+
+To sort one card differently, open it and use the sort in its [Filter Details dialog](../cohort-explorer/filter-details.md#sort-values). It keeps that order until you change the **Sort** box or select **Reset filters**.
+
 ## Theme
 
 Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open the **Theme Builder** to customize colors. See [Theme and Theme Builder](theme-builder.md).
 
 ## What is remembered
 
-Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, and **bar length**.
+Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, **bar length**, and **sort**.

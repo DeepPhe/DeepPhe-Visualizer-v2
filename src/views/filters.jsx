@@ -107,7 +107,6 @@ import {
   buildAgeDecileInstanceMap,
   filterRowsByQuery,
   getFilterCustomSortOrder,
-  getFilterDefaultSortMode,
   getFilterDisplayName,
   getFilterMaxHeightPx,
   getSortDimensionFromMode,
@@ -133,7 +132,6 @@ import {
   resolveRequestFilters,
   syncExpandedParentsByClass,
   syncSelectionByClass,
-  syncSortModeByClass,
   toFilterItem,
 } from "./filters/filterRequest";
 import {
@@ -280,6 +278,8 @@ function FiltersViewContent() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    defaultSortMode,
+    changeDefaultSortMode,
     isDrawerExpanded: isPatientGridDockExpanded,
     setIsDrawerExpanded: setIsPatientGridDockExpanded,
     changeTheme,
@@ -478,6 +478,8 @@ function FiltersViewContent() {
   const [selectedAttributeValuesByClass, setSelectedAttributeValuesByClass] = useState({});
   const [selectedConceptValuesByClass, setSelectedConceptValuesByClass] = useState({});
   const [expandedParentsByClass, setExpandedParentsByClass] = useState({});
+  // Only the cards sorted on their own, in the Filter Details dialog. Every other card uses
+  // defaultSortMode, set in the toolbar.
   const [omopSortModeByClass, setOmopSortModeByClass] = useState({});
   const [attributeSortModeByClass, setAttributeSortModeByClass] = useState({});
   const [conceptSortModeByClass, setConceptSortModeByClass] = useState({});
@@ -1579,38 +1581,8 @@ function FiltersViewContent() {
     );
   }, [orderedAttributeFilterClasses, rolledUpChartDataByClass]);
   useEffect(() => {
-    setOmopSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedOmopClasses,
-        (className) => getFilterDefaultSortMode("omop", className),
-        normalizeChartSortMode
-      )
-    );
-  }, [orderedOmopClasses]);
-  useEffect(() => {
-    setAttributeSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedAttributeFilterClasses,
-        (className) => getFilterDefaultSortMode("attributes", className),
-        normalizeChartSortMode
-      )
-    );
-  }, [orderedAttributeFilterClasses]);
-  useEffect(() => {
     setSelectedConceptValuesByClass((previousSelections) =>
       syncSelectionByClass(previousSelections, orderedConceptClasses)
-    );
-  }, [orderedConceptClasses]);
-  useEffect(() => {
-    setConceptSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedConceptClasses,
-        (className) => getFilterDefaultSortMode("concepts", className),
-        normalizeChartSortMode
-      )
     );
   }, [orderedConceptClasses]);
 
@@ -3017,7 +2989,7 @@ function FiltersViewContent() {
         : normalizedType === "concepts"
         ? conceptData.errorsByClass[className] || ""
         : omopData.errorsByClass[className] || "";
-    const sortMode = sortModeByClass[className] || getFilterDefaultSortMode(normalizedType, className);
+    const sortMode = sortModeByClass[className] || defaultSortMode;
 
     return {
       type: normalizedType,
@@ -3039,6 +3011,7 @@ function FiltersViewContent() {
     conceptData.errorsByClass,
     conceptDisplayChartDataByClass,
     conceptSortModeByClass,
+    defaultSortMode,
     getChartDataForDensity,
     omopChartDataWithIncludedByClass,
     omopData.errorsByClass,
@@ -3085,33 +3058,36 @@ function FiltersViewContent() {
     const nextSortMode = toSortMode(activeFilterSortDimension, nextDirection);
     setFilterSortMode(activeFilterDetail.type, activeFilterDetail.className, nextSortMode);
   }, [activeFilterDetail, activeFilterSortDimension, activeFilterSortDirection, setFilterSortMode]);
+  const clearCardSortModes = useCallback(() => {
+    setOmopSortModeByClass({});
+    setAttributeSortModeByClass({});
+    setConceptSortModeByClass({});
+  }, []);
+  // The toolbar sorts every card, including any that was sorted on its own.
+  const handleDefaultSortModeChange = useCallback(
+    (nextSortMode) => {
+      changeDefaultSortMode(nextSortMode);
+      clearCardSortModes();
+    },
+    [changeDefaultSortMode, clearCardSortModes]
+  );
   const handleResetAllFilters = useCallback(() => {
     setSelectedOmopValuesByClass(syncSelectionByClass({}, orderedOmopClasses));
     setSelectedAttributeValuesByClass(syncSelectionByClass({}, orderedAttributeFilterClasses));
     setSelectedConceptValuesByClass(syncSelectionByClass({}, orderedConceptClasses));
     setExpandedParentsByClass(syncExpandedParentsByClass({}, orderedAttributeFilterClasses, rolledUpChartDataByClass));
 
-    const nextOmopSortModes = {};
-    orderedOmopClasses.forEach((className) => {
-      nextOmopSortModes[className] = getFilterDefaultSortMode("omop", className);
-    });
-    setOmopSortModeByClass(nextOmopSortModes);
-
-    const nextAttributeSortModes = {};
-    orderedAttributeFilterClasses.forEach((className) => {
-      nextAttributeSortModes[className] = getFilterDefaultSortMode("attributes", className);
-    });
-    setAttributeSortModeByClass(nextAttributeSortModes);
-
-    const nextConceptSortModes = {};
-    orderedConceptClasses.forEach((className) => {
-      nextConceptSortModes[className] = getFilterDefaultSortMode("concepts", className);
-    });
-    setConceptSortModeByClass(nextConceptSortModes);
+    clearCardSortModes();
 
     setActiveFilterModal(null);
     setActiveFilterSearchQuery("");
-  }, [orderedAttributeFilterClasses, orderedConceptClasses, orderedOmopClasses, rolledUpChartDataByClass]);
+  }, [
+    clearCardSortModes,
+    orderedAttributeFilterClasses,
+    orderedConceptClasses,
+    orderedOmopClasses,
+    rolledUpChartDataByClass,
+  ]);
   const hasExpandedParentFilters = useMemo(
     () =>
       Object.values(expandedParentsByClass).some(
@@ -3119,37 +3095,13 @@ function FiltersViewContent() {
       ),
     [expandedParentsByClass]
   );
-  const hasNonDefaultOmopSortMode = useMemo(
-    () =>
-      orderedOmopClasses.some(
-        (className) =>
-          normalizeChartSortMode(omopSortModeByClass[className]) !== getFilterDefaultSortMode("omop", className)
-      ),
-    [omopSortModeByClass, orderedOmopClasses]
-  );
-  const hasNonDefaultAttributeSortMode = useMemo(
-    () =>
-      orderedAttributeFilterClasses.some(
-        (className) =>
-          normalizeChartSortMode(attributeSortModeByClass[className]) !==
-          getFilterDefaultSortMode("attributes", className)
-      ),
-    [attributeSortModeByClass, orderedAttributeFilterClasses]
-  );
-  const hasNonDefaultConceptSortMode = useMemo(
-    () =>
-      orderedConceptClasses.some(
-        (className) =>
-          normalizeChartSortMode(conceptSortModeByClass[className]) !== getFilterDefaultSortMode("concepts", className)
-      ),
-    [conceptSortModeByClass, orderedConceptClasses]
+  const hasNonDefaultSortMode = [omopSortModeByClass, attributeSortModeByClass, conceptSortModeByClass].some(
+    (sortModeByClass) => Object.values(sortModeByClass).some((sortMode) => sortMode !== defaultSortMode)
   );
   const canResetAllFilters =
     hasSelections ||
     hasExpandedParentFilters ||
-    hasNonDefaultOmopSortMode ||
-    hasNonDefaultAttributeSortMode ||
-    hasNonDefaultConceptSortMode ||
+    hasNonDefaultSortMode ||
     Boolean(activeFilterModal) ||
     Boolean(String(activeFilterSearchQuery || "").trim());
   const FILTER_PANEL_SPACING_PX = isCompactPlusDensity ? stackGapPx : isCompactDensity ? 8 : 16;
@@ -3685,8 +3637,8 @@ function FiltersViewContent() {
         className
       );
       const sortMode = isConcept
-        ? conceptSortModeByClass[className] || getFilterDefaultSortMode("concepts", className)
-        : attributeSortModeByClass[className] || getFilterDefaultSortMode("attributes", className);
+        ? conceptSortModeByClass[className] || defaultSortMode
+        : attributeSortModeByClass[className] || defaultSortMode;
       const customSortOrder = getCustomSortOrderForDensity(filterType, className);
       const classChartDataForRender = getChartDataForDensity(classChartData, filterType, className);
       const selectedCount = selectedValuesForClass.length;
@@ -4042,7 +3994,7 @@ function FiltersViewContent() {
       const classDisplayName = filter.displayName || getFilterDisplayName("omop", className);
       const selectedValuesForClass = selectedOmopValuesByClass[className] || EMPTY_SELECTION;
       const onSelectionChangeForClass = handleSelectionChange(setSelectedOmopValuesByClass, className);
-      const sortMode = omopSortModeByClass[className] || getFilterDefaultSortMode("omop", className);
+      const sortMode = omopSortModeByClass[className] || defaultSortMode;
       const customSortOrder = getCustomSortOrderForDensity("omop", className);
       const classChartDataForRender = getChartDataForDensity(classChartData, "omop", className);
       const selectedCount = selectedValuesForClass.length;
@@ -4357,6 +4309,8 @@ function FiltersViewContent() {
               onToggleShowBarBehindDots={handleShowBarBehindDotsToggle}
               barLengthMode={barLengthMode}
               onToggleBarLengthMode={toggleBarLengthMode}
+              defaultSortMode={defaultSortMode}
+              onChangeDefaultSortMode={handleDefaultSortModeChange}
               onResetAllFilters={handleResetAllFilters}
               canResetAllFilters={canResetAllFilters}
               filterPanelDensityMode={filterPanelDensityMode}

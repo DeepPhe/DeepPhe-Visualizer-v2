@@ -9,6 +9,7 @@ const STACK_GAP_STORAGE_KEY = "filterPageStackGapPx";
 const SLACK_MODE_STORAGE_KEY = "filterPageSlackMode";
 const SHOW_BAR_BEHIND_DOTS_STORAGE_KEY = "filterPageShowBarBehindDots";
 const BAR_LENGTH_MODE_STORAGE_KEY = "filterPageBarLengthMode";
+const DEFAULT_SORT_MODE_STORAGE_KEY = "filterPageDefaultSortMode";
 const DRAWER_EXPANDED_STORAGE_KEY = "filterPageDrawerExpanded";
 
 // Scaled: the largest value in a card fills the track. Absolute: a bar is the
@@ -18,6 +19,9 @@ export const BAR_LENGTH_MODE = {
   SCALED: "scaled",
   ABSOLUTE: "absolute",
 };
+
+// How a filter card sorts its values: "alpha" by label, "value" by patient count.
+export const FILTER_SORT_MODES = ["alpha-asc", "alpha-desc", "value-asc", "value-desc"];
 
 export const FONT_SCALE_OPTIONS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 export const STACK_GAP_OPTIONS = [2, 4, 6, 8, 12, 16];
@@ -135,6 +139,18 @@ function getInitialBarLengthMode() {
   return BAR_LENGTH_MODE.SCALED;
 }
 
+function getInitialDefaultSortMode() {
+  try {
+    const stored = localStorage.getItem(DEFAULT_SORT_MODE_STORAGE_KEY);
+    if (FILTER_SORT_MODES.includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return "alpha-asc";
+}
+
 function getInitialFilterPanelDensityMode() {
   try {
     const stored = localStorage.getItem(COMPACT_MODE_STORAGE_KEY);
@@ -178,6 +194,7 @@ export function useFilterPagePreferences() {
   );
 
   const [barLengthMode, setBarLengthMode] = useState(getInitialBarLengthMode);
+  const [defaultSortMode, setDefaultSortMode] = useState(getInitialDefaultSortMode);
   // The Selected Patients drawer starts as a slim bar and remembers how it was left.
   const [isDrawerExpanded, setIsDrawerExpandedState] = useState(
     () => getInitialBooleanPref(DRAWER_EXPANDED_STORAGE_KEY, false)
@@ -241,6 +258,12 @@ export function useFilterPagePreferences() {
     });
   }, []);
 
+  const changeDefaultSortMode = useCallback((nextMode) => {
+    if (!FILTER_SORT_MODES.includes(nextMode)) return;
+    setDefaultSortMode(nextMode);
+    tryLocalStorage(() => localStorage.setItem(DEFAULT_SORT_MODE_STORAGE_KEY, nextMode));
+  }, []);
+
   const changeStackGapPx = useCallback((nextPx) => {
     const numericPx = Number(nextPx);
     if (!STACK_GAP_OPTIONS.includes(numericPx)) return;
@@ -284,6 +307,8 @@ export function useFilterPagePreferences() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    defaultSortMode,
+    changeDefaultSortMode,
     isDrawerExpanded,
     setIsDrawerExpanded,
     changeTheme,

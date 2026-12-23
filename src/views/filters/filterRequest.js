@@ -222,27 +222,3 @@ export function syncExpandedParentsByClass(previousState, classes, rolledUpChart
   // card's rows and reruns the layout and row-count work that depends on it.
   return areSelectionsEqual(previousState, nextState) ? previousState : nextState;
 }
-
-/**
- * The sort mode of every class in `classes`: the one already chosen, else the class default. Returns
- * `previousModes` itself when nothing changed, so an effect that re-syncs after the class list is
- * re-derived does not cause a render.
- */
-export function syncSortModeByClass(previousModes, classes, getDefaultSortMode, normalizeSortMode) {
-  const nextModes = {};
-  classes.forEach((className) => {
-    nextModes[className] = normalizeSortMode(previousModes?.[className] || getDefaultSortMode(className));
-  });
-
-  if (previousModes && typeof previousModes === "object") {
-    const previousKeys = Object.keys(previousModes);
-    const nextKeys = Object.keys(nextModes);
-    if (
-      previousKeys.length === nextKeys.length &&
-      nextKeys.every((className, index) => previousKeys[index] === className && previousModes[className] === nextModes[className])
-    ) {
-      return previousModes;
-    }
-  }
-  return nextModes;
-}
