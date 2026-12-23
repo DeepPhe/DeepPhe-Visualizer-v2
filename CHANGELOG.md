@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   five with a "+ N more" button; concept groups fold the same way
 
 ### Fixed
+- **Patient drawer**: a strip in the drawer's color no longer covers the top of the patient view, and
+  the view's background reaches the last card
 - The summary for a patient dot lists each test result, treatment, procedure, stage and biomarker
   value once, instead of once for the cancer and again for each tumor that has it
 - **Filter cards**: in a section with several long lists, the cards could get so narrow that
