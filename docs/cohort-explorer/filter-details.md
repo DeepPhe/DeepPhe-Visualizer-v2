@@ -22,7 +22,9 @@ Choose:
 - **Count** to order values by patient frequency, or
 - **Label** to order values alphabetically.
 
-Use the adjacent direction button to switch between ascending and descending order. Some cards use a **clinical order** by default — for example, stage values follow their natural stage sequence.
+Use the adjacent direction button to switch between ascending and descending order. This sorts only the card you opened. To sort every card, use the [Sort box](../customization/display-settings.md#sort) in the toolbar.
+
+Sorted by label, some cards use a **clinical order** instead — for example, stage values follow their natural stage sequence.
 
 ## Selected values come first in a long list
 

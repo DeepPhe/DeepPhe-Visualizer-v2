@@ -59,7 +59,7 @@ Age may be offered as ranges for easier selection. When the query runs, a select
 **Reset filters** in the toolbar does more than clear your selections. In one action it:
 
 - clears all active filter values;
-- restores each card's default sort order;
+- returns every card to the order set in the toolbar's [Sort box](../customization/display-settings.md#sort);
 - collapses any expanded hierarchy groups;
 - clears the search in the [Filter Details dialog](filter-details.md); and
 - closes the Filter Details dialog if it is open.

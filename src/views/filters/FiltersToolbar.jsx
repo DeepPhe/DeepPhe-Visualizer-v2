@@ -22,10 +22,12 @@ import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
 import FeedbackWidget from "../../components/FeedbackWidget";
+import DefaultSortControl from "./DefaultSortControl";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
 import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
   FILTER_PANEL_DENSITY_MODE,
+  FILTER_SORT_MODES,
   SLACK_DISTRIBUTION_MODE,
   STACK_GAP_OPTIONS,
 } from "../../hooks/useFilterPagePreferences";
@@ -73,6 +75,8 @@ export default function FiltersToolbar({
   onToggleShowBarBehindDots = undefined,
   barLengthMode = "scaled",
   onToggleBarLengthMode = undefined,
+  defaultSortMode = "alpha-asc",
+  onChangeDefaultSortMode = undefined,
   onResetAllFilters = undefined,
   canResetAllFilters = false,
   filterPanelDensityMode = FILTER_PANEL_DENSITY_MODE.STANDARD,
@@ -322,6 +326,11 @@ export default function FiltersToolbar({
                     <PercentIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
+                <DefaultSortControl
+                  sortMode={defaultSortMode}
+                  onChangeSortMode={onChangeDefaultSortMode}
+                  getToggleButtonSx={getToggleButtonSx}
+                />
                 <Button
                   size="small"
                   variant="outlined"
@@ -503,6 +512,8 @@ FiltersToolbar.propTypes = {
   onToggleShowBarBehindDots: PropTypes.func,
   barLengthMode: PropTypes.oneOf(["scaled", "absolute"]),
   onToggleBarLengthMode: PropTypes.func,
+  defaultSortMode: PropTypes.oneOf(FILTER_SORT_MODES),
+  onChangeDefaultSortMode: PropTypes.func,
   onResetAllFilters: PropTypes.func,
   canResetAllFilters: PropTypes.bool,
   filterPanelDensityMode: PropTypes.string,

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Filter page**: a **Sort** box in the toolbar sorts the values in every card, alphabetically or by
+  count, and reverses the order. Your browser remembers it. A card can still be sorted on its own in
+  its Filter Details dialog. Behavior, which used to start sorted by count, now follows the box too
 - **Filter page**: cancer values and tumor values are counted and filtered separately, and each card's
   title says which it shows, such as "Grade (Cancer)" and "Grade (Tumor)". Location, both Topography
   cards, Laterality, Grade and Test Results used to add the two together (#62). This needs a

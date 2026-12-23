@@ -2,7 +2,6 @@ import { getAttributeLevelSuffix, parseAttributeClassKey } from "../utils/attrib
 
 /**
  * @typedef {"omop" | "attributes"} FilterType
- * @typedef {"value-desc" | "value-asc" | "alpha-asc" | "alpha-desc"} FilterSortMode
  * @typedef {"distribution" | "compact" | "auto"} FilterDisplayMode
  *
  * @typedef {Object} FilterEntry
@@ -14,7 +13,6 @@ import { getAttributeLevelSuffix, parseAttributeClassKey } from "../utils/attrib
  * @property {boolean} hasRollup
  * @property {"value" | undefined} [barValueField] - attribute cards only: draw bars from DeepPhe's value instead of classUri
  * @property {string | undefined} specialBehavior
- * @property {FilterSortMode} defaultSortMode
  * @property {string[] | undefined} customSortOrder
  * @property {FilterDisplayMode} displayMode
  * @property {number | undefined} maxHeightPx
@@ -28,8 +26,6 @@ import { getAttributeLevelSuffix, parseAttributeClassKey } from "../utils/attrib
  * @property {boolean} display
  */
 
-const DEFAULT_SORT_MODE = "alpha-asc";
-const VALID_SORT_MODES = new Set(["value-desc", "value-asc", "alpha-asc", "alpha-desc"]);
 const DEFAULT_DISPLAY_MODE = "auto";
 const VALID_DISPLAY_MODES = new Set(["distribution", "compact", "auto"]);
 export const MIN_ROWS_FOR_DISTRIBUTION = 5;
@@ -47,11 +43,6 @@ function normalizeLookupKey(value) {
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "");
-}
-
-function normalizeSortMode(value) {
-  const normalized = String(value || "").trim();
-  return VALID_SORT_MODES.has(normalized) ? normalized : DEFAULT_SORT_MODE;
 }
 
 function normalizeDisplayMode(value) {
@@ -93,7 +84,6 @@ function normalizeFilterEntry(filter) {
       filter.specialBehavior === undefined
         ? undefined
         : String(filter.specialBehavior || "").trim(),
-    defaultSortMode: normalizeSortMode(filter.defaultSortMode),
     customSortOrder: Array.isArray(filter.customSortOrder)
       ? [...new Set(filter.customSortOrder.map((item) => String(item || "").trim()).filter(Boolean))]
       : undefined,
@@ -202,7 +192,6 @@ const FILTER_SET_CONFIG = [
         type: "attributes",
         hasRollup: true,
         displayMode: "distribution",
-        defaultSortMode: "alpha-asc",
         compactLabelStripPrefix: "Stage ",
         customSortOrder: [
           "Stage 0",
@@ -219,7 +208,6 @@ const FILTER_SET_CONFIG = [
         key: "T Stage",
         type: "attributes",
         hasRollup: true,
-        defaultSortMode: "alpha-asc",
         compactLabelStripPrefix: "T",
         customSortOrder: ["T0", "Tis", "Ta", "T1", "T2", "T3", "T4"],
       },
@@ -227,7 +215,6 @@ const FILTER_SET_CONFIG = [
         key: "N Stage",
         type: "attributes",
         hasRollup: true,
-        defaultSortMode: "alpha-asc",
         compactLabelStripPrefix: "N",
         customSortOrder: ["N0", "N1", "N2", "N3", "NX"],
       },
@@ -236,7 +223,6 @@ const FILTER_SET_CONFIG = [
         type: "attributes",
         hasRollup: true,
         displayMode: "compact",
-        defaultSortMode: "alpha-asc",
         compactLabelStripPrefix: "M",
         customSortOrder: ["M0", "M1", "MX"],
       },
@@ -249,7 +235,6 @@ const FILTER_SET_CONFIG = [
         key: "Behavior",
         type: "attributes",
         displayMode: "compact",
-        defaultSortMode: "value-desc",
         customSortOrder: [
           "Metastatic",
           "Distantly Metastatic",
@@ -303,7 +288,6 @@ const FILTER_SET_CONFIG = [
         key: "Microsatellite Stable",
         type: "attributes",
         enabled: true,
-        defaultSortMode: "alpha-asc",
         customSortOrder: [
           "Microsatellite Instability High",
           "Microsatellite Instability Low",
@@ -461,7 +445,6 @@ function createDefaultFilterEntry(type, key) {
     type,
     enabled: true,
     hasRollup: false,
-    defaultSortMode: DEFAULT_SORT_MODE,
   });
 }
 

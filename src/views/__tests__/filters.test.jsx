@@ -668,6 +668,56 @@ describe("FiltersView", () => {
     }
   });
 
+  it("sorts every card from the toolbar, including one sorted on its own", async () => {
+    const { container, unmount } = renderComponent(<FiltersView />);
+    // The sort of each card as it was last drawn.
+    const getCardSorts = () => {
+      const sortByTitle = new Map();
+      mockHorizontalBarFilter.mock.calls.forEach(([props]) => {
+        if (String(props?.className || "").includes("filter-card-chart")) {
+          sortByTitle.set(props.title, props.defaultSort);
+        }
+      });
+      return sortByTitle;
+    };
+    const expectEveryCardSorted = (sortMode) =>
+      waitFor(() => {
+        const sorts = getCardSorts();
+        expect(sorts.size).toBeGreaterThan(5);
+        expect([...new Set(sorts.values())]).toEqual([sortMode]);
+      });
+    const findToolbarButton = (name) =>
+      container.querySelector(`[data-testid="default-sort-control"] button[aria-label^="${name}"]`);
+
+    try {
+      await waitFor(() => expect(findOpenFilterButton("N Stage")).not.toBeUndefined());
+      await expectEveryCardSorted("alpha-asc");
+
+      await clickAsync(findToolbarButton("Sort by count"));
+      await expectEveryCardSorted("value-desc");
+      expect(findResetAllFiltersButton(container).disabled).toBe(true);
+
+      // One card sorted on its own keeps its sort until Reset filters or the toolbar changes it.
+      const reverseOneCard = async () => {
+        await clickAsync(findOpenFilterButton("N Stage"));
+        await waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+        await clickAsync(document.querySelector('[role="dialog"] button[aria-label="Sort descending"]'));
+        await clickAsync(findButtonByText("Close"));
+        await waitFor(() => expect(getCardSorts().get("N Stage")).toBe("value-asc"));
+        expect(getCardSorts().get("T Stage")).toBe("value-desc");
+      };
+      await reverseOneCard();
+      await clickAsync(findResetAllFiltersButton(container));
+      await expectEveryCardSorted("value-desc");
+
+      await reverseOneCard();
+      await clickAsync(findToolbarButton("Sort alphabetically"));
+      await expectEveryCardSorted("alpha-asc");
+    } finally {
+      unmount();
+    }
+  });
+
   it("keeps the page heading and Reset filters in the identified-patients panel", async () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {

@@ -128,11 +128,6 @@ function FilterEntryRow({ filterEntry, onToggleEnabled }) {
           {filterEntry.specialBehavior ? (
             <Chip size="small" variant="outlined" label={`Behavior: ${filterEntry.specialBehavior}`} />
           ) : null}
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`Sort: ${String(filterEntry.defaultSortMode || "alpha-asc")}`}
-          />
           <Switch
             size="small"
             checked={filterEntry.enabled !== false}
