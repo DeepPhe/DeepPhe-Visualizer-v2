@@ -14,7 +14,7 @@ import {
   MIN_CARD_LIST_ROWS,
   computeCardChipsLayout,
   computeChartGeometry,
-  computeListCueLayout,
+  computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
   countRowsBelow,
@@ -436,7 +436,7 @@ function HorizontalBarFilter({
   // here because they depend on live scroll/measurement state.
   const {
     textFontSize,
-    rowHeight,
+    rowHeight: naturalRowHeight,
     barHeight,
     dotRadius,
     dotHitRadius,
@@ -490,16 +490,14 @@ function HorizontalBarFilter({
         : [],
     [isScrollable, keepSelectedInPlace, safeSelectedValues, sortedData]
   );
-  // The strip under the list that says how many values are out of view takes at least one row.
-  const selectableHeight = isScrollable ? sharedHeight - rowHeight : sharedHeight;
   // The height is fixed, so the two share it evenly.
-  const minListRows = Math.max(MIN_CARD_LIST_ROWS, Math.ceil(selectableHeight / rowHeight / 2));
-  const listChromeHeight = calculatedHeight - sortedData.length * rowHeight;
+  const minListRows = Math.max(MIN_CARD_LIST_ROWS, Math.ceil(sharedHeight / naturalRowHeight / 2));
+  const listChromeHeight = calculatedHeight - sortedData.length * naturalRowHeight;
   const selectedRowsSection = computeSelectedSectionLayout({
     selectedRowCount: pinsSelectedRows ? selectedGroups.selectedRows.length : 0,
-    rowHeight,
-    sharedHeight: selectableHeight,
-    listContentHeight: Math.max(1, selectedGroups.otherRows.length) * rowHeight + listChromeHeight,
+    rowHeight: naturalRowHeight,
+    sharedHeight,
+    listContentHeight: Math.max(1, selectedGroups.otherRows.length) * naturalRowHeight + listChromeHeight,
     isCompactDensity,
     minListRows,
   });
@@ -526,7 +524,7 @@ function HorizontalBarFilter({
     [selectedRows, selectedSet]
   );
   // At least one row high, to leave room for the "no values" message.
-  const chartHeight = Math.max(1, listRows.length) * rowHeight + listChromeHeight;
+  const naturalChartHeight = Math.max(1, listRows.length) * naturalRowHeight + listChromeHeight;
   const selectedSection = usesSelectedChips
     ? computeSelectedChipsLayout({
         chipLabels: selectedRows.map(
@@ -534,18 +532,32 @@ function HorizontalBarFilter({
         ),
         chartWidth,
         textFontSize,
-        rowHeight,
-        sharedHeight: selectableHeight,
-        listContentHeight: chartHeight,
+        rowHeight: naturalRowHeight,
+        sharedHeight,
+        listContentHeight: naturalChartHeight,
         isCompactDensity,
         minListRows,
       })
     : selectedRowsSection;
-  const cardChipsLayout = computeCardChipsLayout(rowHeight);
+  const cardChipsLayout = computeCardChipsLayout(naturalRowHeight);
   const listRoomHeight = Math.max(0, sharedHeight - selectedSection.outerHeight);
-  const { listHeight: listViewportHeight, cueHeight } = isScrollable
-    ? computeListCueLayout({ availableHeight: listRoomHeight, rowHeight, verticalPaddingTop })
-    : { listHeight: listRoomHeight, cueHeight: 0 };
+  const { listHeight: listViewportHeight, rowHeight } = isScrollable
+    ? computeListRowLayout({
+        availableHeight: listRoomHeight,
+        rowHeight: naturalRowHeight,
+        verticalPaddingTop,
+        rowCount: listRows.length,
+        fillsRoom: fillContainer && !pinsSelectedRows,
+      })
+    : { listHeight: listRoomHeight, rowHeight: naturalRowHeight };
+  const rowsHeight = verticalPaddingTop + Math.max(1, listRows.length) * rowHeight;
+  const hasRowsOutOfView = isScrollable && rowsHeight > listViewportHeight + 1;
+  // A list that shows all of its rows by filling its room exactly has none left for the padding
+  // under the last one.
+  const chartHeight =
+    isScrollable && !hasRowsOutOfView
+      ? Math.min(naturalChartHeight, listViewportHeight)
+      : rowsHeight + listChromeHeight - verticalPaddingTop;
   const shouldVirtualizeRows =
     listRows.length > 30 && listViewportHeight > 0 && chartHeight > listViewportHeight;
   const visibleRowRange = useMemo(() => {
@@ -578,7 +590,7 @@ function HorizontalBarFilter({
       rowHeight,
       verticalPaddingTop,
     });
-  const rowsBelowCount = cueHeight > 0 ? rowsBelowAt(scrollTop) : 0;
+  const rowsBelowCount = hasRowsOutOfView ? rowsBelowAt(scrollTop) : 0;
   const visibleRows = useMemo(
     () =>
       listRows
@@ -675,7 +687,7 @@ function HorizontalBarFilter({
     }
   };
   const handleViewportScroll = (event) => {
-    if (cueHeight <= 0) {
+    if (!hasRowsOutOfView) {
       return;
     }
 
@@ -1055,8 +1067,9 @@ function HorizontalBarFilter({
 
   // Draws one row, in the list or in the Selected container. `index` is the
   // row's place within whichever of the two it is in.
+  const drawnRowHeight = Math.round(rowHeight);
   const renderRow = (row, index, rowTop) => {
-    const rowCenterY = rowTop + rowHeight / 2;
+    const rowCenterY = rowTop + drawnRowHeight / 2;
     const barY = rowCenterY - barHeight / 2;
     const toBarWidth = (count) => {
       const rawBarWidth =
@@ -1171,7 +1184,7 @@ function HorizontalBarFilter({
             x={0}
             y={rowTop}
             width={chartWidth}
-            height={rowHeight}
+            height={drawnRowHeight}
             fill={stripeFill}
           />
         ) : null}
@@ -1180,7 +1193,7 @@ function HorizontalBarFilter({
           x={0}
           y={rowTop}
           width={chartWidth}
-          height={rowHeight}
+          height={drawnRowHeight}
           fill={rowHoverFill}
           opacity={isHovered ? 1 : 0}
           pointerEvents="none"
@@ -1193,7 +1206,7 @@ function HorizontalBarFilter({
             x={0}
             y={rowTop}
             width={chartWidth}
-            height={rowHeight}
+            height={drawnRowHeight}
             fill={selectedRowFill}
           />
         ) : null}
@@ -1205,7 +1218,7 @@ function HorizontalBarFilter({
             x={0}
             y={rowTop}
             width={3}
-            height={rowHeight}
+            height={drawnRowHeight}
             fill={barActiveColor}
           />
         ) : null}
@@ -1215,7 +1228,7 @@ function HorizontalBarFilter({
             x={1}
             y={rowTop + 1}
             width={Math.max(0, chartWidth - 2)}
-            height={Math.max(0, rowHeight - 2)}
+            height={Math.max(0, drawnRowHeight - 2)}
             rx={3}
             fill="none"
             stroke={focusRing}
@@ -1342,7 +1355,7 @@ function HorizontalBarFilter({
           x={0}
           y={rowTop}
           width={chartWidth}
-          height={rowHeight}
+          height={drawnRowHeight}
           fill="transparent"
           data-row-label={row.label}
           // An unavailable value keeps its role; without one, its label may not be read.
@@ -1481,7 +1494,7 @@ function HorizontalBarFilter({
             x={1}
             y={rowTop}
             width={MIN_TARGET_SIZE}
-            height={rowHeight}
+            height={drawnRowHeight}
             fill="transparent"
             role={canToggleExpand ? "button" : undefined}
             aria-label={
@@ -1866,14 +1879,20 @@ function HorizontalBarFilter({
             >
               <svg
                 className="horizontal-bar-filter-svg"
+                // The sizes the page plans card heights with, whatever the rows are drawn at.
+                data-natural-height={naturalChartHeight}
+                data-natural-row-height={naturalRowHeight}
+                data-first-row-offset={verticalPaddingTop}
                 role="group"
                 aria-label={chartAriaLabel}
                 width={chartWidth}
                 height={chartHeight}
                 viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                // Inline, it would leave a gap for descenders under the last row.
+                style={{ display: "block" }}
               >
                 {visibleRows.map(({ row, index }) =>
-                  renderRow(row, index, verticalPaddingTop + index * rowHeight)
+                  renderRow(row, index, verticalPaddingTop + Math.round(index * rowHeight))
                 )}
                 {listRows.length === 0 ? (
                   <text
@@ -1889,66 +1908,8 @@ function HorizontalBarFilter({
                 ) : null}
               </svg>
             </Box>
-            {cueHeight > 0 ? (
-              <Box
-                className="horizontal-bar-filter-more-cue"
-                sx={{
-                  flex: "0 0 auto",
-                  height: `${cueHeight}px`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 0.5,
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  color: "text.secondary",
-                  fontSize: `${textFontSize}px`,
-                  lineHeight: 1,
-                }}
-              >
-                {rowsBelowCount > 0 ? (
-                  <>
-                    <Box component="span" aria-hidden="true">
-                      {"\u2193"}
-                    </Box>
-                    <Box component="span" sx={{ fontWeight: 600 }}>
-                      {`${rowsBelowCount.toLocaleString()} more below`}
-                    </Box>
-                  </>
-                ) : (
-                  "End of list"
-                )}
-              </Box>
-            ) : null}
           </Box>
         )}
-        {stripRows.length > 0 ? (
-          <Box
-            className="horizontal-bar-filter-selected-strip"
-            role="group"
-            aria-label={resolvedTitle ? `Selected values, ${resolvedTitle}` : "Selected values"}
-            sx={{
-              flex: "0 0 auto",
-              py: isCompactDensity ? 0.25 : 0.5,
-              borderTop: `1px solid ${theme.palette.divider}`,
-              borderBottom: `1px solid ${theme.palette.divider}`,
-            }}
-          >
-            <SelectedValueChips
-              ref={selectedScrollerRef}
-              rows={stripRows}
-              lineHeight={cardChipsLayout.lineHeight}
-              maxHeight={cardChipsLayout.maxHeight}
-              caption={hasHiddenChips ? `Selected (${stripRows.length}), scroll to see all` : "Selected"}
-              showCounts={false}
-              fontSize={textFontSize}
-              accentColor={barActiveColor}
-              focusColor={focusRing}
-              onRemove={isInteractive ? handleStripChipRemove : undefined}
-              onRemoveByKey={(label, event) => handleStripChipRemove(event, label)}
-            />
-          </Box>
-        ) : null}
         {sortedData.length > 0 ? (
           <Box
             className="horizontal-bar-filter-total"
@@ -1964,21 +1925,72 @@ function HorizontalBarFilter({
               color: "text.primary",
             }}
           >
-            <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1, fontWeight: 700 }}>
-              <span>Total</span>
+            {/* One line: how many values are out of view, then the total under the counts. */}
+            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, whiteSpace: "nowrap" }}>
+              {hasRowsOutOfView ? (
+                <Box
+                  component="span"
+                  className="horizontal-bar-filter-more-cue"
+                  sx={{ position: "relative", color: "text.secondary" }}
+                >
+                  {rowsBelowCount > 0 ? (
+                    <>
+                      <span aria-hidden="true">{"\u2193 "}</span>
+                      {`${rowsBelowCount.toLocaleString()} more`}
+                      <Box component="span" sx={visuallyHiddenStyles}>
+                        {" below"}
+                      </Box>
+                    </>
+                  ) : (
+                    "End of list"
+                  )}
+                </Box>
+              ) : null}
+              <Box component="span" sx={{ ml: "auto", fontWeight: 700 }}>
+                Total
+              </Box>
               <Box
                 component="span"
                 className="horizontal-bar-filter-total-count"
-                sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums" }}
+                sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
               >
                 {totalLabel}
               </Box>
             </Box>
             {totalExplanation ? (
-              <Box className="horizontal-bar-filter-total-explanation" sx={{ color: "text.secondary" }}>
+              <Box
+                className="horizontal-bar-filter-total-explanation"
+                sx={{ color: "text.secondary", fontSize: `${Math.max(10, textFontSize - 1)}px` }}
+              >
                 {totalExplanation}
               </Box>
             ) : null}
+          </Box>
+        ) : null}
+        {stripRows.length > 0 ? (
+          <Box
+            className="horizontal-bar-filter-selected-strip"
+            role="group"
+            aria-label={resolvedTitle ? `Selected values, ${resolvedTitle}` : "Selected values"}
+            sx={{
+              flex: "0 0 auto",
+              py: isCompactDensity ? 0.25 : 0.5,
+              borderTop: `1px solid ${theme.palette.divider}`,
+            }}
+          >
+            <SelectedValueChips
+              ref={selectedScrollerRef}
+              rows={stripRows}
+              lineHeight={cardChipsLayout.lineHeight}
+              maxHeight={cardChipsLayout.maxHeight}
+              caption={hasHiddenChips ? `Selected (${stripRows.length}), scroll to see all` : "Selected"}
+              showCounts={false}
+              fontSize={textFontSize}
+              accentColor={barActiveColor}
+              focusColor={focusRing}
+              onRemove={isInteractive ? handleStripChipRemove : undefined}
+              onRemoveByKey={(label, event) => handleStripChipRemove(event, label)}
+            />
           </Box>
         ) : null}
       </Box>

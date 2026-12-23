@@ -86,4 +86,23 @@ describe("DeepPhe summary shape", () => {
     expect(hover.biomarkers).toEqual([{ name: "Estrogen Receptor Status: Positive" }]);
     expect(hover.procedures).toEqual([{ name: "Physical Examination" }]);
   });
+
+  it("lists a value once in the hover summary when a cancer and its tumor both have it", () => {
+    const attributes = [
+      { name: "Test Results", values: [value("Hyperlipidemia", { historic: true, confidence: 64 })] },
+      { name: "Treatments", values: [value("Tamoxifen")] },
+      { name: "Stage", values: [value("II")] },
+    ];
+    const historicAndCurrent = { name: "Test Results", values: [value("Hyperlipidemia")] };
+    const cancer = { classUri: "BreastCarcinoma", attributes, tumors: [{ classUri: "Mass", attributes }] };
+    const repeated = { patient_id: "patient-4", cancers: [cancer, { ...cancer, attributes: [historicAndCurrent] }] };
+    const hover = buildPatientSummaryFromFilterSummary([{ json_text: JSON.stringify(repeated) }], "patient-4");
+
+    // Different flags are different findings.
+    expect(hover.activeFindings).toEqual([{ name: "Hyperlipidemia (historic)" }, { name: "Hyperlipidemia" }]);
+    expect(hover.treatments).toEqual([{ name: "Tamoxifen" }]);
+    expect(hover.staging).toEqual([{ name: "Stage: II" }]);
+    // Two cancers with the same name are two cancers.
+    expect(hover.activeDx).toHaveLength(2);
+  });
 });

@@ -1729,17 +1729,19 @@ function FiltersViewContent() {
       const contentNode = node?.querySelector?.(".filter-card-content");
       const contentScrollHeight = Number(contentNode?.scrollHeight);
       const chartViewportNode = node?.querySelector?.(".horizontal-bar-filter-chart-viewport");
-      // The "N more below" strip shares the list's room and goes away once the
-      // whole list fits, so it counts as list, not as card chrome.
-      const moreCueHeight = Number(node?.querySelector?.(".horizontal-bar-filter-more-cue")?.offsetHeight) || 0;
       // The strip of selected values comes and goes with the selection, so it is not chrome either.
       const selectedStripHeight =
         Number(node?.querySelector?.(".horizontal-bar-filter-selected-strip")?.offsetHeight) || 0;
       nextStripHeights[key] = selectedStripHeight;
       const chartViewportClientHeight =
-        Number(chartViewportNode?.clientHeight) + moreCueHeight + selectedStripHeight;
+        Number(chartViewportNode?.clientHeight) + selectedStripHeight;
       const chartSvgNode = node?.querySelector?.(".horizontal-bar-filter-svg");
-      const chartSvgHeight = Number(chartSvgNode?.getAttribute?.("height")) + selectedStripHeight;
+      // The natural sizes, not the drawn ones: a card that fills free space draws its rows a little
+      // taller or shorter, and sizing it from those would change its size again.
+      const chartSvgHeight =
+        Number(chartSvgNode?.getAttribute?.("data-natural-height") || chartSvgNode?.getAttribute?.("height")) +
+        selectedStripHeight;
+      const naturalRowHeight = Number(chartSvgNode?.getAttribute?.("data-natural-row-height")) || 0;
       const computedStyles = typeof window !== "undefined" ? window.getComputedStyle(node) : null;
       const chartHeightCapValue = String(
         computedStyles?.getPropertyValue?.("--filter-card-chart-height-cap") || ""
@@ -1796,14 +1798,10 @@ function FiltersViewContent() {
       if (desiredHeight > 0) {
         nextDesiredHeights[key] = desiredHeight;
       }
-      // Row geometry for whole-row snapping. Both rects move together when the
-      // chart is scrolled, so the offset between them is scroll-independent. A
-      // long list draws only the rows near its scroll position, so the first one
-      // drawn is not always the first in the list.
+      // Row geometry for whole-row snapping.
       const firstRowNode = chartSvgNode?.querySelector?.(".horizontal-bar-filter-row");
       const firstRowRect = firstRowNode?.getBoundingClientRect?.();
-      const firstRowIndex = Number(firstRowNode?.getAttribute?.("data-row-index")) || 0;
-      const svgRect = chartSvgNode?.getBoundingClientRect?.();
+      const firstRowOffset = Number(chartSvgNode?.getAttribute?.("data-first-row-offset")) || 0;
       // Measured only while the card is at its natural size: a stretched card
       // lays its content area out a little differently, so its chrome reads
       // slightly off. The natural-size reading is kept once taken.
@@ -1811,16 +1809,12 @@ function FiltersViewContent() {
       if (
         !isStretched &&
         firstRowRect &&
-        svgRect &&
         firstRowRect.height > 0 &&
         cardChromeHeight > 0
       ) {
         nextRowMetrics[key] = {
-          rowHeight: Math.round(firstRowRect.height * 100) / 100,
-          firstRowOffset: Math.max(
-            0,
-            Math.round((firstRowRect.top - svgRect.top - firstRowIndex * firstRowRect.height) * 100) / 100
-          ),
+          rowHeight: naturalRowHeight || Math.round(firstRowRect.height * 100) / 100,
+          firstRowOffset,
           chromeHeight: cardChromeHeight,
         };
       }
@@ -3166,9 +3160,8 @@ function FiltersViewContent() {
   const ROW_HEIGHT_ESTIMATE = isCompactDensity ? 20 : 30;
   // The card's button, the list's padding and border, and the total under it (one line, plus one
   // that says why it is not the number of patients).
-  const CARD_OVERHEAD_ESTIMATE = isCompactDensity ? 64 : 96;
-  // In a card that scrolls, the last of these rows is the "N more below" strip.
-  const FILTER_CARD_VISIBLE_ROW_TARGET = isCompactDensity ? 8 : 6;
+  const CARD_OVERHEAD_ESTIMATE = isCompactDensity ? 64 : 84;
+  const FILTER_CARD_VISIBLE_ROW_TARGET = isCompactDensity ? 8 : 7;
   const FILTER_CARD_HEIGHT_TOLERANCE_PX = 8;
   // Short and medium cards remain content-sized. Long cards show a useful
   // density-specific number of complete rows, then scroll inside the chart.
@@ -3369,7 +3362,11 @@ function FiltersViewContent() {
     const desiredCardHeightByClass = Object.fromEntries(
       classNames.map((className) => [
         className,
-        cardDesiredHeightByKey[getCardMeasureKey(getLayoutMeasureType(className), className)] || 0,
+        Math.max(
+          0,
+          (cardDesiredHeightByKey[getCardMeasureKey(getLayoutMeasureType(className), className)] || 0) -
+            (cardSelectedStripHeightByKey[getCardMeasureKey(getLayoutMeasureType(className), className)] || 0)
+        ),
       ])
     );
 
@@ -3705,7 +3702,8 @@ function FiltersViewContent() {
           ? resolvedSectionHeightCapPx
           : Math.min(resolvedSectionHeightCapPx, configuredCardHeightCapPx)
       );
-      const rawCardHeightOverride = Math.max(0, Number(cardHeightOverride) || 0);
+      const rawCardHeightOverride =
+        Number(cardHeightOverride) > 0 ? Number(cardHeightOverride) + selectedStripHeightPx : 0;
       const cardMarginBottom = Math.max(0, Number(cardMarginBottomByClass[className]) || 0);
       const rowCount = classChartData.length;
       const estimatedCardHeight = estimateCardHeight(
@@ -3741,9 +3739,9 @@ function FiltersViewContent() {
         desiredCardHeight > resolvedCardHeightCapPx + 0.5;
       // A card stretched into free space fills it exactly, so its bottom lines
       // up with the tallest column; the planner already bounds it by the card's
-      // own content. Snapping it to whole rows would leave it up to a row short
-      // (a partial last row is a fine scroll cue). Unstretched cards keep the
-      // whole-row snapping.
+      // own content. Its rows are drawn a little taller or shorter to end on a
+      // whole one (see computeListRowLayout). Unstretched cards are sized to
+      // whole rows instead.
       const requestedCardHeightOverride =
         rawCardHeightOverride > 0 && shouldStretchScrollableCard
           ? Math.max(resolvedCardHeightCapPx, rawCardHeightOverride)
@@ -4060,7 +4058,8 @@ function FiltersViewContent() {
           ? resolvedSectionHeightCapPx
           : Math.min(resolvedSectionHeightCapPx, configuredCardHeightCapPx)
       );
-      const rawCardHeightOverride = Math.max(0, Number(cardHeightOverride) || 0);
+      const rawCardHeightOverride =
+        Number(cardHeightOverride) > 0 ? Number(cardHeightOverride) + selectedStripHeightPx : 0;
       const cardMarginBottom = Math.max(0, Number(cardMarginBottomByClass[className]) || 0);
       const rowCount = classChartData.length;
       const estimatedCardHeight = estimateCardHeight(
@@ -4094,9 +4093,9 @@ function FiltersViewContent() {
         desiredCardHeight > resolvedCardHeightCapPx + 0.5;
       // A card stretched into free space fills it exactly, so its bottom lines
       // up with the tallest column; the planner already bounds it by the card's
-      // own content. Snapping it to whole rows would leave it up to a row short
-      // (a partial last row is a fine scroll cue). Unstretched cards keep the
-      // whole-row snapping.
+      // own content. Its rows are drawn a little taller or shorter to end on a
+      // whole one (see computeListRowLayout). Unstretched cards are sized to
+      // whole rows instead.
       const requestedCardHeightOverride =
         rawCardHeightOverride > 0 && shouldStretchScrollableCard
           ? Math.max(resolvedCardHeightCapPx, rawCardHeightOverride)
