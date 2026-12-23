@@ -37,7 +37,11 @@ export function describeCounts({ hasActiveFilters, selectedCount, totalCount }) 
   const toLabel = (value) => Math.max(0, Math.round(Number(value) || 0)).toLocaleString();
   const all = totalCount ? `all ${toLabel(totalCount)} patients` : "all patients";
   if (!hasActiveFilters) {
-    return [text("Each number is how many of "), strong(all), text(" have that value.")];
+    return [
+      text("The number at the end of each row is how many of the "),
+      strong(totalCount ? `${toLabel(totalCount)} patients` : "patients"),
+      text(" are in that group. Click a row's name to pick that group."),
+    ];
   }
   const isKnown = Number.isFinite(selectedCount);
   const isOne = isKnown && Math.round(selectedCount) === 1;
@@ -45,9 +49,9 @@ export function describeCounts({ hasActiveFilters, selectedCount, totalCount }) 
     strong(`${isKnown ? toLabel(selectedCount) : "…"} ${isOne ? "patient" : "patients"}`),
     text(` ${isOne ? "matches" : "match"} your filters. `),
     strong("First number:"),
-    text(" how many of them have the value. "),
+    text(" how many of them are in that group. "),
     strong("Second number:"),
-    text(` how many of ${all} do. Only one number? Both are the same.`),
+    text(` how many of ${all} are. Only one number? Both are the same.`),
   ];
 }
 

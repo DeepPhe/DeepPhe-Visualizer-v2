@@ -26,10 +26,15 @@ function render(element) {
 
 describe("FiltersToolbar count meaning", () => {
   const TWO_NUMBERS =
-    "First number: how many of them have the value. Second number: how many of all 500 patients do. " +
+    "First number: how many of them are in that group. Second number: how many of all 500 patients are. " +
     "Only one number? Both are the same.";
   it.each([
-    ["no filter", { hasActiveFilters: false }, "Each number is how many of all 500 patients have that value."],
+    [
+      "no filter",
+      { hasActiveFilters: false },
+      "The number at the end of each row is how many of the 500 patients are in that group. " +
+        "Click a row's name to pick that group.",
+    ],
     ["filters", { hasActiveFilters: true, selectedPatientCount: 24 }, `24 patients match your filters. ${TWO_NUMBERS}`],
     ["one match", { hasActiveFilters: true, selectedPatientCount: 1 }, `1 patient matches your filters. ${TWO_NUMBERS}`],
     ["no match", { hasActiveFilters: true, selectedPatientCount: 0 }, `0 patients match your filters. ${TWO_NUMBERS}`],
