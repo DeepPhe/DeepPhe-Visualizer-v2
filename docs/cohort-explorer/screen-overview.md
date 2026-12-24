@@ -80,8 +80,6 @@ DeepPhe gives some findings to a cancer and some to one of its tumors, and the t
 
 The ER, PR and HER2 status cards show DeepPhe's result (Positive, Negative) for each patient, and "No value" when DeepPhe gave a status without a result.
 
-The HER2 IHC Score card (0, 1+, 2+, 3+) reads the IHC score words DeepPhe matched in its HER2 Test Results. A patient whose notes give more than one score counts in each of those bars. A patient with no score word isn't on the card.
-
 ## Selected Patients drawer
 
 The drawer appears when a result is available. It starts as a slim bar with the count and your filters; click the bar to open it. You can also maximize it, and switch between the cohort table and any open **patient tabs**. Press **Escape** to leave the maximized state or fold an open drawer. See [Selected Patients drawer](selected-patients.md).

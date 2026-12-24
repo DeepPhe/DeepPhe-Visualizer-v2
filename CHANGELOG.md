@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listed once, and a patient who has it in either list is counted once (#78, #79)
 - **Cancer card**: lists the diagnoses from OMOP, the ones DeepPhe found in the notes, or both, with
   each value's source marked. It replaces the Neoplasm card (#84)
+- **Filter page**: the HER2 IHC Score card (0, 1+, 2+, 3+) is gone. DeepPhe has no attribute of that
+  name: the card was made from the values of its HER2 Test Results. The HER2/Neu Status and Test
+  Results cards are unchanged (#61)
 - The three combined cards need a matching dphe-data-api; with an older one the cards stay separate
 - **Filter page**: a **Sort** box in the toolbar sorts the values in every card, alphabetically or by
   count, and reverses the order. Your browser remembers it. A card can still be sorted on its own in
