@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dashed outlines (#48, #52)
 - **Document Viewer**: the confidence filter always works by concept, so all mentions of a concept are
   highlighted or none are. The **By Mention** option is gone, and the chart counts concepts (#86)
+- **Document Viewer**: each family of concept groups has one color that is easy to tell from the others,
+  also for color-blind readers. It is the same in the text, the concept list, the Group Filter and the
+  chart. The legend shows each color once with the names of its groups, and a thin line separates
+  touching mentions of two groups that share a color (#19)
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
   same color as others. Every finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
@@ -256,7 +260,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Responsive layout improvements for smaller screens across the patient view
 - Faster filter counting and patient-detail loading
 - **Document Viewer**: negated text has a red ⊘ instead of a small °, on every piece a negated
-  mention covers; highlight, chip and legend colors are lighter, as in the original viewer
+  mention covers
 - **Document Viewer**: the confidence level moves in 1% steps; concepts are
   listed by family; a red ⊘ marks negated concepts; text of a switched-off group turns grey
   instead of losing its highlight; overlapping mentions take the color of the concept with
