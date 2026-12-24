@@ -1,7 +1,10 @@
+import { HIDDEN_FILTER_CONCEPT_TYPES } from "../../constants/hiddenFilterConcepts";
 import {
   FILTER_ENTRY_BY_TYPE_CLASS,
+  FILTER_SETS,
   getFilterSetsForType,
   getOrderedClassesByType,
+  resolveFilterSetsForAttributesAndConcepts,
   resolveFilterSetsWithExtras,
 } from "../filterSets";
 
@@ -10,40 +13,36 @@ describe("filterSets", () => {
     expect(getOrderedClassesByType("omop")).toEqual([
       "AGE_AT_DX",
       "RACE",
-      "GENDER",
       "ETHNICITY",
+      "GENDER",
       "CANCER",
     ]);
 
     expect(getOrderedClassesByType("attributes")).toEqual([
       "Location",
       "Topography, major",
-      "Organ System",
-      "Histology",
-      "Tissue",
-      "Mass",
       "Topography, minor",
+      "Histology",
+      "Laterality",
       "Quadrant",
       "Clockface",
-      "Laterality",
-      "Side",
-      "Spatial Qualifier",
+      "Tissue",
       "Stage",
-      "Disease Stage Qualifier",
       "T Stage",
       "N Stage",
       "M Stage",
+      "Behavior",
       "Lymph Involvement",
       "Metastatic Site",
-      "Behavior",
       "Grade",
       "Grade_Numeric",
       "Grade_Differentiated",
       "Grade_Tiered",
       "Grade_Gleason",
-      "Test Results",
+      "Course",
+      "Comorbidities",
+      "Performance Status",
       "HER2/Neu Status",
-      "HER2 IHC Score",
       "Estrogen Receptor Status",
       "Progesterone Receptor Status",
       "Receptor Status",
@@ -51,9 +50,6 @@ describe("filterSets", () => {
       "Breast Cancer Type 1 Susceptibility Protein",
       "Breast Cancer Type 2 Susceptibility Protein",
       "Genes",
-      "Performance Status",
-      "Course",
-      "Comorbidities",
       "Treatments",
       "Procedures",
       "Diagnostic Procedures",
@@ -61,6 +57,7 @@ describe("filterSets", () => {
       "Therapeutic Procedures/Surgery",
       "Therapeutic Procedures",
       "Surgery",
+      "Test Results",
     ]);
   });
 
@@ -71,8 +68,8 @@ describe("filterSets", () => {
     );
 
     expect(resolvedSets.map((set) => set.label)).toEqual([
-      "Staging & Disease Extent",
-      "Pathology & Grade",
+      "Staging and Disease Extent",
+      "Pathology and Grade",
       "Uncategorized",
     ]);
     expect(resolvedSets[0].filters.map((filter) => filter.key)).toEqual(["T Stage", "Behavior"]);
@@ -84,27 +81,48 @@ describe("filterSets", () => {
     const resolvedSets = resolveFilterSetsWithExtras(["grade numeric", "n stage"], "attributes");
 
     expect(resolvedSets.map((set) => set.label)).toEqual([
-      "Staging & Disease Extent",
-      "Pathology & Grade",
+      "Staging and Disease Extent",
+      "Pathology and Grade",
     ]);
     expect(resolvedSets[0].filters.map((filter) => filter.key)).toEqual(["n stage"]);
     expect(resolvedSets[1].filters.map((filter) => filter.key)).toEqual(["grade numeric"]);
   });
 
-  it("maps topography classes with comma delimiters into primary-site and tumor-anatomy", () => {
-    const resolvedSets = resolveFilterSetsWithExtras(
-      ["Topography, major", "Topography, minor"],
-      "attributes"
-    );
+  it("matches topography classes, which have a comma in their name", () => {
+    const resolvedSets = resolveFilterSetsWithExtras(["Topography, minor", "Topography, major"], "attributes");
 
-    expect(resolvedSets.map((set) => set.label)).toEqual([
-      "Cancer Type & Primary Site",
-      "Tumor Anatomy",
+    expect(resolvedSets.map((set) => set.label)).toEqual(["Cancer Major Attributes"]);
+    expect(resolvedSets[0].filters.map((filter) => filter.key)).toEqual(["Topography, major", "Topography, minor"]);
+  });
+
+  it("leaves out the hidden concept types, but not the attributes of the same name", () => {
+    const resolvedSets = resolveFilterSetsForAttributesAndConcepts({
+      attributes: ["Tissue", "Behavior"],
+      concepts: [...HIDDEN_FILTER_CONCEPT_TYPES, "body part", "Finding", "Novel Type"],
+    });
+
+    expect(
+      resolvedSets.map((set) => [set.label, set.filters.map((filter) => `${filter.type}:${filter.key}`)])
+    ).toEqual([
+      ["Tumor Attributes", ["attributes:Tissue"]],
+      ["Staging and Disease Extent", ["attributes:Behavior"]],
+      ["Possible Comorbidities", ["concepts:Finding"]],
+      ["Uncategorized Concepts", ["concepts:Novel Type"]],
     ]);
-    expect(resolvedSets[0].filters.map((filter) => filter.key)).toEqual([
-      "Topography, major",
+  });
+
+  it("puts Possible Comorbidities last of the named sections", () => {
+    expect(FILTER_SETS.map((set) => set.label)).toEqual([
+      "Demographics",
+      "Cancer Major Attributes",
+      "Tumor Attributes",
+      "Staging and Disease Extent",
+      "Pathology and Grade",
+      "Clinical Status",
+      "Biomarkers",
+      "Treatments and Interventions",
+      "Possible Comorbidities",
     ]);
-    expect(resolvedSets[1].filters.map((filter) => filter.key)).toEqual(["Topography, minor"]);
   });
 
   it("provides a flat lookup map keyed by type:class", () => {
@@ -136,7 +154,7 @@ describe("filterSets", () => {
       "attributes"
     );
 
-    expect(resolvedSets.map((set) => set.label)).toEqual(["Staging & Disease Extent", "Uncategorized"]);
+    expect(resolvedSets.map((set) => set.label)).toEqual(["Staging and Disease Extent", "Uncategorized"]);
     expect(resolvedSets[0].filters[0]).toMatchObject({
       key: "lymph involvement",
     });

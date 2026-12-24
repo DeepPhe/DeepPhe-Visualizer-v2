@@ -32,7 +32,7 @@ Start with the Cohort Explorer at its unfiltered state. If you have been clickin
 
 Scroll from the top of the page to the bottom without selecting anything.
 
-**What you see.** Filter cards grouped into sections: Patient, Cancer Type & Primary Site, Tumor Anatomy, Staging & Disease Extent, Pathology & Grade, Molecular Markers & Biomarkers, Clinical Status, and Treatment & Interventions. Every value on every card is a clinical concept that natural-language processing pulled out of note text.
+**What you see.** Filter cards grouped into sections: Demographics, Cancer Major Attributes, Tumor Attributes, Staging and Disease Extent, Pathology and Grade, Clinical Status, Biomarkers, Treatments and Interventions, and Possible Comorbidities. Every value on every card is a clinical concept that natural-language processing pulled out of note text.
 
 **Why this matters.** Nothing on this screen was typed into a registry field by a human abstractor. The breadth is the point: staging, biomarkers, treatments, and findings are all queryable at once because they were all extracted from the same notes. That is what makes the next step possible.
 
@@ -40,7 +40,7 @@ Scroll from the top of the page to the bottom without selecting anything.
 
 ## Step 2 — Narrow to a clinically meaningful group
 
-In **Staging & Disease Extent**, on the **Stage (Cancer)** card, select `Stage IV`.
+In **Staging and Disease Extent**, on the **Stage (Cancer)** card, select `Stage IV`.
 
 **What you see.** Three things change at once:
 

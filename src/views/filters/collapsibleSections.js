@@ -1,76 +1,41 @@
 // Collapsible sections of the filter page.
 //
-// A section is one filter set (the heading plus its cards). A set that mixes concept cards with
-// other cards (most do) has a second, smaller collapsible part: its concept group, id
-// `<set id>#concepts`. A set that holds only concept cards is a single section of its own.
-//
-// Default rule: concept cards are collapsed; everything else (demographics/omop, cancers,
-// attributes) is open. The user's choices are kept per browser in localStorage.
+// A section is one filter set: the heading plus its cards. Every section starts open, except the ones
+// configured otherwise (concept types that no section names). The user's choices are kept per browser
+// in localStorage.
 
 export const COLLAPSED_SECTIONS_STORAGE_KEY = "dphe.filters.collapsedSections.v1";
 
 export const SECTION_COLUMNS_STORAGE_KEY = "dphe.filters.sectionColumns.v1";
 
-const CONCEPT_GROUP_SUFFIX = "#concepts";
-
-export const getConceptGroupId = (setId) => `${setId}${CONCEPT_GROUP_SUFFIX}`;
-
 export const getCardKey = (type, className) => `${type}:${className}`;
-
-const isConceptFilter = (filter) => String(filter?.type || "").toLowerCase() === "concepts";
 
 /**
  * Builds the list of collapsible sections from the resolved filter sets (omop sets and
  * attribute/concept sets together). Sets with the same id are one section on the page (the
  * cohort-overview attribute set is drawn inside its omop sibling), so their cards are merged.
  *
- * Each section is `{ id, kind: "set" | "concepts", parentId, defaultCollapsed, cardKeys }`.
+ * Each section is `{ id, defaultCollapsed, cardKeys }`.
  * @param {Array<{ id: string, defaultExpanded?: boolean, filters?: Array<{ key: string, type: string }> }>} filterSets
  */
 export function buildCollapsibleSections(filterSets) {
-  const cardsBySetId = new Map();
-  const defaultExpandedBySetId = new Map();
+  const sectionById = new Map();
   (Array.isArray(filterSets) ? filterSets : []).forEach((filterSet) => {
-    const setId = String(filterSet?.id || "");
-    if (!setId) {
+    const id = String(filterSet?.id || "");
+    const cardKeys = (filterSet?.filters || []).map((filter) =>
+      getCardKey(String(filter.type || "").toLowerCase(), filter.key)
+    );
+    if (!id || cardKeys.length === 0) {
       return;
     }
-    if (!cardsBySetId.has(setId)) {
-      cardsBySetId.set(setId, []);
-      defaultExpandedBySetId.set(setId, filterSet.defaultExpanded !== false);
-    }
-    const cards = cardsBySetId.get(setId);
-    (filterSet.filters || []).forEach((filter) => {
-      cards.push({ key: getCardKey(String(filter.type || "").toLowerCase(), filter.key), isConcept: isConceptFilter(filter) });
-    });
-  });
-
-  const sections = [];
-  cardsBySetId.forEach((cards, setId) => {
-    if (cards.length === 0) {
+    const section = sectionById.get(id);
+    if (section) {
+      section.cardKeys.push(...cardKeys);
       return;
     }
-    const conceptCards = cards.filter((card) => card.isConcept);
-    const hasOnlyConcepts = conceptCards.length === cards.length;
-    sections.push({
-      id: setId,
-      kind: "set",
-      parentId: null,
-      // A set that is nothing but concept cards is itself a concept section.
-      defaultCollapsed: hasOnlyConcepts || defaultExpandedBySetId.get(setId) === false,
-      cardKeys: cards.map((card) => card.key),
-    });
-    if (conceptCards.length > 0 && !hasOnlyConcepts) {
-      sections.push({
-        id: getConceptGroupId(setId),
-        kind: "concepts",
-        parentId: setId,
-        defaultCollapsed: true,
-        cardKeys: conceptCards.map((card) => card.key),
-      });
-    }
+    sectionById.set(id, { id, defaultCollapsed: filterSet.defaultExpanded === false, cardKeys });
   });
-  return sections;
+  return [...sectionById.values()];
 }
 
 const getLocalStorage = (storage) => {
@@ -178,22 +143,4 @@ export function getHiddenCardKeys(sections, collapsedSectionIds) {
     }
   });
   return hidden;
-}
-
-/**
- * What to draw for one filter set given the collapse state.
- *  - `isSetCollapsed`: draw the heading only.
- *  - `mainFilters`: the set's cards; its concept cards are not among them unless it has nothing else.
- *  - `conceptFilters`: the concept cards of a mixed set, drawn below the others, unless
- *    `isConceptGroupCollapsed`.
- */
-export function getSectionDrawState(setId, filters, collapsedSectionIds) {
-  const conceptFilters = filters.filter(isConceptFilter);
-  const isMixed = conceptFilters.length > 0 && conceptFilters.length < filters.length;
-  return {
-    isSetCollapsed: collapsedSectionIds.has(setId),
-    isConceptGroupCollapsed: collapsedSectionIds.has(getConceptGroupId(setId)),
-    mainFilters: isMixed ? filters.filter((filter) => !isConceptFilter(filter)) : filters,
-    conceptFilters: isMixed ? conceptFilters : [],
-  };
 }
