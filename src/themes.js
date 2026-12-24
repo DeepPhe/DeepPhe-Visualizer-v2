@@ -664,13 +664,13 @@ const govukTheme = createTheme({
       negatedRelation: STANDARD.dangerText,
       relevantRing: STANDARD.gold,
       episodeColors: Object.freeze({
-        // Same hues as EPISODE_COLORS, for a light background.
-        "Medical Decision-making": "#22660F",
-        "Pre-diagnostic": "#21529F",
-        Unknown: "#7C8791",
-        Diagnostic: "#F05C1C",
-        Treatment: "#9943DD",
-        "Follow-up": "#911D65",
+        // Same hues as EPISODE_COLORS, for a light background; also from ColorBrewer.
+        "Pre-diagnostic": "#08306B",
+        Diagnostic: "#D94801",
+        "Medical Decision-making": "#35978F",
+        Treatment: "#984EA3",
+        "Follow-up": "#A50F15",
+        Unknown: "#252525",
       }),
     }),
 

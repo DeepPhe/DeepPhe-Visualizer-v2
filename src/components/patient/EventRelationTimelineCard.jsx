@@ -58,6 +58,7 @@ import {
   resolveTicks,
 } from "../../utils/patientView/timelineChartLayout";
 import {
+  computeOverviewStripLayout,
   describeViewportRange,
   formatHandleDate,
   getMinimumWindowRatio,
@@ -67,7 +68,11 @@ import { clientXToSvgX } from "../../hooks/useTimelineViewport";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
 import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
-import { TIMELINE_CONTENT_PADDING_X, TIMELINE_PLOT_INSET } from "../../constants/timelineFrame";
+import {
+  COMPACT_TIMELINE_WIDTH,
+  TIMELINE_CONTENT_PADDING_X,
+  TIMELINE_PLOT_INSET,
+} from "../../constants/timelineFrame";
 import { PATIENT_VIEW_TYPE, getTimelineTypeScale } from "../../constants/patientViewTypography";
 import {
   SECTION_HEADER_SX,
@@ -78,6 +83,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import TimelineAxis from "./timeline/TimelineAxis";
 import TimelineLinkButton from "./timeline/TimelineLinkButton";
 import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
+import TimelineSliderLink from "./timeline/TimelineSliderLink";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
 import { describeRelationBars } from "../../constants/uiExplanations";
 
@@ -961,7 +967,8 @@ export default function EventRelationTimelineCard({
   const headerControls = showHeaderTools ? (
     <>
       {zoomControls}
-      {canToggleLink ? (
+      {/* The button's place is beside the date slider. With no chart there is no slider. */}
+      {canToggleLink && visibleSpans.length === 0 ? (
         <TimelineLinkButton
           isLinked={isLinked}
           onToggle={toggleLink}
@@ -1013,6 +1020,21 @@ export default function EventRelationTimelineCard({
         </Button>
       ) : null}
     </>
+  ) : null;
+
+  const overviewLayout = computeOverviewStripLayout({ rowCount: overviewRows.length });
+  // Below this width there is no room beside the strip, as on the document timeline.
+  const isCompact = dimensions.containerWidth < COMPACT_TIMELINE_WIDTH;
+  const sliderLink = canToggleLink ? (
+    <TimelineSliderLink
+      isLinked={isLinked}
+      onToggle={toggleLink}
+      testId="event-timeline-link"
+      compact={isCompact}
+      plotLeft={dimensions.marginLeft}
+      stripTop={dimensions.overviewTop - dimensions.viewBoxTop}
+      stripBandCenter={overviewLayout.bandTop + overviewLayout.bandHeight / 2}
+    />
   ) : null;
 
   return (
@@ -1147,6 +1169,7 @@ export default function EventRelationTimelineCard({
                       </Alert>
                     ) : (
                       <>
+                    <Box sx={{ position: "relative" }}>
                     {/* ---- main timeline svg ---- */}
                     <Box
                       component="svg"
@@ -1519,6 +1542,8 @@ export default function EventRelationTimelineCard({
                           className="overview-x-axis"
                         />
                       </g>
+                    </Box>
+                    {sliderLink}
                     </Box>
 
                     <Typography

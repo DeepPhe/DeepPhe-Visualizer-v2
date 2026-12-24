@@ -122,4 +122,58 @@ describe("stacked lanes in the chart model", () => {
     expect(m.rows[1].top).toBe(m.rows[0].top + m.rows[0].height);
     expect(m.dimensions.svgHeight).toBe(flat.dimensions.svgHeight + stackSpacing);
   });
+
+  it("stacks per lane: documents of different types on one date don't make lanes taller", () => {
+    const m = model([
+      ["a", "Progress Note", "2020-01-01"],
+      ["b", "Radiology Report", "2020-01-01"],
+      ["c", "Radiology Report", "2021-01-01"],
+    ]);
+    expect(m.rows.map((r) => r.height)).toEqual([m.dimensions.rowHeight, m.dimensions.rowHeight]);
+    expect(m.points.every((point) => point.stackCount === 1)).toBe(true);
+  });
+});
+
+describe("episodes in the chart model", () => {
+  const report = (id, episode, date) => ({ id, type: "Note", episode, date });
+  const ORDER = [
+    "Pre-diagnostic",
+    "Diagnostic",
+    "Medical Decision-making",
+    "Treatment",
+    "Follow-up",
+    "Unknown",
+  ];
+  const counts = (m) => m.episodes.map(({ label, count }) => `${label} (${count})`);
+
+  it("lists every episode in the order of care, with 0 for those without documents (#87, #88)", () => {
+    const m = buildTimelineChartModel({
+      reportData: [report("a", "unknown", "2020-03-01"), report("b", "Diagnostic", "2020-01-01")],
+      episodeCounts: { unknown: 1, diagnostic: 1 },
+    });
+    expect(m.episodes.map(({ label }) => label)).toEqual(ORDER);
+    expect(m.episodes.map(({ count }) => count)).toEqual([0, 1, 0, 0, 0, 1]);
+  });
+
+  it("keeps an episode outside the list, once, with its document and date", () => {
+    const m = buildTimelineChartModel({
+      reportData: [report("a", "Surveillance", "2020-03-01"), report("b", "Treatment", "2020-01-01")],
+      // The count keys arrive in lower case.
+      episodeCounts: { surveillance: 1, treatment: 1 },
+    });
+    expect(counts(m)).toEqual([
+      "Pre-diagnostic (0)",
+      "Diagnostic (0)",
+      "Medical Decision-making (0)",
+      "Treatment (1)",
+      "Follow-up (0)",
+      "Unknown (0)",
+      "Surveillance (1)",
+    ]);
+    // Documents stay in date order, whatever their episode.
+    expect(m.points.map(({ id, episodeLabel, dateLabel }) => [id, episodeLabel, dateLabel])).toEqual([
+      ["b", "Treatment", "Jan 1, 2020"],
+      ["a", "Surveillance", "Mar 1, 2020"],
+    ]);
+  });
 });
