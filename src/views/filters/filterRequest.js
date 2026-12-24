@@ -95,13 +95,43 @@ export function buildActiveFilters({
   return [...omopFilters, ...attributeFilters, ...conceptFilters];
 }
 
-export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecileInstanceMap, rollupInstanceMapByClass }) {
+// A combined card's filter as the API takes it: one filter per source, any of which may match.
+function toMergedRequestFilter(filter, sources) {
+  const instances = normalizeFilterInstances(filter.instances);
+  const prefixes = sources.map((source) => source.valuePrefix).filter(Boolean);
+  const parts = sources
+    .map(({ type, className, valuePrefix }) => ({
+      type,
+      class: className,
+      instances: valuePrefix
+        ? instances.filter((value) => value.startsWith(valuePrefix)).map((value) => value.slice(valuePrefix.length))
+        : instances.filter((value) => !prefixes.some((prefix) => value.startsWith(prefix))),
+    }))
+    .filter((part) => part.instances.length > 0);
+  return parts.length === 1 ? parts[0] : { anyOf: parts };
+}
+
+/** The filters a request filter matches any of: itself, or the parts of a combined card's filter. */
+export const getFilterParts = (filter) => (Array.isArray(filter?.anyOf) ? filter.anyOf : [filter]);
+
+export function resolveRequestFilters({
+  filters,
+  ageAtDxSelectionMode,
+  ageDecileInstanceMap,
+  rollupInstanceMapByClass,
+  mergedSourcesByCardKey,
+}) {
   if (!Array.isArray(filters)) {
     return [];
   }
 
   return filters
     .map((filter) => {
+      const mergedSources = mergedSourcesByCardKey?.[getFilterClassKey(filter?.type, filter?.class)];
+      if (mergedSources) {
+        return toMergedRequestFilter(filter, mergedSources);
+      }
+
       const normalizedFilterType = String(filter?.type || "").toLowerCase();
       const isAgeAtDxFilter = normalizedFilterType === "omop" && normalizeClassName(filter?.class) === AGE_AT_DX_CLASS;
       const isAttributeRollupFilter = normalizedFilterType === "attributes" && isAttributeRollupClass(filter?.class);
@@ -157,7 +187,7 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
         instances: expandedInstances,
       };
     })
-    .filter((filter) => filter.instances.length > 0);
+    .filter((filter) => getFilterParts(filter).some((part) => part.instances.length > 0));
 }
 
 // Shared by every class with nothing selected, so a class whose selection is still empty keeps the same

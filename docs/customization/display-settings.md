@@ -45,4 +45,4 @@ Choose **Standard**, **Obsidian**, or **Vapor** from the **Theme** menu, or open
 
 ## What is remembered
 
-Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, **bar length**, and **sort**.
+Your browser stores most of these settings between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, **bar length**, **sort**, whether the **example card** is shown, and the **source** chosen on the [Cancer card](../cohort-explorer/screen-overview.md#the-cancer-card).

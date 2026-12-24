@@ -58,7 +58,7 @@ Open the **Genes (Cancer)** card's Details dialog and search for `ERBB` (the gen
 
 ## Step 3 — Notice what is *not* there
 
-Now look at the **HER2/Neu Status (Tumor)** card in the same **Molecular Markers & Biomarkers** section.
+Now look at the **HER2/Neu Status (Tumor)** card in the same **Biomarkers** section.
 
 ![The HER2/Neu Status card, with Positive at 40 of 73, Negative at 0 of 201, and a total of 40 of 277](../assets/screenshots/end-user/therapy-her2-gap.png)
 

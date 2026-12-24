@@ -6,6 +6,9 @@ import { FILTER_ENTRY_BY_TYPE_CLASS } from "../filterSets";
 import { FILTER_SORT_MODES } from "../../hooks/useFilterPagePreferences";
 import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../constants/attributeValues";
 
+// Starts the values DeepPhe found, on a card that lists them beside OMOP's (see mergedCards.js).
+export const NLP_VALUE_PREFIX = "nlp:";
+
 // Stable empty array so a class with no configured custom sort order always
 // returns the same reference, keeping memoized chart props referentially stable.
 const EMPTY_ARRAY = Object.freeze([]);
@@ -244,6 +247,9 @@ export function toDisplayInstanceValue(type, className, value) {
   }
   if (!rawValue) {
     return "";
+  }
+  if (normalizedType === "omop" && rawValue.startsWith(NLP_VALUE_PREFIX)) {
+    return `NLP: ${toDisplayInstanceValue("concepts", "Neoplasm", rawValue.slice(NLP_VALUE_PREFIX.length))}`;
   }
 
   const source =
