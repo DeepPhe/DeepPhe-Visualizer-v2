@@ -17,6 +17,10 @@ Click a selected value again to remove it.
 
 Values chosen within a single card are **alternatives**. Selecting both `Stage II` and `Stage III` includes patients matching **either** stage.
 
+## Patients without a value
+
+Select **Not documented** at the end of a card to choose the patients who have [none of its values](screen-overview.md#not-documented). It combines like any other value. `Stage II` and **Not documented** together include patients with stage II and patients with no stage. With a selection in another card, a patient must match both.
+
 ## Different cards mean AND
 
 Selections in different cards combine to **narrow** the cohort. For example:

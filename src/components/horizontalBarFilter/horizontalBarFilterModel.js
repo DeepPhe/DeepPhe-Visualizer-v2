@@ -133,6 +133,10 @@ function compareWithCustomSortOrder(leftRow, rightRow, sortMode, customSortIndex
 }
 
 export function compareRowsBySortMode(leftRow, rightRow, sortMode, customSortIndexMap = null) {
+  // The patients without a value come last in every sort order.
+  if (Boolean(leftRow.isNotDocumented) !== Boolean(rightRow.isNotDocumented)) {
+    return leftRow.isNotDocumented ? 1 : -1;
+  }
   // Rows of different sources stay apart in every sort order.
   if ((leftRow.groupRank || 0) !== (rightRow.groupRank || 0)) {
     return (leftRow.groupRank || 0) - (rightRow.groupRank || 0);
@@ -432,14 +436,15 @@ export function countRowsInView({ rowCount, listHeight, rowHeight, verticalPaddi
 /**
  * The sums of the card's counts: every patient with each value (`total`) and, with a
  * filter on, the selected ones (`included`, undefined until every row's count is in).
- * The values under an expanded group are already part of the group's own count.
+ * The values under an expanded group are already part of the group's own count, and the patients
+ * without a value are not part of any.
  */
 export function sumRowCounts(rows) {
   let total = 0;
   let included = 0;
   let hasIncluded = rows.length > 0;
   rows.forEach((row) => {
-    if (row.isChild) {
+    if (row.isChild || row.isNotDocumented) {
       return;
     }
     total += row.value;
@@ -492,6 +497,8 @@ export function normalizeChartData(data) {
         isChild: Boolean(item?._isChild),
         isExpandedParent: Boolean(item?._isExpandedParent),
         groupRank: Number(item?.groupRank) || 0,
+        isNotDocumented: Boolean(item?.isNotDocumented),
+        explanation: String(item?.explanation || ""),
       };
     })
     .filter((item) => item.label.length > 0);

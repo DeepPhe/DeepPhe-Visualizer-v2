@@ -76,7 +76,13 @@ const SelectedValueChips = forwardRef(function SelectedValueChips(
             aria-pressed="true"
             aria-label={
               hasCount(row)
-                ? `${describeFilterRowCount(row.displayLabel, row.value, row.includedValue)} Selected.`
+                ? `${describeFilterRowCount(
+                    row.displayLabel,
+                    row.value,
+                    row.includedValue,
+                    undefined,
+                    row.isNotDocumented
+                  )} Selected.`
                 : `${row.displayLabel}. Selected.`
             }
             disabled={!onRemove}
@@ -155,6 +161,7 @@ SelectedValueChips.propTypes = {
       displayLabel: PropTypes.string.isRequired,
       value: PropTypes.number,
       includedValue: PropTypes.number,
+      isNotDocumented: PropTypes.bool,
     })
   ).isRequired,
   lineHeight: PropTypes.number.isRequired,

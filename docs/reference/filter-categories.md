@@ -28,4 +28,6 @@ A finding that DeepPhe gives to both cancers and tumors, such as Grade or Latera
 
 Clinical Course of Disease, Test Results and Cancer each [combine two lists](../cohort-explorer/screen-overview.md#combined-cards). This needs a matching version of dphe-data-api; with an older one the lists have separate cards.
 
+The [Not documented](../cohort-explorer/screen-overview.md#not-documented) row at the end of a card needs a matching version of dphe-data-api too. With an older one the cards don't have it.
+
 Some cards combine detailed source values into clinically useful parent groups. Expand a grouped value when you need its more specific children.

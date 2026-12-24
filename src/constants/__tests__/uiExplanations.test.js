@@ -41,6 +41,20 @@ describe("uiExplanations", () => {
     expect(DISABLED_FILTER_ROW_EXPLANATION).toBe("Unavailable: no patients with this value match the other filters.");
   });
 
+  it("does not call the patients of the Not documented row patients with a value", () => {
+    expect(describeFilterRowCount("Not documented", 107, undefined, undefined, true)).toBe(
+      "Not documented: 107 patients with no value documented."
+    );
+    expect(describeFilterRowCount("Not documented", 107, 50, undefined, true)).toBe(
+      "Not documented: 50 of the 107 patients with no value documented are in the current selection."
+    );
+    // The row decides, even if every patient seems to have a value.
+    const explain = (total) =>
+      describeCardTotal({ total, patientCount: 5, patientsWithValue: 5, notDocumentedCount: "1 of 2" });
+    expect(explain(9)).toBe("1 of 2 not documented, some have more than one");
+    expect(explain(5)).toBe("1 of 2 not documented");
+  });
+
   it("explains a card's total only when it is not the number of patients", () => {
     const explain = (total, patientsWithValue) => describeCardTotal({ total, patientCount: 400, patientsWithValue });
     expect(explain(400, 400)).toBeNull();
