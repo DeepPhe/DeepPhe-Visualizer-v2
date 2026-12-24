@@ -60,8 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Filter cards**: when you move to a value with the keyboard, its full label appears above the row
   instead of in the corner of the page
-- **Tooltips**: the text size buttons in the Accessibility menu and the arrow that opens a row of the
-  Selected Patients table now show their names on hover and keyboard focus (#18)
+- **Tooltips**: the text size buttons in the Accessibility menu, and in the Selected Patients table the
+  arrow that opens a row and the buttons that size a column, now show their names on hover and
+  keyboard focus (#18)
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and
   compact filter rows are large enough to click; concept highlights have an edge of 3:1 or better;
   long cards and long patient summaries can be scrolled from the keyboard, and keep the focus; and

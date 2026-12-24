@@ -97,6 +97,19 @@ describe("PatientGrid accessibility", () => {
     unmount();
   });
 
+  it("names the column width buttons in a tooltip", async () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    click(container.querySelector('button[aria-haspopup="dialog"]'));
+    const wider = document.querySelector('button[aria-label="Wider Patient ID column"]');
+    act(() => wider.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Wider Patient ID column")
+    );
+    unmount();
+  });
+
   it("names the row chevron in a tooltip, and a click on it toggles the row only once", async () => {
     const { container, unmount } = renderComponent(
       <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
