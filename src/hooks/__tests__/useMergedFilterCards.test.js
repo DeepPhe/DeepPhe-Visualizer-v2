@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-unnecessary-act */
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { useMergedFilterCards } from "../useMergedFilterCards";
