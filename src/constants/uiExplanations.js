@@ -113,6 +113,30 @@ export function describeRelationBars(relationCount, barCount, totalCount) {
   return `${relations} on ${bars}: relations in the same row with the same start and end dates share a bar`;
 }
 
+/** The Document Viewer's Confidence Filter tab. */
+export const CONFIDENCE_FILTER_HELP_LABEL = "Confidence filter help";
+export const CONFIDENCE_FILTER_HELP =
+  "The filter works by concept. The chart counts each concept in the note once, at the concept's own confidence (the highest confidence of its mentions when it has none). When a concept is below the level, it is hidden in the Concept List and none of its mentions is highlighted.";
+
+/**
+ * How many findings or concepts are below the confidence level, and whether they are on the page.
+ * `scope` narrows the total, for example " in the groups that are on".
+ */
+export function describeBelowLevel({ count, total, level, noun, isShown = false, scope = "" }) {
+  const subject =
+    count < total
+      ? `${count} of ${plural(total, noun)}${scope} ${count === 1 ? "is" : "are"}`
+      : total === 1
+      ? `The only ${noun}${scope} is`
+      : `All ${plural(total, noun)}${scope} are`;
+  return `${subject} below ${level}% confidence and ${isShown ? "shown" : "hidden"}.`;
+}
+
+/** Heading over the findings or concepts below the level, while they are shown. */
+export function describeBelowLevelHeading(count, level) {
+  return `Below ${level}% confidence (${count})`;
+}
+
 /**
  * The rings around Document Timeline dots. The fill color is the episode (see
  * EPISODE_KEY_LABEL); a ring adds one fact about the document. A dot can carry
@@ -149,27 +173,3 @@ export const RESET_SELECTION_NOTHING_SELECTED =
 export const CONCEPT_MARKER_LABEL = "C";
 export const CONCEPT_FILTER_EXPLANATION =
   "C = concept filter. Each row is a concept DeepPhe found in a patient's notes, grouped by type (for example Body Part, Finding or Gene). A patient counts once they have at least one such concept, wherever it appeared: it is not tied to a particular cancer or tumor. Cards without a C are attribute filters (values DeepPhe assigned to a cancer or tumor, such as a tumor's Quadrant or Laterality) or structured record fields (such as Age at Dx or Race).";
-
-/** The Document Viewer's Confidence Filter tab. */
-export const CONFIDENCE_FILTER_HELP_LABEL = "Confidence filter help";
-export const CONFIDENCE_FILTER_HELP =
-  "The filter works by concept. The chart counts each concept in the note once, at the concept's own confidence (the highest confidence of its mentions when it has none). When a concept is below the level, it is hidden in the Concept List and none of its mentions is highlighted.";
-
-/**
- * How many findings or concepts are below the confidence level, and whether they are on the page.
- * `scope` narrows the total, for example " in the groups that are on".
- */
-export function describeBelowLevel({ count, total, level, noun, isShown = false, scope = "" }) {
-  const subject =
-    count < total
-      ? `${count} of ${plural(total, noun)}${scope} ${count === 1 ? "is" : "are"}`
-      : total === 1
-      ? `The only ${noun}${scope} is`
-      : `All ${plural(total, noun)}${scope} are`;
-  return `${subject} below ${level}% confidence and ${isShown ? "shown" : "hidden"}.`;
-}
-
-/** Heading over the findings or concepts below the level, while they are shown. */
-export function describeBelowLevelHeading(count, level) {
-  return `Below ${level}% confidence (${count})`;
-}

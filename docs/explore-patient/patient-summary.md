@@ -33,7 +33,7 @@ Each finding carries an **extraction confidence** — how sure the natural-langu
 - Findings below the level are hidden; one exactly at the level stays. A line under the header says how many, for example *"81 of 245 findings are below 85% confidence and hidden."* Each section with hidden findings says how many of its own are hidden, also when that is all of them.
 - **Show findings below 85%**, beside that line, lists them at the end of their section, under a *"Below 85% confidence"* heading and with their confidence. They still open their notes. The same button hides them again.
 - Findings with **no confidence score** are never hidden.
-- A finding's confidence here is the highest confidence of its mentions in the notes. The Document Viewer goes by the concept's own confidence, which is often lower, and it has its own slider. The two can treat the same finding differently.
+- A finding's confidence here is the highest confidence of its mentions in the notes. The Document Viewer goes by the concept's own confidence, which can be higher or lower, and it has its own slider. The two can treat the same finding differently.
 
 :::note
 
