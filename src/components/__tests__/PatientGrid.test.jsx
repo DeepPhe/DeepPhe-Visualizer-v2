@@ -407,6 +407,23 @@ describe("PatientGrid detail panel long lists", () => {
     unmount();
   });
 
+  it("labels negated findings only, and gives historic ones the color of the others (#49)", async () => {
+    const { container, unmount } = await renderExpandedRow({
+      concepts: [
+        { id: "c1", dpheGroup: "Finding", preferredText: "Plain" },
+        { id: "c2", dpheGroup: "Finding", preferredText: "Old", historic: true, uncertain: true },
+        { id: "c3", dpheGroup: "Finding", preferredText: "Absent", negated: true },
+      ],
+    });
+    const named = (name) => Array.from(container.querySelectorAll("span")).find((node) => node.textContent === name);
+
+    await waitFor(() => expect(named("Old")).toBeTruthy());
+    expect(named("Old").className).toBe(named("Plain").className);
+    expect(named("Absent").parentElement.textContent).toBe("AbsentNegated");
+    expect(container.textContent).not.toMatch(/historic|uncertain/i);
+    unmount();
+  });
+
   it("folds a long concept group the same way", async () => {
     const concepts = Array.from({ length: 7 }, (_, index) => ({
       id: `c${index}`,

@@ -20,20 +20,13 @@ describe("documentMentions utilities", () => {
     expect(groupColorByName.Unknown).toBe("#ebebeb");
   });
 
-  test("buildConfidenceHistogram returns 10 buckets with byMention and byConcept counts", () => {
+  test("buildConfidenceHistogram returns 10 buckets and counts each concept once", () => {
     const histogram = buildConfidenceHistogram({
-      mentionRecords: [
-        { mentionId: "m1", conceptId: "c1", group: "Neoplasm", confidence: 0.22 },
-        { mentionId: "m2", conceptId: "c1", group: "Neoplasm", confidence: 0.81 },
-        { mentionId: "m3", conceptId: "c2", group: "Finding", confidence: 0.4 },
-        { mentionId: "m4", conceptId: "c3", group: "Finding", confidence: 1.0 },
-        { mentionId: "m5", conceptId: "c4", group: "Unexpected Group", confidence: 0.05 },
-      ],
       conceptRows: [
-        { conceptId: "c1", group: "Neoplasm" },
-        { conceptId: "c2", group: "Finding" },
-        { conceptId: "c3", group: "Finding" },
-        { conceptId: "c4", group: "Unexpected Group" },
+        { conceptId: "c1", group: "Neoplasm", conceptConfidence: 0.81 },
+        { conceptId: "c2", group: "Finding", conceptConfidence: 0.4 },
+        { conceptId: "c3", group: "Finding", conceptConfidence: 1.0 },
+        { conceptId: "c4", group: "Unexpected Group", conceptConfidence: 0.05 },
       ],
       bucketCount: 10,
     });
@@ -41,18 +34,14 @@ describe("documentMentions utilities", () => {
     expect(histogram).toHaveLength(10);
     expect(histogram[0].bucket).toBe("10%");
     expect(histogram[9].bucket).toBe("100%");
-
-    expect(histogram[0].byMention["Unexpected Group"]).toBe(1);
-    expect(histogram[2].byMention.Neoplasm).toBe(1);
-    expect(histogram[4].byMention.Finding).toBe(1);
-    expect(histogram[8].byMention.Neoplasm).toBe(1);
-    expect(histogram[9].byMention.Finding).toBe(1);
-
-    expect(histogram[0].byConcept["Unexpected Group"]).toBe(1);
-    expect(histogram[4].byConcept.Finding).toBe(1);
-    expect(histogram[8].byConcept.Neoplasm).toBe(1);
-    expect(histogram[9].byConcept.Finding).toBe(1);
-    expect(histogram[2].byConcept.Neoplasm).toBe(0);
+    expect(histogram[0].conceptCounts["Unexpected Group"]).toBe(1);
+    expect(histogram[4].conceptCounts.Finding).toBe(1);
+    expect(histogram[8].conceptCounts.Neoplasm).toBe(1);
+    expect(histogram[9].conceptCounts.Finding).toBe(1);
+    const total = histogram
+      .flatMap((bucket) => Object.values(bucket.conceptCounts))
+      .reduce((sum, count) => sum + count, 0);
+    expect(total).toBe(4);
   });
 });
 
@@ -85,11 +74,11 @@ describe("words that belong to concepts of different confidence", () => {
     { id: "unsure", preferredText: "ESR1 Gene", dpheGroup: "Gene", confidence: 0.4, mentionIds: ["m1"] },
   ];
   const getWord = (options) =>
-    buildMentionHighlightModel({ document, concepts, confidenceMode: "byConcept", ...options }).segments[0];
+    buildMentionHighlightModel({ document, concepts, ...options }).segments[0];
 
   it("names the low-confidence concepts a colored word also has", () => {
     const word = getWord({ minConfidence: 0.8 });
-    expect(word.isGreyed).toBe(false);
+    expect(word.isBelowLevel).toBe(false);
     expect(word.mention.conceptId).toBe("sure");
     expect(word.lowConceptLabels).toEqual(["ESR1 Gene"]);
   });
@@ -98,7 +87,27 @@ describe("words that belong to concepts of different confidence", () => {
     expect(getWord({ minConfidence: 0 }).lowConceptLabels).toEqual([]);
     expect(getWord({ minConfidence: 0.8, disabledGroups: ["Gene"] }).lowConceptLabels).toEqual([]);
     const allLow = getWord({ minConfidence: 0.99 });
-    expect(allLow.isBelowThreshold).toBe(true);
+    expect(allLow.isBelowLevel).toBe(true);
     expect(allLow.lowConceptLabels).toEqual([]);
+  });
+
+  it("does not count a concept exactly at the level as below it", () => {
+    const model = (minConfidence) => buildMentionHighlightModel({ document, concepts, minConfidence });
+    expect([...model(0.4).conceptIdsBelowLevel]).toEqual([]);
+    expect([...model(0.41).conceptIdsBelowLevel]).toEqual(["unsure"]);
+    expect(model(0.95).segments[0].isBelowLevel).toBe(false);
+    expect(model(0.96).segments[0].isBelowLevel).toBe(true);
+  });
+
+  it("greys a word whose only concept at the level is in a group that is off", () => {
+    const word = getWord({ minConfidence: 0.8, disabledGroups: ["Gene Product"] });
+    expect(word.isGreyed).toBe(true);
+    expect(word.isBelowLevel).toBe(false);
+  });
+
+  it("never hides mentions of a note that has no concepts", () => {
+    const [word] = buildMentionHighlightModel({ document, concepts: [], minConfidence: 1 }).segments;
+    expect(word.type).toBe("mention");
+    expect(word.isBelowLevel).toBe(false);
   });
 });
