@@ -110,11 +110,11 @@ Select the **Surgical Pathology Report** point dated **Mar 5, 2021**.
 
 ## Step 4 — Discovery 2: a record that disagrees with itself
 
-Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Patient** section on the **Age at Dx** card, select `30-39` — it reads `2 of 23`.
+Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Staging and Disease Extent** section on the **M Stage (Cancer)** card, select `M0` — it reads `8 of 288`.
 
-**What you see.** **Selected Patients (2)**.
+**What you see.** **Selected Patients (8)**: patients with both stage IV and M0.
 
-**Why this matters.** A cohort of two is not a failed search. Rare intersections are where two interesting things live: genuinely unusual presentations, and extraction errors. Both deserve a human. An exploratory tool should make small-N results easy to reach rather than treating them as a dead end.
+**Why this matters.** A cohort of eight is not a failed search. Rare intersections are where two interesting things live: genuinely unusual presentations, and extraction errors. Both deserve a human. An exploratory tool should make small-N results easy to reach rather than treating them as a dead end.
 
 In the Selected Patients drawer, expand the row for **`fake_patient460`** and choose **Show in Document Viewer**.
 
@@ -172,7 +172,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 | 2 | Parent values include their children | A hierarchy that did not roll up would silently drop patients from your result |
 | 3b | Timeline shape | Triage which record to read first, before reading any text |
 | 3c | Concept traced to its source sentence | Extracted facts stay defensible only while they remain checkable |
-| 4 | A cohort of two is easy to reach | Rare intersections hold both unusual cases and extraction errors |
+| 4 | A cohort of eight is easy to reach | Rare intersections hold both unusual cases and extraction errors |
 | 4a | Conflicting extractions both shown | A resolved conflict is an invisible conflict |
 | 4b | Negation rendered distinctly | A documented rule-out is not the same as missing information |
 | 4c | Confidence level hides findings, counts them and shows them again | You see which findings are less certain, and none disappear without a word |
@@ -185,7 +185,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 The click path matters more than the specific patients. To reproduce the exercise on a different dataset:
 
 1. **For Discovery 1**, look for a patient with more than one cancer entry where the locations are anatomically inconsistent with a single primary, and whose timeline shows a gap followed by a cluster. Sort the Selected Patients table by document count and start with the richest records.
-2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for negated findings in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
+2. **For Discovery 2**, narrow to a stage or behavior value, then add a value that should not occur with it, such as `M0` with `Stage IV`. Open the patients that are left and look for negated findings in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
 3. **In either case**, read the low-confidence findings before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
 
 ## Presenting this as a demonstration

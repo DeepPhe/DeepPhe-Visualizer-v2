@@ -138,6 +138,9 @@ function FilterSectionCard({
                   whiteSpace: "pre",
                   textAlign: "left",
                   pr: 1,
+                  // Enlarged, a long name takes a second line instead of being cut off. The level beside it
+                  // has the same line height, so the two stay on one line.
+                  ...(fontScale > 1 ? { lineHeight: 1.25 } : {}),
                 }}
                 title={kindExplanation ? undefined : classDisplayName}
               >
@@ -147,8 +150,7 @@ function FilterSectionCard({
                     minWidth: 0,
                     overflow: "hidden",
                     textOverflow: "ellipsis",
-                    // Enlarged, a long name takes a second line instead of being cut off.
-                    ...(fontScale > 1 ? { whiteSpace: "pre-wrap", lineHeight: 1.25 } : {}),
+                    ...(fontScale > 1 ? { whiteSpace: "pre-wrap" } : {}),
                   }}
                 >
                   {cardName}
