@@ -1,4 +1,4 @@
-import { getFilterClassKey } from "./filterRequest";
+import { getFilterClassKey, getFilterParts } from "./filterRequest";
 import { ATTRIBUTE_NO_VALUE } from "../../constants/attributeValues";
 import { normalizeFilterInstances } from "./filterDefinitions";
 
@@ -13,7 +13,8 @@ import { normalizeFilterInstances } from "./filterDefinitions";
 // filter's instances — i.e. AND across classes, OR within a class. This is the
 // same semantics the server applies to the resolved `{ type, class, instances }`
 // filters produced by resolveRequestFilters, so feeding those resolved filters
-// in here reproduces the server's count.
+// in here reproduces the server's count. An `{ anyOf: [filters] }` item, for a card that combines two
+// classes, is the union of its filters.
 
 function normalizeIndexKey(value) {
   return String(value ?? "").trim();
@@ -76,9 +77,9 @@ export function indexCoversFilters(index, resolvedFilters) {
   if (!(index instanceof Map)) {
     return false;
   }
-  return (Array.isArray(resolvedFilters) ? resolvedFilters : []).every((filter) =>
-    index.has(getFilterClassKey(filter?.type, filter?.class))
-  );
+  return (Array.isArray(resolvedFilters) ? resolvedFilters : [])
+    .flatMap(getFilterParts)
+    .every((filter) => index.has(getFilterClassKey(filter?.type, filter?.class)));
 }
 
 /**
@@ -102,19 +103,20 @@ export function computeFilterPatientSet(resolvedFilters, index) {
   let result = null;
 
   for (const filter of filters) {
-    const classMap = index.get(getFilterClassKey(filter?.type, filter?.class));
-    if (!classMap) {
-      return null;
-    }
-
     const unionSet = new Set();
-    normalizeFilterInstances(filter?.instances).forEach((instance) => {
-      // Summary rows key the "No value" bar by its sentinel; resolved filters carry it as "".
-      const instanceSet = classMap.get(instance === "" ? ATTRIBUTE_NO_VALUE : normalizeIndexKey(instance));
-      if (instanceSet) {
-        instanceSet.forEach((patientId) => unionSet.add(patientId));
+    for (const part of getFilterParts(filter)) {
+      const classMap = index.get(getFilterClassKey(part?.type, part?.class));
+      if (!classMap) {
+        return null;
       }
-    });
+      normalizeFilterInstances(part?.instances).forEach((instance) => {
+        // Summary rows key the "No value" bar by its sentinel; resolved filters carry it as "".
+        const instanceSet = classMap.get(instance === "" ? ATTRIBUTE_NO_VALUE : normalizeIndexKey(instance));
+        if (instanceSet) {
+          instanceSet.forEach((patientId) => unionSet.add(patientId));
+        }
+      });
+    }
 
     if (result === null) {
       result = unionSet;

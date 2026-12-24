@@ -14,15 +14,16 @@ import {
   Typography,
 } from "@mui/material";
 import AlignHorizontalLeftIcon from "@mui/icons-material/AlignHorizontalLeft";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import PercentIcon from "@mui/icons-material/Percent";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
-import { alpha } from "@mui/material/styles";
 import { visuallyHidden } from "@mui/utils";
 import { Link as RouterLink } from "react-router-dom";
 import AccessibilityMenu from "../../components/AccessibilityMenu";
 import FeedbackWidget from "../../components/FeedbackWidget";
 import DefaultSortControl from "./DefaultSortControl";
+import { barSwatchSx, totalBarSwatchSx } from "./barSwatch";
 import useStickyTopOffset from "../../hooks/useStickyTopOffset";
 import { UNIT_OF_ANALYSIS_DESCRIPTION } from "../../constants/uiExplanations";
 import {
@@ -38,24 +39,6 @@ import { THEME_OPTIONS } from "../../themes";
 // The underlying density modes and layout logic are kept; flip this to true to
 // expose the picker again.
 const DENSITY_CONTROLS_VISIBLE = false;
-
-// The two bars of a filter row, as the key to them: solid for the selected patients, and the same
-// color as an outline for all patients.
-const getBarColor = (theme) => theme.custom?.barFill || theme.palette.primary.main;
-const barSwatchSx = {
-  display: "inline-block",
-  width: 18,
-  height: 12,
-  mr: 0.625,
-  borderRadius: "2px",
-  verticalAlign: "-1px",
-  border: "1px solid",
-  borderColor: getBarColor,
-  bgcolor: getBarColor,
-  // Windows high contrast would otherwise blank both, as it does any background.
-  forcedColorAdjust: "none",
-};
-const totalBarSwatchSx = { bgcolor: (theme) => alpha(getBarColor(theme), 0.25) };
 
 export default function FiltersToolbar({
   spacingUnits = 1,
@@ -77,6 +60,9 @@ export default function FiltersToolbar({
   onToggleBarLengthMode = undefined,
   defaultSortMode = "alpha-asc",
   onChangeDefaultSortMode = undefined,
+  isExampleCardOpen = false,
+  onToggleExampleCard = undefined,
+  exampleCardId = "example-card",
   onResetAllFilters = undefined,
   canResetAllFilters = false,
   filterPanelDensityMode = FILTER_PANEL_DENSITY_MODE.STANDARD,
@@ -294,6 +280,19 @@ export default function FiltersToolbar({
                   maxWidth: "100%",
                 }}
               >
+                <Tooltip title={isExampleCardOpen ? "How to read a card (shown)" : "How to read a card"}>
+                  <IconButton
+                    id={`${exampleCardId}-toggle`}
+                    size="small"
+                    onClick={onToggleExampleCard}
+                    aria-label="How to read a card"
+                    aria-expanded={isExampleCardOpen}
+                    aria-controls={isExampleCardOpen ? exampleCardId : undefined}
+                    sx={getToggleButtonSx(isExampleCardOpen)}
+                  >
+                    <HelpOutlineIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
                 <Tooltip title={showBarBehindDots ? "Bars behind dots (on)" : "Bars behind dots"}>
                   <IconButton
                     size="small"
@@ -514,6 +513,9 @@ FiltersToolbar.propTypes = {
   onToggleBarLengthMode: PropTypes.func,
   defaultSortMode: PropTypes.oneOf(FILTER_SORT_MODES),
   onChangeDefaultSortMode: PropTypes.func,
+  isExampleCardOpen: PropTypes.bool,
+  onToggleExampleCard: PropTypes.func,
+  exampleCardId: PropTypes.string,
   onResetAllFilters: PropTypes.func,
   canResetAllFilters: PropTypes.bool,
   filterPanelDensityMode: PropTypes.string,

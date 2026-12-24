@@ -7,7 +7,7 @@ import {
   computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
-  countRowsBelow,
+  countRowsInView,
   estimateChipLineCount,
   getSelectedRowsInPickOrder,
   partitionRowsBySelection,
@@ -388,13 +388,14 @@ describe("the rows of a scrolling list", () => {
     expect(layoutFor(94, { fillsRoom: true, rowCount: 4 }).rowHeight).toBe(30);
   });
 
-  it("counts the rows not fully in view below, down to none at the end", () => {
-    const at = (scrollTop) =>
-      countRowsBelow({ rowCount: 12, scrollTop, listHeight: 154, rowHeight: 30, verticalPaddingTop: 4 });
-    expect(at(0)).toBe(7);
-    expect(at(15)).toBe(7);
-    expect(at(30)).toBe(6);
-    expect(at(210)).toBe(0);
+  it("counts the whole rows a list shows at a time, never more than it has", () => {
+    const shown = (listHeight, rowCount = 12) =>
+      countRowsInView({ rowCount, listHeight, rowHeight: 30, verticalPaddingTop: 4 });
+    expect(shown(154)).toBe(5);
+    expect(shown(180)).toBe(5);
+    expect(shown(184)).toBe(6);
+    expect(shown(400, 3)).toBe(3);
+    expect(shown(0)).toBe(0);
   });
 });
 

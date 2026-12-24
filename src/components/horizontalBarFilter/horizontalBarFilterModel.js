@@ -131,6 +131,10 @@ function compareWithCustomSortOrder(leftRow, rightRow, sortMode, customSortIndex
 }
 
 export function compareRowsBySortMode(leftRow, rightRow, sortMode, customSortIndexMap = null) {
+  // Rows of different sources stay apart in every sort order.
+  if ((leftRow.groupRank || 0) !== (rightRow.groupRank || 0)) {
+    return (leftRow.groupRank || 0) - (rightRow.groupRank || 0);
+  }
   const compareLabel = leftRow.displayLabel.localeCompare(rightRow.displayLabel, undefined, {
     numeric: true,
     sensitivity: "base",
@@ -417,10 +421,10 @@ export function computeListRowLayout({
   return { listHeight: availableHeight, rowHeight: rowRoom > 0 ? rowRoom / wholeRows : rowHeight };
 }
 
-/** Rows of the list that are not fully in view below the current scroll position. */
-export function countRowsBelow({ rowCount, scrollTop, listHeight, rowHeight, verticalPaddingTop }) {
-  const shownThrough = Math.floor((scrollTop + listHeight - verticalPaddingTop + 1) / rowHeight);
-  return Math.max(0, rowCount - Math.max(0, shownThrough));
+/** How many whole rows a scrolling list shows at a time. */
+export function countRowsInView({ rowCount, listHeight, rowHeight, verticalPaddingTop }) {
+  const fittingRows = Math.floor((listHeight - verticalPaddingTop + 1) / rowHeight);
+  return Math.min(rowCount, Math.max(0, fittingRows));
 }
 
 /**
@@ -485,6 +489,7 @@ export function normalizeChartData(data) {
         isExpandable: Boolean(item?._expandable),
         isChild: Boolean(item?._isChild),
         isExpandedParent: Boolean(item?._isExpandedParent),
+        groupRank: Number(item?.groupRank) || 0,
       };
     })
     .filter((item) => item.label.length > 0);

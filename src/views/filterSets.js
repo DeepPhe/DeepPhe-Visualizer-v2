@@ -1,3 +1,4 @@
+import { HIDDEN_FILTER_CONCEPT_TYPES } from "../constants/hiddenFilterConcepts";
 import { getAttributeLevelSuffix, parseAttributeClassKey } from "../utils/attributeLevels";
 
 /**
@@ -131,61 +132,51 @@ function cloneFilterSet(filterSet) {
   };
 }
 
+// Sections in page order, and the cards of each in order of importance. A card appears only when the
+// data has it. Cards the config does not name go to an Uncategorized section, so nothing in the data
+// disappears without being listed in HIDDEN_FILTER_CONCEPT_TYPES.
+//
+// Neoplasm, Course, the Test Results attribute and Clinical Test Result have cards of their own only when
+// they could not be combined with another card (see filters/mergedCards.js).
 /** @type {FilterSet[]} */
 const FILTER_SET_CONFIG = [
   {
     id: "demographics",
-    label: "Patient",
+    label: "Demographics",
     row: "cohort-overview",
-    display: true,
-    defaultExpanded: true,
     filters: [
       { key: "AGE_AT_DX", type: "omop", displayName: "Age at Dx", specialBehavior: "ageDecile" },
       { key: "RACE", type: "omop", displayName: "Race" },
-      { key: "GENDER", type: "omop", displayName: "Gender", displayMode: "distribution" },
       { key: "ETHNICITY", type: "omop", displayName: "Ethnicity", displayMode: "distribution" },
+      { key: "GENDER", type: "omop", displayName: "Gender", displayMode: "distribution" },
     ],
   },
   {
     id: "cancer-type",
-    label: "Cancer Type & Primary Site",
+    label: "Cancer Major Attributes",
     row: "cohort-overview",
-    display: true,
-    defaultExpanded: true,
     filters: [
       { key: "CANCER", type: "omop", displayName: "Cancer", displayMode: "compact" },
-      { key: "Location", type: "attributes", enabled: true },
-      { key: "Topography, major", type: "attributes", enabled: true },
-      { key: "Organ System", type: "attributes", enabled: true },
-      { key: "Histology", type: "attributes", enabled: true },
-      { key: "Disease or Disorder", type: "concepts", enabled: true },
-      { key: "Neoplasm", type: "concepts", enabled: true },
+      { key: "Neoplasm", type: "concepts" },
+      { key: "Location", type: "attributes" },
+      { key: "Topography, major", type: "attributes" },
+      { key: "Topography, minor", type: "attributes" },
+      { key: "Histology", type: "attributes" },
     ],
   },
   {
     id: "tumor-anatomy",
-    label: "Tumor Anatomy",
-    display: true,
-    defaultExpanded: true,
+    label: "Tumor Attributes",
     filters: [
-      { key: "Tissue", type: "attributes", enabled: true },
-      { key: "Mass", type: "attributes", enabled: true },
-      { key: "Topography, minor", type: "attributes", enabled: true },
-      { key: "Quadrant", type: "attributes", enabled: true },
-      { key: "Clockface", type: "attributes", enabled: true },
-      { key: "Laterality", type: "attributes", enabled: true },
-      { key: "Side", type: "attributes", enabled: true },
-      { key: "Spatial Qualifier", type: "attributes", enabled: true },
-      { key: "Body Part", type: "concepts", enabled: true },
-      { key: "Position", type: "concepts", enabled: true },
-      { key: "Body Fluid or Substance", type: "concepts", enabled: true },
+      { key: "Laterality", type: "attributes" },
+      { key: "Quadrant", type: "attributes" },
+      { key: "Clockface", type: "attributes" },
+      { key: "Tissue", type: "attributes" },
     ],
   },
   {
     id: "staging",
-    label: "Staging & Disease Extent",
-    display: true,
-    defaultExpanded: true,
+    label: "Staging and Disease Extent",
     filters: [
       {
         key: "Stage",
@@ -203,7 +194,6 @@ const FILTER_SET_CONFIG = [
           "Advanced Stage",
         ],
       },
-      { key: "Disease Stage Qualifier", type: "attributes", enabled: true },
       {
         key: "T Stage",
         type: "attributes",
@@ -226,11 +216,6 @@ const FILTER_SET_CONFIG = [
         compactLabelStripPrefix: "M",
         customSortOrder: ["M0", "M1", "MX"],
       },
-      { key: "Generic TNM Finding", type: "concepts", enabled: true },
-      { key: "Pathologic TNM Finding", type: "concepts", enabled: true },
-      { key: "Lymph Involvement", type: "attributes" },
-      { key: "Lymph Node", type: "concepts", enabled: true },
-      { key: "Metastatic Site", type: "attributes" },
       {
         key: "Behavior",
         type: "attributes",
@@ -246,106 +231,91 @@ const FILTER_SET_CONFIG = [
           "Benign",
         ],
       },
-      { key: "Severity", type: "concepts", enabled: true },
-      { key: "Finding", type: "concepts", enabled: true },
+      { key: "Lymph Involvement", type: "attributes" },
+      { key: "Metastatic Site", type: "attributes" },
+      { key: "Severity", type: "concepts" },
     ],
   },
   {
     id: "pathology",
-    label: "Pathology & Grade",
-    display: true,
-    defaultExpanded: true,
+    label: "Pathology and Grade",
     filters: [
       { key: "Grade", type: "attributes", hasRollup: true },
       { key: "Grade_Numeric", type: "attributes", hasRollup: true },
       { key: "Grade_Differentiated", type: "attributes" },
       { key: "Grade_Tiered", type: "attributes" },
       { key: "Grade_Gleason", type: "attributes" },
-      { key: "Disease Grade Qualifier", type: "concepts", enabled: true },
-      { key: "Test Results", type: "attributes", enabled: true },
-      { key: "Pathologic Process", type: "concepts", enabled: true },
-    ],
-  },
-  {
-    id: "biomarkers",
-    label: "Molecular Markers & Biomarkers",
-    row: "clinical-treatment",
-    display: true,
-    defaultExpanded: true,
-    filters: [
-      { key: "HER2/Neu Status", type: "attributes", enabled: true, barValueField: "value" },
-      {
-        key: "HER2 IHC Score",
-        type: "attributes",
-        enabled: true,
-        barValueField: "value",
-        customSortOrder: ["0", "1+", "2+", "3+"],
-      },
-      { key: "Estrogen Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
-      { key: "Progesterone Receptor Status", type: "attributes", enabled: true, barValueField: "value" },
-      { key: "Receptor Status", type: "attributes", enabled: true },
-      {
-        key: "Microsatellite Stable",
-        type: "attributes",
-        enabled: true,
-        customSortOrder: [
-          "Microsatellite Instability High",
-          "Microsatellite Instability Low",
-          "Microsatellite Stable",
-        ],
-      },
-      {
-        key: "Breast Cancer Type 1 Susceptibility Protein",
-        type: "attributes",
-        enabled: true,
-      },
-      {
-        key: "Breast Cancer Type 2 Susceptibility Protein",
-        type: "attributes",
-        enabled: true,
-      },
-      { key: "Genes", type: "attributes", enabled: true },
-      { key: "Gene", type: "concepts", enabled: true },
-      { key: "Gene Product", type: "concepts", enabled: true },
-      { key: "Clinical Test Result", type: "concepts", enabled: true },
-      { key: "Quantitative Concept", type: "concepts", enabled: true },
+      { key: "Pathologic Process", type: "concepts" },
     ],
   },
   {
     id: "clinical-status",
     label: "Clinical Status",
     row: "clinical-treatment",
-    display: true,
-    defaultExpanded: true,
     filters: [
-      { key: "Performance Status", type: "attributes", enabled: true },
-      { key: "Course", type: "attributes", enabled: true },
-      { key: "Comorbidities", type: "attributes", enabled: true },
-      { key: "Clinical Course of Disease", type: "concepts", enabled: true },
-      { key: "Disease Qualifier", type: "concepts", enabled: true },
-      { key: "Property or Attribute", type: "concepts", enabled: true },
-      { key: "General Qualifier", type: "concepts", enabled: true },
-      { key: "Temporal Qualifier", type: "concepts", enabled: true },
+      { key: "Clinical Course of Disease", type: "concepts" },
+      { key: "Course", type: "attributes" },
+      { key: "Comorbidities", type: "attributes" },
+      { key: "Performance Status", type: "attributes" },
+    ],
+  },
+  {
+    id: "biomarkers",
+    label: "Biomarkers",
+    row: "clinical-treatment",
+    filters: [
+      { key: "HER2/Neu Status", type: "attributes", barValueField: "value" },
+      {
+        key: "HER2 IHC Score",
+        type: "attributes",
+        barValueField: "value",
+        customSortOrder: ["0", "1+", "2+", "3+"],
+      },
+      { key: "Estrogen Receptor Status", type: "attributes", barValueField: "value" },
+      { key: "Progesterone Receptor Status", type: "attributes", barValueField: "value" },
+      { key: "Receptor Status", type: "attributes" },
+      {
+        key: "Microsatellite Stable",
+        type: "attributes",
+        customSortOrder: [
+          "Microsatellite Instability High",
+          "Microsatellite Instability Low",
+          "Microsatellite Stable",
+        ],
+      },
+      { key: "Breast Cancer Type 1 Susceptibility Protein", type: "attributes" },
+      { key: "Breast Cancer Type 2 Susceptibility Protein", type: "attributes" },
+      { key: "Gene Product", type: "concepts" },
+      { key: "Gene", type: "concepts" },
+      { key: "Genes", type: "attributes" },
     ],
   },
   {
     id: "treatment",
-    label: "Treatment & Interventions",
+    label: "Treatments and Interventions",
     row: "clinical-treatment",
-    display: true,
-    defaultExpanded: true,
     filters: [
-      { key: "Treatments", type: "attributes", enabled: true },
-      { key: "Procedures", type: "attributes", enabled: true },
-      { key: "Diagnostic Procedures", type: "attributes", enabled: true },
-      { key: "Diagnostic Procedure", type: "attributes", enabled: true },
-      { key: "Therapeutic Procedures/Surgery", type: "attributes", enabled: true },
-      { key: "Therapeutic Procedures", type: "attributes", enabled: true },
-      { key: "Surgery", type: "attributes", enabled: true },
-      { key: "Pharmacologic Substance", type: "concepts", enabled: true },
-      { key: "Chemo/immuno/hormone Therapy Regimen", type: "concepts", enabled: true },
-      { key: "Intervention or Procedure", type: "concepts", enabled: true },
-      { key: "Imaging Device", type: "concepts", enabled: true },
+      { key: "Treatments", type: "attributes" },
+      { key: "Procedures", type: "attributes" },
+      { key: "Diagnostic Procedures", type: "attributes" },
+      { key: "Diagnostic Procedure", type: "attributes" },
+      { key: "Therapeutic Procedures/Surgery", type: "attributes" },
+      { key: "Therapeutic Procedures", type: "attributes" },
+      { key: "Surgery", type: "attributes" },
+      { key: "Chemo/immuno/hormone Therapy Regimen", type: "concepts" },
+      { key: "Pharmacologic Substance", type: "concepts" },
+    ],
+  },
+  {
+    id: "possible-comorbidities",
+    label: "Possible Comorbidities",
+    filters: [
+      { key: "Finding", type: "concepts" },
+      { key: "Disease or Disorder", type: "concepts" },
+      { key: "Disease Qualifier", type: "concepts" },
+      { key: "Test Results", type: "concepts" },
+      { key: "Test Results", type: "attributes" },
+      { key: "Clinical Test Result", type: "concepts" },
     ],
   },
 ];
@@ -355,6 +325,8 @@ const FILTER_SET_CONFIG = [
  * @type {FilterSet[]}
  */
 export const FILTER_SETS = FILTER_SET_CONFIG.map((filterSet) => normalizeFilterSet(filterSet));
+
+const hiddenConceptLookupKeys = new Set(HIDDEN_FILTER_CONCEPT_TYPES.map(normalizeLookupKey));
 
 const normalizedLookupByType = {
   omop: new Map(),
@@ -630,6 +602,7 @@ export function resolveFilterSetsForAttributesAndConcepts({
   availableByType.concepts.forEach(([className], lookupKey) => {
     if (usedByType.concepts.has(lookupKey)) return;
     if (knownLookupKeysByType.concepts.has(lookupKey)) return;
+    if (hiddenConceptLookupKeys.has(lookupKey)) return;
     uncatConcept.push(createDefaultFilterEntry("concepts", className));
   });
   if (uncatConcept.length > 0) {
@@ -638,7 +611,7 @@ export function resolveFilterSetsForAttributesAndConcepts({
       label: "Uncategorized Concepts",
       row: "uncategorized-concepts",
       display: true,
-      defaultExpanded: true,
+      defaultExpanded: false,
       filters: uncatConcept,
     });
   }

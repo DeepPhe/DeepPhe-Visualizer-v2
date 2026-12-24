@@ -140,6 +140,8 @@ Per card (text, patient dots, row count, selected rows, disabled rows) after eac
 
 ## Collapsible sections (2026-11-11)
 
+> Since #80 there are no concept groups or **More cards** buttons: every card of a section is in one grid. The rest of this part still holds.
+
 Goal: let the user fold filter sections, with the concept cards folded by default, and make a folded section cost nothing: no cards mounted, no row counts asked.
 
 ### What a "section" is
