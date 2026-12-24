@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text, and the legend names the mark (#52)
 - **Document Viewer**: a colored word that also belongs to a concept below the confidence level has
   the dashed outline too, and its tooltip names that concept
+- **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
+  same color as others. Every finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
   nearest one, instead of opening whichever dot was on top
 - **Patient timelines**: an **Unlink** button in either timeline's header lets each one zoom and pan
