@@ -5,6 +5,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import ConceptMarker from "../../components/ConceptMarker";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
 import { barSwatchSx, totalBarSwatchSx } from "./barSwatch";
+import { TYPE } from "../../constants/typography";
 
 // Made-up numbers, drawn by the same chart as the real cards.
 const EXAMPLE_ROWS = Object.freeze([
@@ -14,7 +15,7 @@ const EXAMPLE_ROWS = Object.freeze([
 const EXAMPLE_CHART_HEIGHT_PX = 72;
 
 const Term = ({ children }) => (
-  <Box component="dt" sx={{ fontWeight: 700, color: "text.primary", whiteSpace: "nowrap" }}>
+  <Box component="dt" sx={{ fontWeight: 600, color: "text.primary", whiteSpace: "nowrap" }}>
     {children}
   </Box>
 );
@@ -42,7 +43,7 @@ function ExampleCard({ id, onClose, fontScale = 1 }) {
       sx={{ border: 1, borderColor: "divider", p: 1.25, width: "fit-content", maxWidth: "100%", boxSizing: "border-box" }}
     >
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 0.75 }}>
-        <Typography id={headingId} component="h2" variant="body2" sx={{ fontWeight: 700 }}>
+        <Typography id={headingId} component="h2" variant="subtitle2">
           How to read a card, with a filter on
         </Typography>
         <Tooltip title="Close">
@@ -57,9 +58,9 @@ function ExampleCard({ id, onClose, fontScale = 1 }) {
           // React 18 passes only the string form of `inert`.
           inert=""
           sx={{
-            flex: "0 1 300px",
+            flex: "0 1 18.75rem",
             minWidth: 0,
-            width: 300,
+            width: "18.75rem",
             maxWidth: "100%",
             p: 1,
             border: 1,
@@ -68,7 +69,7 @@ function ExampleCard({ id, onClose, fontScale = 1 }) {
             bgcolor: "background.default",
           }}
         >
-          <Typography component="p" variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
+          <Typography component="p" variant="subtitle2" sx={{ mb: 0.5 }}>
             Example
           </Typography>
           <HorizontalBarFilter
@@ -85,13 +86,13 @@ function ExampleCard({ id, onClose, fontScale = 1 }) {
           component="dl"
           sx={{
             m: 0,
-            flex: "1 1 320px",
-            maxWidth: 620,
+            flex: "1 1 20rem",
+            maxWidth: "38.75rem",
             display: "grid",
             gridTemplateColumns: "max-content minmax(0, 1fr)",
             columnGap: 1.5,
             rowGap: 0.5,
-            fontSize: "0.8125rem",
+            fontSize: TYPE.body.fontSize,
             lineHeight: 1.4,
           }}
         >

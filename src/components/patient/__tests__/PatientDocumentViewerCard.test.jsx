@@ -596,7 +596,7 @@ describe("PatientDocumentViewerCard", () => {
 
     act(() => {
       histogram.parentElement.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 289 })
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 284 })
       );
     });
 

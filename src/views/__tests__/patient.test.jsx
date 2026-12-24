@@ -136,7 +136,7 @@ describe("PatientView", () => {
     }
   });
 
-  test("has the Accessibility menu, follows the saved settings, and omits text size", () => {
+  test("has the Accessibility menu, and follows the saved settings", () => {
     localStorage.setItem("filterPageHighContrast", "true");
     const rendered = renderComponent(<PatientView />);
 
@@ -150,7 +150,7 @@ describe("PatientView", () => {
       const [contrast, motion] = panel.querySelectorAll('input[type="checkbox"]');
       expect(contrast.checked).toBe(true);
       expect(motion.checked).toBe(false);
-      expect(panel.textContent).not.toContain("Text size");
+      expect(panel.querySelector('[aria-label="Text size"]').textContent).toBe("100%");
 
       act(() => {
         motion.dispatchEvent(new MouseEvent("click", { bubbles: true }));

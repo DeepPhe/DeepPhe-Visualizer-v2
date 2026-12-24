@@ -36,13 +36,13 @@ export default function TimelineLinkButton({ isLinked, onToggle, testId = undefi
           sx={{
             textTransform: "none",
             minWidth: 0,
-            minHeight: 24,
+            minHeight: "max(24px, 1.5rem)",
             py: 0,
             px: 0.375,
             // The outline takes space in both states.
             border: 1,
             ...(isLinked ? { borderColor: "transparent" } : {}),
-            lineHeight: "22px",
+            lineHeight: "1.375rem",
             whiteSpace: "nowrap",
             "& .MuiButton-startIcon": { mr: 0.25, ml: 0 },
           }}

@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Box, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { FILTER_SECTION_LABEL_SX } from "./layoutConfig";
+import { TYPE } from "../../constants/typography";
 
 const toggleButtonSx = {
   display: "inline-flex",
@@ -35,7 +36,7 @@ const chevronSx = (isCollapsed) => ({
 });
 
 const summarySx = {
-  fontSize: "0.75rem",
+  fontSize: TYPE.caption.fontSize,
   color: "text.secondary",
   textTransform: "none",
   letterSpacing: "normal",

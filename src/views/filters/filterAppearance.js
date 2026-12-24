@@ -1,32 +1,17 @@
 import { createTheme, darken, getContrastRatio, lighten } from "@mui/material/styles";
-import { MONOSPACE_STACK } from "../../themes";
+import { MONOSPACE_STACK } from "../../constants/typography";
 
 const FONT_FAMILY_STORAGE_KEY = "filterPageFontFamily";
 export const FONT_FAMILY_OPTIONS = [
-  { key: "wcag-sans", label: "WCAG Sans", stack: 'Inter, Roboto, "Open Sans", sans-serif' },
   { key: "theme-default", label: "Theme Default", stack: null },
   {
     key: "system-sans",
     label: "System Sans",
     stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   },
-  { key: "inter", label: "Inter", stack: '"Inter", sans-serif' },
   { key: "monospace", label: "Monospace", stack: MONOSPACE_STACK },
   { key: "serif", label: "Serif", stack: 'Georgia, "Times New Roman", Times, serif' },
   { key: "open-dyslexic", label: "OpenDyslexic", stack: '"OpenDyslexic", sans-serif' },
-];
-const CUSTOM_SIZE_KEYS_TO_SCALE = [
-  "barActiveAccent",
-  "barMinWidth",
-  "barHeight",
-  "focusRingOffset",
-  "chipInactiveBorder",
-  "chipRadius",
-  "iconHoverRadius",
-  "cardPadding",
-  "headerLetterSpacing",
-  "headerFontSize",
-  "patientCountSize",
 ];
 
 export function getInitialFontFamilyKey() {
@@ -38,37 +23,7 @@ export function getInitialFontFamilyKey() {
   } catch {
     // localStorage unavailable
   }
-  return "wcag-sans";
-}
-
-function scaleCssLengthValue(value, multiplier) {
-  if (!Number.isFinite(multiplier) || multiplier === 1) {
-    return value;
-  }
-  if (typeof value === "number") {
-    return Math.round(value * multiplier * 1000) / 1000;
-  }
-  if (typeof value !== "string") {
-    return value;
-  }
-  return value.replace(/(-?\d*\.?\d+)(px|rem|em)\b/g, (_, rawNumber, unit) => {
-    const scaled = Math.round(Number.parseFloat(rawNumber) * multiplier * 1000) / 1000;
-    return `${scaled}${unit}`;
-  });
-}
-
-export function getScaledCustomThemeValues(custom = {}, multiplier = 1) {
-  if (!custom || !Number.isFinite(multiplier) || multiplier === 1) {
-    return custom;
-  }
-
-  const nextCustom = { ...custom };
-  CUSTOM_SIZE_KEYS_TO_SCALE.forEach((key) => {
-    if (nextCustom[key] !== undefined) {
-      nextCustom[key] = scaleCssLengthValue(nextCustom[key], multiplier);
-    }
-  });
-  return nextCustom;
+  return "theme-default";
 }
 
 function getSolidPaperColor(theme, isDark) {

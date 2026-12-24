@@ -11,7 +11,7 @@ export default function AccessibilityBadge({ label = "Accessibility", to = "/acc
         component={RouterLink}
         to={to}
         clickable
-        icon={<AccessibleForwardIcon sx={{ fontSize: 16 }} />}
+        icon={<AccessibleForwardIcon sx={{ fontSize: "1rem" }} />}
         label={label}
         size="small"
         sx={{

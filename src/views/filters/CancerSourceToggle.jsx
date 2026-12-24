@@ -30,7 +30,6 @@ export default function CancerSourceToggle({ value, onChange }) {
             minHeight: 24,
             py: 0,
             px: 1,
-            fontSize: "0.75rem",
             color: "text.primary",
             // Bold as well as tinted, so the chosen one does not depend on color.
             "&.Mui-selected": { color: "text.primary", fontWeight: 700 },

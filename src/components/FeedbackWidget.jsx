@@ -86,7 +86,7 @@ function FeedbackWidget() {
         onClick={() => setIsOpen(true)}
         aria-label="Give feedback about this tool"
         aria-haspopup="dialog"
-        sx={{ height: 32, textTransform: "none", whiteSpace: "nowrap", bgcolor: "background.paper" }}
+        sx={{ height: "2rem", textTransform: "none", whiteSpace: "nowrap", bgcolor: "background.paper" }}
       >
         Feedback
       </Button>

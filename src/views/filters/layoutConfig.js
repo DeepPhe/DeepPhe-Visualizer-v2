@@ -1,3 +1,5 @@
+import { TYPE } from "../../constants/typography";
+
 export const FILTER_SECTION_COLUMN_CAP_BY_BREAKPOINT = Object.freeze({
   xs: 1,
   sm: 2,
@@ -200,8 +202,8 @@ export function buildSectionColumnsLayout(items = [], pinnedColumnById = {}, col
 
 export const FILTER_SECTION_LABEL_SX = {
   display: "block",
-  fontSize: "0.85rem",
-  fontWeight: 600,
+  fontSize: TYPE.groupTitle.fontSize,
+  fontWeight: TYPE.groupTitle.fontWeight,
   textTransform: "uppercase",
   letterSpacing: "0.08em",
   color: "text.secondary",

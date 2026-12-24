@@ -2,6 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, Button, Typography } from "@mui/material";
 import { describeBelowLevel } from "../../constants/uiExplanations";
+import { TYPE } from "../../constants/typography";
 
 /**
  * Says how many findings or concepts are below the confidence level, with a button that shows them
@@ -36,7 +37,7 @@ export default function BelowLevelNotice({
         <Button
           size="small"
           onClick={onToggle}
-          sx={{ minHeight: 24, ml: -0.75, px: 0.75, py: 0, fontSize: "0.75rem", textTransform: "none" }}
+          sx={{ minHeight: 24, ml: -0.75, px: 0.75, py: 0, fontSize: TYPE.caption.fontSize, textTransform: "none" }}
         >
           {`${isShown ? "Hide" : "Show"} ${noun}${count === 1 ? "" : "s"} below ${level}%`}
         </Button>

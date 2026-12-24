@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import { Card, CardContent, CardHeader, Typography } from "@mui/material";
 import PatientOverviewStrip from "./PatientOverviewStrip";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 
 /**
@@ -22,13 +22,11 @@ export default function PatientDemographicsPanel({ entries = [] }) {
             variant="subtitle1"
             component="h2"
             sx={{
-              fontWeight: 800,
-              fontSize: "0.95rem",
               // As tall as a header with a fold button, so side-by-side titles line up.
               display: "flex",
               alignItems: "center",
-              minHeight: 30,
-              ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
+              minHeight: "1.875rem",
+              ...(isImproved ? TYPE.panelTitle : {}),
             }}
           >
             Demographics

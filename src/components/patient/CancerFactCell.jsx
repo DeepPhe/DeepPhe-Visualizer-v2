@@ -2,7 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, Typography } from "@mui/material";
 import { getFactLabel } from "../../controllers/cancerComparison";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 
 const UNDOCUMENTED_TITLE = "DeepPhe extracted no value";
 
@@ -21,7 +21,7 @@ export const valueButtonSx = (isActive) => ({
   color: isActive ? "primary.main" : "text.primary",
   textDecoration: isActive ? "underline" : "none",
   textUnderlineOffset: 3,
-  ...PATIENT_VIEW_TYPE.value,
+  ...TYPE.value,
   "&:hover": { textDecoration: "underline" },
   "&:focus-visible": {
     outline: (theme) =>
@@ -46,7 +46,7 @@ export default function CancerFactCell({ cell, activeFactId, onFactSelect }) {
         color="text.disabled"
         title={UNDOCUMENTED_TITLE}
         aria-label="No value extracted"
-        sx={PATIENT_VIEW_TYPE.value}
+        sx={TYPE.value}
       >
         —
       </Typography>

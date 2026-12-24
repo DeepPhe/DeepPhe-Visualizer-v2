@@ -4,6 +4,7 @@
  * count/label text. Kept free of React so it can be unit-tested in isolation.
  */
 import { parsePatientIds } from "../../utils/patientIds";
+import { TYPE, typePx } from "../../constants/typography";
 
 // Layout constants shared by the geometry math (here) and the SVG render (in
 // the component). Kept in the model so there is a single source of truth.
@@ -532,8 +533,8 @@ export function computeChartGeometry({
     : LABEL_COLUMN_MAX_SHARE * LABEL_COLUMN_SHARE_MULTIPLIER,
 }) {
   const textFontSize = isCompactDensity
-    ? Math.max(9, Math.round(10.5 * safeFontScale))
-    : Math.max(10, Math.round(12 * safeFontScale));
+    ? Math.max(9, typePx(TYPE.axisTick, safeFontScale))
+    : Math.max(10, typePx(TYPE.caption, safeFontScale));
   const rowHeight = isCompactDensity
     ? MIN_TARGET_SIZE
     : Math.min(34, Math.max(28, Math.round(30 * safeFontScale)));
@@ -580,7 +581,7 @@ export function computeChartGeometry({
   );
 
   const columnHeaderHeight = Math.max(24, Math.round(26 * safeFontScale));
-  const columnHeaderFontSize = Math.max(10, Math.round(10 * safeFontScale));
+  const columnHeaderFontSize = Math.max(10, typePx(TYPE.badge, safeFontScale));
   const verticalPaddingTop = isCompactDensity ? 3 : 4;
   const verticalPaddingBottom = isCompactDensity ? 3 : 4;
   const calculatedHeight = Math.max(

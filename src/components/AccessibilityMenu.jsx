@@ -25,6 +25,7 @@ import {
   ACCESSIBILITY_ISSUES_URL,
   ACCESSIBILITY_STATEMENT_ROUTE,
 } from "../constants/accessibility";
+import { FONT_SCALE_OPTIONS, stepTextScale, useTextScale } from "../utils/textSize";
 
 function SettingSwitch({ label, description, checked, onToggle }) {
   const descriptionId = useId();
@@ -105,7 +106,7 @@ function NewTabLink({ children, ...linkProps }) {
       {...linkProps}
     >
       {children}
-      <OpenInNewIcon sx={{ fontSize: 16 }} aria-hidden="true" />
+      <OpenInNewIcon sx={{ fontSize: "1rem" }} aria-hidden="true" />
       <Box component="span" sx={visuallyHidden}>
         (opens in a new tab)
       </Box>
@@ -120,20 +121,14 @@ NewTabLink.propTypes = {
 /**
  * The toolbar's Accessibility button and the panel it opens: display settings,
  * what the app says about its WCAG conformance, and where to read or report more.
- *
- * Text size is shown only when `onChangeFontScale` is given, because only the
- * filter cards respond to it.
  */
 export default function AccessibilityMenu({
-  fontScalePercentLabel = "100%",
-  canDecreaseFontScale = false,
-  canIncreaseFontScale = false,
-  onChangeFontScale = undefined,
   highContrast = false,
   onToggleHighContrast = undefined,
   reducedMotion = false,
   onToggleReducedMotion = undefined,
 }) {
+  const textScale = useTextScale();
   const [anchorEl, setAnchorEl] = useState(null);
   const popoverActionRef = useRef(null);
   const baseId = useId();
@@ -144,7 +139,7 @@ export default function AccessibilityMenu({
   // These settings can resize the panel or move its button while it is open.
   useEffect(() => {
     popoverActionRef.current?.updatePosition();
-  }, [fontScalePercentLabel, highContrast]);
+  }, [textScale, highContrast]);
 
   return (
     <>
@@ -157,7 +152,7 @@ export default function AccessibilityMenu({
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
         data-testid="accessibility-menu-button"
-        sx={{ height: 32, textTransform: "none", whiteSpace: "nowrap", bgcolor: "background.paper" }}
+        sx={{ height: "2rem", textTransform: "none", whiteSpace: "nowrap", bgcolor: "background.paper" }}
       >
         Accessibility
       </Button>
@@ -174,50 +169,48 @@ export default function AccessibilityMenu({
             role: "dialog",
             "aria-modal": true,
             "aria-labelledby": titleId,
-            sx: { width: 320, maxWidth: "calc(100vw - 32px)", mt: 0.5, p: 2 },
+            sx: { width: "20rem", maxWidth: "calc(100vw - 32px)", mt: 0.5, p: 2 },
           },
         }}
       >
         <Stack spacing={1.5}>
-          <Typography id={titleId} component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>
+          <Typography id={titleId} component="h2" variant="subtitle1">
             Accessibility
           </Typography>
 
-          {onChangeFontScale ? (
-            <Box>
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  Text size
-                </Typography>
-                <Box role="group" aria-label="Text size" sx={{ display: "inline-flex", alignItems: "center" }}>
-                  <FontStepButton
-                    label="Decrease text size"
-                    isAvailable={canDecreaseFontScale}
-                    onStep={() => onChangeFontScale(-1)}
-                  >
-                    <RemoveIcon fontSize="small" />
-                  </FontStepButton>
-                  <Typography
-                    variant="body2"
-                    aria-live="polite"
-                    sx={{ minWidth: 48, textAlign: "center", fontVariantNumeric: "tabular-nums" }}
-                  >
-                    {fontScalePercentLabel}
-                  </Typography>
-                  <FontStepButton
-                    label="Increase text size"
-                    isAvailable={canIncreaseFontScale}
-                    onStep={() => onChangeFontScale(1)}
-                  >
-                    <AddIcon fontSize="small" />
-                  </FontStepButton>
-                </Box>
-              </Box>
-              <Typography variant="caption" component="p" color="text.secondary">
-                Changes the filter cards. To enlarge everything, use your browser&apos;s zoom.
+          <Box>
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                Text size
               </Typography>
+              <Box role="group" aria-label="Text size" sx={{ display: "inline-flex", alignItems: "center" }}>
+                <FontStepButton
+                  label="Decrease text size"
+                  isAvailable={textScale > FONT_SCALE_OPTIONS[0]}
+                  onStep={() => stepTextScale(-1)}
+                >
+                  <RemoveIcon fontSize="small" />
+                </FontStepButton>
+                <Typography
+                  variant="body2"
+                  aria-live="polite"
+                  sx={{ minWidth: "3rem", textAlign: "center", fontVariantNumeric: "tabular-nums" }}
+                >
+                  {`${Math.round(textScale * 100)}%`}
+                </Typography>
+                <FontStepButton
+                  label="Increase text size"
+                  isAvailable={textScale < FONT_SCALE_OPTIONS[FONT_SCALE_OPTIONS.length - 1]}
+                  onStep={() => stepTextScale(1)}
+                >
+                  <AddIcon fontSize="small" />
+                </FontStepButton>
+              </Box>
             </Box>
-          ) : null}
+            <Typography variant="caption" component="p" color="text.secondary">
+              Changes all text, on every page. Your browser remembers it.
+            </Typography>
+          </Box>
 
           <SettingSwitch
             label="High contrast"
@@ -266,10 +259,6 @@ export default function AccessibilityMenu({
 }
 
 AccessibilityMenu.propTypes = {
-  fontScalePercentLabel: PropTypes.string,
-  canDecreaseFontScale: PropTypes.bool,
-  canIncreaseFontScale: PropTypes.bool,
-  onChangeFontScale: PropTypes.func,
   highContrast: PropTypes.bool,
   onToggleHighContrast: PropTypes.func,
   reducedMotion: PropTypes.bool,
