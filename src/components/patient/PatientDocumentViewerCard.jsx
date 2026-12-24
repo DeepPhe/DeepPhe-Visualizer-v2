@@ -39,10 +39,16 @@ import {
   GROUP_FAMILY_BY_NAME,
   buildConfidenceHistogram,
   buildDocumentMentionData,
+  buildLegendEntries,
   buildMentionHighlightModel,
   fadeHighlightColor,
 } from "../../utils/patientView/documentMentions";
-import { getMarkEdgeColor, getOverlaySurface, getReadableTextColor } from "../../utils/colorContrast";
+import {
+  getMarkEdgeColor,
+  getOverlaySurface,
+  getReadableTextColor,
+  getSeamColor,
+} from "../../utils/colorContrast";
 import { EPISODE_COLORS, normalizeEpisodeLabel } from "../../utils/patientView/timelineChartLayout";
 import { getTimelineSvgColors } from "./PatientDocumentsCard";
 import SectionCollapseToggle from "./SectionCollapseToggle";
@@ -114,16 +120,6 @@ const GROUP_FAMILY_RANK = GROUP_FAMILY_ORDER.reduce((accumulator, familyName, in
   accumulator[familyName] = index;
   return accumulator;
 }, {});
-
-const GROUP_FAMILY_COLOR = {
-  Anatomy: fadeHighlightColor("#99E6E6"),
-  Device: fadeHighlightColor("#785ef0"),
-  Finding: fadeHighlightColor("#ffbcdd"),
-  Disorder: fadeHighlightColor("#7fce94"),
-  Severity: fadeHighlightColor("#ff8712"),
-  Attribute: fadeHighlightColor("#ffef00"),
-  Intervention: fadeHighlightColor("#ca99f4"),
-};
 
 function clamp(value, minValue, maxValue) {
   return Math.min(maxValue, Math.max(minValue, value));
@@ -1107,6 +1103,16 @@ const MentionText = React.memo(function MentionText({
           ? GREYED_MENTION_COLOR
           : groupColorByName[mention.group] || "#E5E7EB";
         const mentionTextColor = getReadableTextColor(color);
+        // Two groups of one family have the same color, so a line shows where one ends and the
+        // other starts.
+        const hasSeam =
+          previous?.type === "mention" &&
+          previous.end === segment.begin &&
+          !previous.isBelowLevel &&
+          !previous.isGreyed &&
+          !segment.isGreyed &&
+          previous.mention.group !== mention.group &&
+          groupColorByName[previous.mention.group] === groupColorByName[mention.group];
         const statusLabel = mention.groupOff
           ? ". Group switched off"
           : segment.lowConceptLabels.length > 0
@@ -1165,6 +1171,7 @@ const MentionText = React.memo(function MentionText({
               }}
               data-selected={segment.isSelected ? "true" : undefined}
               data-greyed={segment.isGreyed ? "true" : undefined}
+              data-seam={hasSeam ? "true" : undefined}
               {...firstSelectedProps}
               sx={{
                 // Layout-neutral highlight: padding is cancelled by the negative margin and the
@@ -1192,6 +1199,17 @@ const MentionText = React.memo(function MentionText({
                 display: "inline",
                 WebkitBoxDecorationBreak: "clone",
                 boxDecorationBreak: "clone",
+                // An empty inline box: it takes no room, and only the first line of a wrapped
+                // mention has it.
+                ...(hasSeam
+                  ? {
+                      "&::before": {
+                        content: '""',
+                        borderLeft: `1px solid ${getSeamColor(color)}`,
+                        mr: "-1px",
+                      },
+                    }
+                  : {}),
                 "&:focus-visible": {
                   outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
                   outlineOffset: 1,
@@ -1395,6 +1413,7 @@ export default function PatientDocumentViewerCard({
     () => sortedGroupNames.filter((groupName) => !disabledGroupSet.has(groupName)),
     [disabledGroupSet, sortedGroupNames]
   );
+  const legendEntries = useMemo(() => buildLegendEntries(legendGroupNames), [legendGroupNames]);
   const groupScope =
     legendGroupNames.length < sortedGroupNames.length ? " in the groups that are on" : "";
   const allGroupsOff = sortedGroupNames.length > 0 && legendGroupNames.length === 0;
@@ -1926,12 +1945,13 @@ export default function PatientDocumentViewerCard({
               <Box sx={{ p: 1.25, ...(embedded ? { overflow: "visible" } : {}) }}>
                 <TabPanel value={activeTab} index={0}>
                   <Stack spacing={1}>
-                    {legendGroupNames.length > 0 ? (
+                    {legendEntries.length > 0 ? (
                       <Box
                         sx={{
                           display: "flex",
                           flexWrap: "wrap",
-                          gap: 1,
+                          columnGap: 1.5,
+                          rowGap: 0.5,
                           pb: 0.75,
                           borderBottom: 1,
                           borderColor: "divider",
@@ -1939,13 +1959,15 @@ export default function PatientDocumentViewerCard({
                         role="list"
                         aria-label="Concept group legend"
                       >
-                        {legendGroupNames.map((groupName) => {
-                          const color = highlightModel.groupColorByName[groupName] || DEFAULT_GROUP_COLOR;
+                        {legendEntries.map(({ family, groupNames }) => {
+                          const color =
+                            highlightModel.groupColorByName[groupNames[0]] || DEFAULT_GROUP_COLOR;
                           return (
                             <Box
-                              key={groupName}
+                              key={family}
                               role="listitem"
-                              sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+                              // The swatch stays beside the first line of a long list of names.
+                              sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}
                             >
                               <Box
                                 aria-hidden="true"
@@ -1963,7 +1985,7 @@ export default function PatientDocumentViewerCard({
                                 color="text.secondary"
                                 sx={{ fontSize: "0.68rem" }}
                               >
-                                {groupName}
+                                {groupNames.join(", ")}
                               </Typography>
                             </Box>
                           );
@@ -2022,16 +2044,14 @@ export default function PatientDocumentViewerCard({
                     </Stack>
 
                     {(() => {
-                      const renderChip = (conceptRow, familyColor, isBelowLevel = false) => {
+                      const renderChip = (conceptRow, isBelowLevel = false) => {
                         const isSelected = selectedConceptIdSet.has(conceptRow.conceptId);
                         const chipAnchor = getChipAnchor(conceptRow.conceptId);
                         const rememberChip = (event) => {
                           chipAnchor.contextElement = event.currentTarget;
                         };
                         const conceptColor =
-                          familyColor ??
-                          highlightModel.groupColorByName[conceptRow.group] ??
-                          DEFAULT_GROUP_COLOR;
+                          highlightModel.groupColorByName[conceptRow.group] ?? DEFAULT_GROUP_COLOR;
                         const chipBackgroundColor = conceptColor;
                         const chipTextColor = getReadableTextColor(conceptColor);
                         // A selected chip is outlined in the primary text
@@ -2159,7 +2179,7 @@ export default function PatientDocumentViewerCard({
                                   {family}
                                 </Typography>
                                 <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
-                                  {rows.map((row) => renderChip(row, GROUP_FAMILY_COLOR[family] ?? DEFAULT_GROUP_COLOR))}
+                                  {rows.map((row) => renderChip(row))}
                                 </Stack>
                               </Box>
                             ))}
@@ -2184,15 +2204,7 @@ export default function PatientDocumentViewerCard({
                                 {describeBelowLevelHeading(belowLevelRows.length, deferredMinConfidencePercent)}
                               </Typography>
                               <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
-                                {belowLevelRows.map((row) =>
-                                  renderChip(
-                                    row,
-                                    conceptGrouping === "byGroup"
-                                      ? GROUP_FAMILY_COLOR[row.family] ?? DEFAULT_GROUP_COLOR
-                                      : undefined,
-                                    true
-                                  )
-                                )}
+                                {belowLevelRows.map((row) => renderChip(row, true))}
                               </Stack>
                             </Box>
                           ) : null}
