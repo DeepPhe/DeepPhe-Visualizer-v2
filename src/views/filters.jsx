@@ -29,16 +29,17 @@ import {
   fetchPatientDocuments,
 } from "../clients/deepphe-data-api";
 import { useBatchDataLoader } from "../hooks/useBatchDataLoader";
+import { useMergedFilterCards } from "../hooks/useMergedFilterCards";
+import { useNotDocumentedCounts } from "../hooks/useNotDocumentedCounts";
 import { useRollupParentTotals } from "../hooks/useRollupParentTotals";
 import { usePatientsWithValueByCard } from "../hooks/usePatientsWithValueByCard";
 import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
 import { useMeasurementConvergenceGuard } from "../hooks/useMeasurementConvergenceGuard";
 import {
-  FONT_SCALE_OPTIONS,
-  findClosestFontScaleIndex,
+  CANCER_SOURCE,
   useFilterPagePreferences,
 } from "../hooks/useFilterPagePreferences";
-import { getThemeByKey } from "../themes";
+import { createTypography, getThemeByKey } from "../themes";
 import {
   THEME_EDITOR_MENU_VALUE,
   buildThemeColorOverridePatch,
@@ -64,14 +65,17 @@ import FilterSectionCard from "./filters/FilterSectionCard";
 import FilterDetailModal from "./filters/FilterDetailModal";
 import ThemeBuilderDialog from "./filters/ThemeBuilderDialog";
 import FiltersToolbar from "./filters/FiltersToolbar";
+import ExampleCard from "./filters/ExampleCard";
+import CancerSourceToggle from "./filters/CancerSourceToggle";
+import { selectCancerSourceRows } from "./filters/mergedCards";
+import { withNotDocumentedRow } from "./filters/notDocumented";
+import { isNotDocumentedValue } from "../constants/notDocumented";
+import { NOT_DOCUMENTED_FAILED_MESSAGE } from "../constants/uiExplanations";
 import FilterSectionHeader from "./filters/FilterSectionHeader";
-import FilterConceptGroupToggle from "./filters/FilterConceptGroupToggle";
 import {
   buildCollapsibleSections,
   getCardKey,
-  getConceptGroupId,
   getHiddenCardKeys,
-  getSectionDrawState,
   readCollapseOverrides,
   readSectionColumns,
   resolveCollapsedSectionIds,
@@ -107,7 +111,6 @@ import {
   buildAgeDecileInstanceMap,
   filterRowsByQuery,
   getFilterCustomSortOrder,
-  getFilterDefaultSortMode,
   getFilterDisplayName,
   getFilterMaxHeightPx,
   getSortDimensionFromMode,
@@ -127,13 +130,13 @@ import { formatSelectionText } from "./filters/cohortNarrative";
 import { buildPatientIdIndex, computeFilterPatientSet } from "./filters/clientFilterMath";
 import {
   buildActiveFilters,
+  getFilterClassKey,
   getFilterRowKey,
   getRowInstancesForClass,
   isSameFilterClass,
   resolveRequestFilters,
   syncExpandedParentsByClass,
   syncSelectionByClass,
-  syncSortModeByClass,
   toFilterItem,
 } from "./filters/filterRequest";
 import {
@@ -148,13 +151,16 @@ import {
   FONT_FAMILY_OPTIONS,
   applyHighContrast,
   getInitialFontFamilyKey,
-  getScaledCustomThemeValues,
 } from "./filters/filterAppearance";
 
 // Shared frozen empty array used as a stable fallback for per-card selection
 // values. A fresh `[]` fallback would give each memoized card a new prop
 // identity every render, defeating React.memo on HorizontalBarFilter.
 const EMPTY_SELECTION = Object.freeze([]);
+const CANCER_CLASS = "CANCER";
+// The Cancer card's names are long and can start with their source, so they get more room than the bars.
+const CANCER_LABEL_COLUMN_MAX_SHARE = 0.72;
+const EXAMPLE_CARD_ID = "example-card";
 
 const PATIENT_GRID_DEFAULT_PAGE_SIZE = 10;
 const PATIENT_GRID_MAXIMIZED_PAGE_SIZE = 40;
@@ -280,10 +286,15 @@ function FiltersViewContent() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    defaultSortMode,
+    changeDefaultSortMode,
+    cancerSource,
+    changeCancerSource,
+    isExampleCardOpen,
+    toggleExampleCard,
     isDrawerExpanded: isPatientGridDockExpanded,
     setIsDrawerExpanded: setIsPatientGridDockExpanded,
     changeTheme,
-    changeFontScale,
     toggleHighContrast,
     toggleReducedMotion,
     toggleShowBarBehindDots,
@@ -327,25 +338,16 @@ function FiltersViewContent() {
     const selectedFontFamily = FONT_FAMILY_OPTIONS.find((option) => option.key === fontFamilyKey);
 
     if (selectedFontFamily?.stack) {
-      theme = createTheme(theme, {
-        typography: {
-          fontFamily: selectedFontFamily.stack,
-        },
-      });
+      // Each variant has its own copy of the typeface, so the whole typography is made again.
+      theme = createTheme({ ...theme, typography: createTypography(selectedFontFamily.stack) });
     }
 
     if (highContrast) {
       theme = applyHighContrast(theme);
     }
 
-    if (fontScale !== 1) {
-      theme = createTheme(theme, {
-        custom: getScaledCustomThemeValues(theme.custom || {}, fontScale),
-      });
-    }
-
     return theme;
-  }, [activeThemeColorPatch, fontFamilyKey, fontScale, highContrast, selectedBaseTheme]);
+  }, [activeThemeColorPatch, fontFamilyKey, highContrast, selectedBaseTheme]);
   useRenderCause("body", {
     activeTheme,
     selectedBaseTheme,
@@ -408,9 +410,9 @@ function FiltersViewContent() {
           }
         ),
         filterAreaWidth,
-        FILTER_SECTION_LANE_MIN_WIDTH_PX
+        FILTER_SECTION_LANE_MIN_WIDTH_PX * Math.max(1, fontScale)
       ),
-    [filterAreaWidth, isCompactDensity, isLgUp, isMdUp, isSmUp, isXlUp]
+    [filterAreaWidth, fontScale, isCompactDensity, isLgUp, isMdUp, isSmUp, isXlUp]
   );
   const custom = useMemo(() => activeTheme.custom || {}, [activeTheme.custom]);
   const initialLoadStartRef = useRef(
@@ -436,7 +438,6 @@ function FiltersViewContent() {
     [themeKey, changeTheme, openThemeBuilder]
   );
 
-  const handleFontScaleChange = changeFontScale;
   const handleHighContrastToggle = toggleHighContrast;
   const handleReducedMotionToggle = toggleReducedMotion;
   const handleShowBarBehindDotsToggle = toggleShowBarBehindDots;
@@ -465,9 +466,23 @@ function FiltersViewContent() {
   const getOmopSummaryForFilters = useCallback(() => getOmopSummary({ includePatientIds: false }), []);
   const getAttributesSummaryForFilters = useCallback(() => getAttributesSummary({ includePatientIds: false }), []);
   const getConceptsSummaryForFilters = useCallback(() => getConceptsSummary({ includePatientIds: false }), []);
-  const omopData = useBatchDataLoader(getOmopSummaryForFilters, "OMOP");
-  const attributeData = useBatchDataLoader(getAttributesSummaryForFilters, "Attributes");
-  const conceptData = useBatchDataLoader(getConceptsSummaryForFilters, "Concepts");
+  // The Close button goes away with the card, so the focus moves to the button that brings it back.
+  const closeExampleCard = useCallback(() => {
+    toggleExampleCard();
+    document.getElementById(`${EXAMPLE_CARD_ID}-toggle`)?.focus();
+  }, [toggleExampleCard]);
+
+  const loadedData = {
+    omopData: useBatchDataLoader(getOmopSummaryForFilters, "OMOP"),
+    attributeData: useBatchDataLoader(getAttributesSummaryForFilters, "Attributes"),
+    conceptData: useBatchDataLoader(getConceptsSummaryForFilters, "Concepts"),
+  };
+  const { omopData, attributeData, conceptData, mergedSourcesByCardKey, mergePlan } = useMergedFilterCards(loadedData);
+  const {
+    countBySources: notDocumentedCounts,
+    isPending: isNotDocumentedPending,
+    hasFailed: hasNotDocumentedFailed,
+  } = useNotDocumentedCounts(loadedData, mergePlan);
   // Dataset-wide total patient count, resolved once as the distinct union of
   // patient IDs across every OMOP class. The bar summaries are intentionally
   // loaded without patient IDs (for speed), so this is a dedicated one-shot
@@ -478,6 +493,8 @@ function FiltersViewContent() {
   const [selectedAttributeValuesByClass, setSelectedAttributeValuesByClass] = useState({});
   const [selectedConceptValuesByClass, setSelectedConceptValuesByClass] = useState({});
   const [expandedParentsByClass, setExpandedParentsByClass] = useState({});
+  // Only the cards sorted on their own, in the Filter Details dialog. Every other card uses
+  // defaultSortMode, set in the toolbar.
   const [omopSortModeByClass, setOmopSortModeByClass] = useState({});
   const [attributeSortModeByClass, setAttributeSortModeByClass] = useState({});
   const [conceptSortModeByClass, setConceptSortModeByClass] = useState({});
@@ -720,8 +737,8 @@ function FiltersViewContent() {
     shouldInjectCohortOverviewAttributes,
   ]);
 
-  // Collapsible sections. Concept cards start collapsed, everything else open; the user's choices
-  // are saved per browser. A collapsed section draws no cards and asks for no row counts.
+  // Collapsible sections. The user's choices are saved per browser. A collapsed section draws no cards
+  // and asks for no row counts.
   const [collapseOverrides, setCollapseOverrides] = useState(() => readCollapseOverrides());
   const collapseOverridesRef = useRef(collapseOverrides);
   const collapsibleSections = useMemo(
@@ -782,13 +799,59 @@ function FiltersViewContent() {
       ),
     [attributeConceptFilterSets]
   );
+  const isCancerCardMerged = Boolean(mergedSourcesByCardKey[getFilterClassKey("omop", CANCER_CLASS)]);
+  // With one source chosen, the selected values of the other stay listed, so the rows depend on them.
+  const selectedCancerValues = selectedOmopValuesByClass[CANCER_CLASS];
+  const keptCancerValues =
+    isCancerCardMerged && cancerSource !== CANCER_SOURCE.BOTH && selectedCancerValues
+      ? selectedCancerValues
+      : EMPTY_SELECTION;
+  // The same for its "Not documented" rows, one for each choice of source. As text, so that selecting
+  // any other value leaves the rows as they are.
+  const selectedCancerNotDocumented = (selectedCancerValues || EMPTY_SELECTION).filter(isNotDocumentedValue).join("|");
+  // A card's rows with its "Not documented" row, if it has one.
+  const addNotDocumentedRow = useCallback(
+    (rows, type, className, cancer) =>
+      withNotDocumentedRow(
+        rows,
+        mergedSourcesByCardKey[getFilterClassKey(type, className)] || [{ type, className }],
+        notDocumentedCounts,
+        cancer
+      ),
+    [mergedSourcesByCardKey, notDocumentedCounts]
+  );
   const chartDataByClass = useMemo(() => {
     const next = {};
     orderedOmopClasses.forEach((className) => {
-      next[className] = toChartData(omopData.summaryByClass[className], "omop", className);
+      const rows = toChartData(omopData.summaryByClass[className], "omop", className);
+      if (isCancerCardMerged && className === CANCER_CLASS) {
+        next[className] = addNotDocumentedRow(
+          selectCancerSourceRows(rows, cancerSource, keptCancerValues),
+          "omop",
+          className,
+          { source: cancerSource, selectedValues: selectedCancerNotDocumented.split("|") }
+        );
+      } else if (normalizeClassName(className) === AGE_AT_DX_CLASS) {
+        // Its row is added to the age groups, below.
+        next[className] = rows;
+      } else {
+        next[className] = addNotDocumentedRow(rows, "omop", className);
+      }
     });
     return next;
-  }, [orderedOmopClasses, omopData.summaryByClass]);
+  }, [
+    addNotDocumentedRow,
+    cancerSource,
+    isCancerCardMerged,
+    keptCancerValues,
+    orderedOmopClasses,
+    omopData.summaryByClass,
+    selectedCancerNotDocumented,
+  ]);
+  const cancerSourceControl = useMemo(
+    () => (isCancerCardMerged ? <CancerSourceToggle value={cancerSource} onChange={changeCancerSource} /> : null),
+    [cancerSource, changeCancerSource, isCancerCardMerged]
+  );
   const attributeChartDataByClass = useMemo(() => {
     const next = {};
     orderedAttributeFilterClasses.forEach((className) => {
@@ -830,7 +893,7 @@ function FiltersViewContent() {
       const classData = attributeChartDataByClass[className] || [];
 
       if (!isAttributeRollupClass(className)) {
-        next[className] = classData;
+        next[className] = addNotDocumentedRow(classData, "attributes", className);
         return;
       }
 
@@ -856,11 +919,17 @@ function FiltersViewContent() {
         displayRows.push(...childRows);
       });
 
-      next[className] = displayRows;
+      next[className] = addNotDocumentedRow(displayRows, "attributes", className);
     });
 
     return next;
-  }, [attributeChartDataByClass, expandedParentsByClass, orderedAttributeFilterClasses, rolledUpChartDataByClass]);
+  }, [
+    addNotDocumentedRow,
+    attributeChartDataByClass,
+    expandedParentsByClass,
+    orderedAttributeFilterClasses,
+    rolledUpChartDataByClass,
+  ]);
   const conceptChartDataByClass = useMemo(() => {
     const next = {};
     orderedConceptClasses.forEach((className) => {
@@ -871,10 +940,10 @@ function FiltersViewContent() {
   const conceptDisplayChartDataByClass = useMemo(() => {
     const next = {};
     orderedConceptClasses.forEach((className) => {
-      next[className] = conceptChartDataByClass[className] || [];
+      next[className] = addNotDocumentedRow(conceptChartDataByClass[className] || [], "concepts", className);
     });
     return next;
-  }, [conceptChartDataByClass, orderedConceptClasses]);
+  }, [addNotDocumentedRow, conceptChartDataByClass, orderedConceptClasses]);
   const ageAtDxClassName = useMemo(
     () => orderedOmopClasses.find((className) => normalizeClassName(className) === AGE_AT_DX_CLASS) || "",
     [orderedOmopClasses]
@@ -885,7 +954,10 @@ function FiltersViewContent() {
     }
     return chartDataByClass[ageAtDxClassName] || [];
   }, [ageAtDxClassName, chartDataByClass]);
-  const ageAtDxDecileChartData = useMemo(() => buildAgeDecileChartData(ageAtDxRawChartData), [ageAtDxRawChartData]);
+  const ageAtDxDecileChartData = useMemo(
+    () => addNotDocumentedRow(buildAgeDecileChartData(ageAtDxRawChartData), "omop", ageAtDxClassName),
+    [addNotDocumentedRow, ageAtDxClassName, ageAtDxRawChartData]
+  );
   const ageDecileInstanceMap = useMemo(() => buildAgeDecileInstanceMap(ageAtDxRawChartData), [ageAtDxRawChartData]);
   const chartClassRows = useMemo(() => {
     const rows = [];
@@ -948,23 +1020,25 @@ function FiltersViewContent() {
             {
               type,
               class: className,
-              // An expanded group's values are covered by the group itself.
-              instances: data.filter((row) => !row?._isChild).map((row) => row.label),
+              // An expanded group's values are covered by the group itself, and "Not documented" is no value.
+              instances: data.filter((row) => !row?._isChild && !row?.isNotDocumented).map((row) => row.label),
             },
           ],
           ageAtDxSelectionMode,
           ageDecileInstanceMap,
           rollupInstanceMapByClass,
+          mergedSourcesByCardKey,
         });
         return filter ? [{ cardKey: getCardKey(type, className), filter }] : [];
       }),
-    [ageAtDxSelectionMode, ageDecileInstanceMap, visibleChartClassRows, rollupInstanceMapByClass]
+    [ageAtDxSelectionMode, ageDecileInstanceMap, mergedSourcesByCardKey, visibleChartClassRows, rollupInstanceMapByClass]
   );
   // Asked for once the counts the user is waiting for are in.
   const patientsWithValueByCard = usePatientsWithValueByCard(cardsWithAllValues, isInitialIncludedCountsReady);
   const isLoading = omopData.isLoading;
   const isAttributeLoading = attributeData.isLoading;
-  const isConceptLoading = conceptData.isLoading;
+  // Also while the "Not documented" counts are on their way, so no card grows by a row after it is shown.
+  const isConceptLoading = conceptData.isLoading || isNotDocumentedPending;
   const rootError = omopData.errorMessage;
   const attributeRootError = attributeData.errorMessage;
   const conceptRootError = conceptData.errorMessage;
@@ -1017,8 +1091,9 @@ function FiltersViewContent() {
         ageAtDxSelectionMode,
         ageDecileInstanceMap,
         rollupInstanceMapByClass,
+        mergedSourcesByCardKey,
       }),
-    [activeFilters, ageAtDxSelectionMode, ageDecileInstanceMap, rollupInstanceMapByClass]
+    [activeFilters, ageAtDxSelectionMode, ageDecileInstanceMap, mergedSourcesByCardKey, rollupInstanceMapByClass]
   );
   const hasSelections = activeFilters.length > 0;
   const getPatientSummary = useCallback(async (patientId) => {
@@ -1133,6 +1208,7 @@ function FiltersViewContent() {
               ageAtDxSelectionMode,
               ageDecileInstanceMap,
               rollupInstanceMapByClass,
+              mergedSourcesByCardKey,
             });
             if (availableRequestFilters.length > 0) {
               countRequests.push({
@@ -1153,6 +1229,7 @@ function FiltersViewContent() {
           ageAtDxSelectionMode,
           ageDecileInstanceMap,
           rollupInstanceMapByClass,
+          mergedSourcesByCardKey,
         });
 
         if (rowRequestFilters.length === 0) {
@@ -1553,6 +1630,7 @@ function FiltersViewContent() {
     isConceptLoading,
     isLoading,
     markInitialIncludedCountsReady,
+    mergedSourcesByCardKey,
     rollupInstanceMapByClass,
     visibleChartClassRows,
   ]);
@@ -1579,38 +1657,8 @@ function FiltersViewContent() {
     );
   }, [orderedAttributeFilterClasses, rolledUpChartDataByClass]);
   useEffect(() => {
-    setOmopSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedOmopClasses,
-        (className) => getFilterDefaultSortMode("omop", className),
-        normalizeChartSortMode
-      )
-    );
-  }, [orderedOmopClasses]);
-  useEffect(() => {
-    setAttributeSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedAttributeFilterClasses,
-        (className) => getFilterDefaultSortMode("attributes", className),
-        normalizeChartSortMode
-      )
-    );
-  }, [orderedAttributeFilterClasses]);
-  useEffect(() => {
     setSelectedConceptValuesByClass((previousSelections) =>
       syncSelectionByClass(previousSelections, orderedConceptClasses)
-    );
-  }, [orderedConceptClasses]);
-  useEffect(() => {
-    setConceptSortModeByClass((previousModes) =>
-      syncSortModeByClass(
-        previousModes,
-        orderedConceptClasses,
-        (className) => getFilterDefaultSortMode("concepts", className),
-        normalizeChartSortMode
-      )
     );
   }, [orderedConceptClasses]);
 
@@ -2743,11 +2791,17 @@ function FiltersViewContent() {
   const deferredIncludedPatientIdsByRowKey = useDeferredValue(includedPatientIdsByRowKey);
   const deferredHasSelections = useDeferredValue(hasSelections);
   const [canDeferIncludedCounts, setCanDeferIncludedCounts] = useState(false);
+  // Switch only when the copies have caught up. Before that they still hold the empty maps the page
+  // started with, and the dots would vanish until the next deferred render.
+  const areDeferredCountsCurrent =
+    deferredIncludedCountByRowKey === includedCountByRowKey &&
+    deferredIncludedPatientIdsByRowKey === includedPatientIdsByRowKey &&
+    deferredHasSelections === hasSelections;
   useEffect(() => {
-    if (isInitialIncludedCountsReady && !canDeferIncludedCounts) {
+    if (isInitialIncludedCountsReady && areDeferredCountsCurrent) {
       setCanDeferIncludedCounts(true);
     }
-  }, [canDeferIncludedCounts, isInitialIncludedCountsReady]);
+  }, [areDeferredCountsCurrent, isInitialIncludedCountsReady]);
   const rowsHasSelections = canDeferIncludedCounts ? deferredHasSelections : hasSelections;
   const rowsIncludedCountByRowKey = canDeferIncludedCounts ? deferredIncludedCountByRowKey : includedCountByRowKey;
   const rowsIncludedPatientIdsByRowKey = canDeferIncludedCounts
@@ -3017,7 +3071,7 @@ function FiltersViewContent() {
         : normalizedType === "concepts"
         ? conceptData.errorsByClass[className] || ""
         : omopData.errorsByClass[className] || "";
-    const sortMode = sortModeByClass[className] || getFilterDefaultSortMode(normalizedType, className);
+    const sortMode = sortModeByClass[className] || defaultSortMode;
 
     return {
       type: normalizedType,
@@ -3039,6 +3093,7 @@ function FiltersViewContent() {
     conceptData.errorsByClass,
     conceptDisplayChartDataByClass,
     conceptSortModeByClass,
+    defaultSortMode,
     getChartDataForDensity,
     omopChartDataWithIncludedByClass,
     omopData.errorsByClass,
@@ -3085,33 +3140,36 @@ function FiltersViewContent() {
     const nextSortMode = toSortMode(activeFilterSortDimension, nextDirection);
     setFilterSortMode(activeFilterDetail.type, activeFilterDetail.className, nextSortMode);
   }, [activeFilterDetail, activeFilterSortDimension, activeFilterSortDirection, setFilterSortMode]);
+  const clearCardSortModes = useCallback(() => {
+    setOmopSortModeByClass({});
+    setAttributeSortModeByClass({});
+    setConceptSortModeByClass({});
+  }, []);
+  // The toolbar sorts every card, including any that was sorted on its own.
+  const handleDefaultSortModeChange = useCallback(
+    (nextSortMode) => {
+      changeDefaultSortMode(nextSortMode);
+      clearCardSortModes();
+    },
+    [changeDefaultSortMode, clearCardSortModes]
+  );
   const handleResetAllFilters = useCallback(() => {
     setSelectedOmopValuesByClass(syncSelectionByClass({}, orderedOmopClasses));
     setSelectedAttributeValuesByClass(syncSelectionByClass({}, orderedAttributeFilterClasses));
     setSelectedConceptValuesByClass(syncSelectionByClass({}, orderedConceptClasses));
     setExpandedParentsByClass(syncExpandedParentsByClass({}, orderedAttributeFilterClasses, rolledUpChartDataByClass));
 
-    const nextOmopSortModes = {};
-    orderedOmopClasses.forEach((className) => {
-      nextOmopSortModes[className] = getFilterDefaultSortMode("omop", className);
-    });
-    setOmopSortModeByClass(nextOmopSortModes);
-
-    const nextAttributeSortModes = {};
-    orderedAttributeFilterClasses.forEach((className) => {
-      nextAttributeSortModes[className] = getFilterDefaultSortMode("attributes", className);
-    });
-    setAttributeSortModeByClass(nextAttributeSortModes);
-
-    const nextConceptSortModes = {};
-    orderedConceptClasses.forEach((className) => {
-      nextConceptSortModes[className] = getFilterDefaultSortMode("concepts", className);
-    });
-    setConceptSortModeByClass(nextConceptSortModes);
+    clearCardSortModes();
 
     setActiveFilterModal(null);
     setActiveFilterSearchQuery("");
-  }, [orderedAttributeFilterClasses, orderedConceptClasses, orderedOmopClasses, rolledUpChartDataByClass]);
+  }, [
+    clearCardSortModes,
+    orderedAttributeFilterClasses,
+    orderedConceptClasses,
+    orderedOmopClasses,
+    rolledUpChartDataByClass,
+  ]);
   const hasExpandedParentFilters = useMemo(
     () =>
       Object.values(expandedParentsByClass).some(
@@ -3119,37 +3177,13 @@ function FiltersViewContent() {
       ),
     [expandedParentsByClass]
   );
-  const hasNonDefaultOmopSortMode = useMemo(
-    () =>
-      orderedOmopClasses.some(
-        (className) =>
-          normalizeChartSortMode(omopSortModeByClass[className]) !== getFilterDefaultSortMode("omop", className)
-      ),
-    [omopSortModeByClass, orderedOmopClasses]
-  );
-  const hasNonDefaultAttributeSortMode = useMemo(
-    () =>
-      orderedAttributeFilterClasses.some(
-        (className) =>
-          normalizeChartSortMode(attributeSortModeByClass[className]) !==
-          getFilterDefaultSortMode("attributes", className)
-      ),
-    [attributeSortModeByClass, orderedAttributeFilterClasses]
-  );
-  const hasNonDefaultConceptSortMode = useMemo(
-    () =>
-      orderedConceptClasses.some(
-        (className) =>
-          normalizeChartSortMode(conceptSortModeByClass[className]) !== getFilterDefaultSortMode("concepts", className)
-      ),
-    [conceptSortModeByClass, orderedConceptClasses]
+  const hasNonDefaultSortMode = [omopSortModeByClass, attributeSortModeByClass, conceptSortModeByClass].some(
+    (sortModeByClass) => Object.values(sortModeByClass).some((sortMode) => sortMode !== defaultSortMode)
   );
   const canResetAllFilters =
     hasSelections ||
     hasExpandedParentFilters ||
-    hasNonDefaultOmopSortMode ||
-    hasNonDefaultAttributeSortMode ||
-    hasNonDefaultConceptSortMode ||
+    hasNonDefaultSortMode ||
     Boolean(activeFilterModal) ||
     Boolean(String(activeFilterSearchQuery || "").trim());
   const FILTER_PANEL_SPACING_PX = isCompactPlusDensity ? stackGapPx : isCompactDensity ? 8 : 16;
@@ -3297,7 +3331,7 @@ function FiltersViewContent() {
           )
         : 0;
     const minimumMasonryColumnFootprint =
-      FILTER_CARD_MIN_WIDTH_PX + FILTER_PANEL_SPACING_PX;
+      FILTER_CARD_MIN_WIDTH_PX * Math.max(1, fontScale) + FILTER_PANEL_SPACING_PX;
     return capColumnsByWidth(
       columnCount,
       approxLaneContentWidth,
@@ -3569,13 +3603,9 @@ function FiltersViewContent() {
       },
     };
   };
-  const fontScaleIndex = findClosestFontScaleIndex(fontScale);
-  const canDecreaseFontScale = fontScaleIndex > 0;
-  const canIncreaseFontScale = fontScaleIndex < FONT_SCALE_OPTIONS.length - 1;
-  const fontScalePercentLabel = `${Math.round(fontScale * 100)}%`;
   const getToggleButtonSx = (isActive) => (theme) => ({
-    height: 32,
-    width: 32,
+    height: "2rem",
+    width: "2rem",
     border: "1px solid",
     borderColor: isActive ? theme.palette.primary.main : theme.palette.divider,
     borderRadius: 1,
@@ -3599,12 +3629,12 @@ function FiltersViewContent() {
   };
   const getSectionContentId = (sectionId) => `filter-section-content-${sectionId}`;
   const countSelectedValues = (filters) => filters.reduce((sum, filter) => sum + getSelectedValueCount(filter), 0);
-  const renderSectionHeader = (filterSet, allFilters, drawState) => (
+  const renderSectionHeader = (filterSet, allFilters) => (
     <FilterSectionHeader
       sectionId={filterSet.id}
       label={filterSet.label}
       contentId={getSectionContentId(filterSet.id)}
-      isCollapsed={drawState.isSetCollapsed}
+      isCollapsed={collapsedSectionIds.has(filterSet.id)}
       onToggle={handleSectionToggle}
       cardCount={allFilters.length}
       selectedCount={countSelectedValues(allFilters)}
@@ -3685,8 +3715,8 @@ function FiltersViewContent() {
         className
       );
       const sortMode = isConcept
-        ? conceptSortModeByClass[className] || getFilterDefaultSortMode("concepts", className)
-        : attributeSortModeByClass[className] || getFilterDefaultSortMode("attributes", className);
+        ? conceptSortModeByClass[className] || defaultSortMode
+        : attributeSortModeByClass[className] || defaultSortMode;
       const customSortOrder = getCustomSortOrderForDensity(filterType, className);
       const classChartDataForRender = getChartDataForDensity(classChartData, filterType, className);
       const selectedCount = selectedValuesForClass.length;
@@ -3816,6 +3846,7 @@ function FiltersViewContent() {
             onOpenPatientDocumentView={handleOpenPatientTab}
             onOpenFilterModal={handleOpenFilterModal}
             filterType={filterType}
+            combinesSources={Boolean(mergedSourcesByCardKey[getFilterClassKey(filterType, className)])}
             measureRef={setCardMeasureRef(filterType, className)}
             cardOuterStyle={cardOuterStyle}
             cardMarginBottom={cardMarginBottom}
@@ -3875,47 +3906,21 @@ function FiltersViewContent() {
     if (!section || section.defaultCollapsed || !collapsedSectionIds.has(setId)) {
       return undefined;
     }
-    const isConceptGroupCollapsed = collapsedSectionIds.has(getConceptGroupId(setId));
-    const cardHeights = filters
-      .filter((filter) => !isConceptGroupCollapsed || String(filter.type || "").toLowerCase() !== "concepts")
-      .map((filter) => {
-        const chartData =
-          String(filter.type || "").toLowerCase() === "omop"
-            ? chartDataByClass[filter.key]
-            : getAttributeFilterChartData(filter);
-        return (
-          Math.min(
-            FILTER_CARD_MAX_HEIGHT_PX,
-            estimateCardHeight(chartData?.length || 0, ROW_HEIGHT_ESTIMATE, CARD_OVERHEAD_ESTIMATE)
-          ) + FILTER_PANEL_SPACING_PX
-        );
-      });
+    const cardHeights = filters.map((filter) => {
+      const chartData =
+        String(filter.type || "").toLowerCase() === "omop"
+          ? chartDataByClass[filter.key]
+          : getAttributeFilterChartData(filter);
+      return (
+        Math.min(
+          FILTER_CARD_MAX_HEIGHT_PX,
+          estimateCardHeight(chartData?.length || 0, ROW_HEIGHT_ESTIMATE, CARD_OVERHEAD_ESTIMATE)
+        ) + FILTER_PANEL_SPACING_PX
+      );
+    });
     const totalHeight = cardHeights.reduce((sum, height) => sum + height, 0);
     const columnCount = Math.max(1, getFilterGridColumnCount(cardHeights.length, setId));
     return Math.round(Math.max(totalHeight / columnCount, ...cardHeights));
-  };
-  // A mixed section's concept cards: a button that folds them, and their own grid below it.
-  const renderConceptGroup = (filterSet, drawState, keyPrefix) => {
-    const { conceptFilters, isConceptGroupCollapsed } = drawState;
-    if (conceptFilters.length === 0) {
-      return null;
-    }
-    const contentId = `${getSectionContentId(filterSet.id)}-concepts`;
-    return (
-      <>
-        <FilterConceptGroupToggle
-          groupId={getConceptGroupId(filterSet.id)}
-          contentId={contentId}
-          cardNames={conceptFilters.map((filter) => filter.displayName || getFilterDisplayName("concepts", filter.key))}
-          selectedCount={countSelectedValues(conceptFilters)}
-          isCollapsed={isConceptGroupCollapsed}
-          onToggle={handleSectionToggle}
-        />
-        {isConceptGroupCollapsed
-          ? null
-          : renderAttributeGrid({ ...filterSet, filters: conceptFilters }, `${keyPrefix}:concepts`, contentId)}
-      </>
-    );
   };
   // The grid of a set's attribute and concept cards.
   const renderAttributeGrid = (filterSet, keyPrefix, contentId) => {
@@ -3952,15 +3957,13 @@ function FiltersViewContent() {
   const renderOmopFilterSet = (
     filterSet,
     keyPrefix = "omop",
-    { inlineAttributeFilterSets: allInlineAttributeFilterSets = [] } = {}
+    { inlineAttributeFilterSets = [] } = {}
   ) => {
-    const allSectionFilters = [
+    const sectionHeader = renderSectionHeader(filterSet, [
       ...filterSet.filters,
-      ...allInlineAttributeFilterSets.flatMap((set) => set.filters || []),
-    ];
-    const drawState = getSectionDrawState(filterSet.id, allSectionFilters, collapsedSectionIds);
-    const sectionHeader = renderSectionHeader(filterSet, allSectionFilters, drawState);
-    if (drawState.isSetCollapsed) {
+      ...inlineAttributeFilterSets.flatMap((set) => set.filters || []),
+    ]);
+    if (collapsedSectionIds.has(filterSet.id)) {
       return (
         <Box
           key={`${keyPrefix}:${filterSet.id}`}
@@ -3972,14 +3975,6 @@ function FiltersViewContent() {
         </Box>
       );
     }
-    // The concept cards are drawn below the others (see renderConceptGroup).
-    const mainFilterKeys = new Set(drawState.mainFilters.map((filter) => getCardKey(filter.type, filter.key)));
-    const inlineAttributeFilterSets = allInlineAttributeFilterSets
-      .map((set) => ({
-        ...set,
-        filters: (set.filters || []).filter((filter) => mainFilterKeys.has(getCardKey(filter.type, filter.key))),
-      }))
-      .filter((set) => set.filters.length > 0);
     const renderedFilters = filterSet.filters;
     const classChartDataByClass = {};
     renderedFilters.forEach((filter) => {
@@ -4042,7 +4037,7 @@ function FiltersViewContent() {
       const classDisplayName = filter.displayName || getFilterDisplayName("omop", className);
       const selectedValuesForClass = selectedOmopValuesByClass[className] || EMPTY_SELECTION;
       const onSelectionChangeForClass = handleSelectionChange(setSelectedOmopValuesByClass, className);
-      const sortMode = omopSortModeByClass[className] || getFilterDefaultSortMode("omop", className);
+      const sortMode = omopSortModeByClass[className] || defaultSortMode;
       const customSortOrder = getCustomSortOrderForDensity("omop", className);
       const classChartDataForRender = getChartDataForDensity(classChartData, "omop", className);
       const selectedCount = selectedValuesForClass.length;
@@ -4156,6 +4151,11 @@ function FiltersViewContent() {
           onOpenPatientDocumentView={handleOpenPatientTab}
           onOpenFilterModal={handleOpenFilterModal}
           filterType="omop"
+          combinesSources={className === CANCER_CLASS && isCancerCardMerged}
+          headerControl={className === CANCER_CLASS ? cancerSourceControl : null}
+          labelColumnMaxShare={
+            className === CANCER_CLASS && isCancerCardMerged ? CANCER_LABEL_COLUMN_MAX_SHARE : undefined
+          }
           measureRef={setCardMeasureRef("omop", className)}
           cardOuterStyle={cardOuterStyle}
           cardMarginBottom={cardMarginBottom}
@@ -4281,18 +4281,16 @@ function FiltersViewContent() {
                   })
                 )}
         </Masonry>
-        {renderConceptGroup(filterSet, drawState, keyPrefix)}
       </Box>
     );
   };
 
-  const renderAttributeFilterSet = (fullFilterSet, keyPrefix = "attributes") => {
-    const drawState = getSectionDrawState(fullFilterSet.id, fullFilterSet.filters, collapsedSectionIds);
-    const sectionHeader = renderSectionHeader(fullFilterSet, fullFilterSet.filters, drawState);
-    if (drawState.isSetCollapsed) {
+  const renderAttributeFilterSet = (filterSet, keyPrefix = "attributes") => {
+    const sectionHeader = renderSectionHeader(filterSet, filterSet.filters);
+    if (collapsedSectionIds.has(filterSet.id)) {
       return (
         <Box
-          key={`${keyPrefix}:${fullFilterSet.id}`}
+          key={`${keyPrefix}:${filterSet.id}`}
           className="filter-set"
           data-collapsed="true"
           sx={{ minWidth: 0 }}
@@ -4303,18 +4301,13 @@ function FiltersViewContent() {
     }
     return (
       <Box
-        key={`${keyPrefix}:${fullFilterSet.id}`}
+        key={`${keyPrefix}:${filterSet.id}`}
         className="filter-set"
         data-section-height-cap={resolveSectionHeightCapPx()}
         sx={{ minWidth: 0 }}
       >
         {sectionHeader}
-        {renderAttributeGrid(
-          { ...fullFilterSet, filters: drawState.mainFilters },
-          keyPrefix,
-          getSectionContentId(fullFilterSet.id)
-        )}
-        {renderConceptGroup(fullFilterSet, drawState, keyPrefix)}
+        {renderAttributeGrid(filterSet, keyPrefix, getSectionContentId(filterSet.id))}
       </Box>
     );
   };
@@ -4328,7 +4321,6 @@ function FiltersViewContent() {
       <Box
         sx={{
           minHeight: "100vh",
-          fontSize: fontScalePercentLabel,
           bgcolor: "background.default",
           background: custom.pageBgExtra
             ? `${custom.pageBgExtra}, ${activeTheme.palette.background.default}`
@@ -4345,10 +4337,6 @@ function FiltersViewContent() {
               selectedPatientCount={cohortSize}
               hasActiveFilters={hasSelections}
               isSelectedCountLoading={isCountLoading}
-              fontScalePercentLabel={fontScalePercentLabel}
-              canDecreaseFontScale={canDecreaseFontScale}
-              canIncreaseFontScale={canIncreaseFontScale}
-              onChangeFontScale={handleFontScaleChange}
               highContrast={highContrast}
               onToggleHighContrast={handleHighContrastToggle}
               reducedMotion={reducedMotion}
@@ -4357,6 +4345,11 @@ function FiltersViewContent() {
               onToggleShowBarBehindDots={handleShowBarBehindDotsToggle}
               barLengthMode={barLengthMode}
               onToggleBarLengthMode={toggleBarLengthMode}
+              defaultSortMode={defaultSortMode}
+              onChangeDefaultSortMode={handleDefaultSortModeChange}
+              isExampleCardOpen={isExampleCardOpen}
+              onToggleExampleCard={toggleExampleCard}
+              exampleCardId={EXAMPLE_CARD_ID}
               onResetAllFilters={handleResetAllFilters}
               canResetAllFilters={canResetAllFilters}
               filterPanelDensityMode={filterPanelDensityMode}
@@ -4401,6 +4394,11 @@ function FiltersViewContent() {
             {rootError ? <Alert severity="error">{rootError}</Alert> : null}
             {attributeRootError ? <Alert severity="error">{attributeRootError}</Alert> : null}
             {conceptRootError ? <Alert severity="error">{conceptRootError}</Alert> : null}
+            {hasNotDocumentedFailed ? <Alert severity="warning">{NOT_DOCUMENTED_FAILED_MESSAGE}</Alert> : null}
+
+            {isExampleCardOpen && hasRevealedFilterSections ? (
+              <ExampleCard id={EXAMPLE_CARD_ID} onClose={closeExampleCard} fontScale={fontScale} />
+            ) : null}
 
             {/* Always-mounted width sensor: measuring the filter area while the
                 loading indicator is up means the column count is already
@@ -4542,6 +4540,15 @@ function FiltersViewContent() {
             />
             <FilterDetailModal
               open={Boolean(activeFilterDetail)}
+              combinesSources={Boolean(
+                activeFilterDetail &&
+                  mergedSourcesByCardKey[getFilterClassKey(activeFilterDetail.type, activeFilterDetail.className)]
+              )}
+              headerControl={
+                activeFilterDetail?.type === "omop" && activeFilterDetail.className === CANCER_CLASS
+                  ? cancerSourceControl
+                  : null
+              }
               onClose={handleCloseFilterModal}
               activeFilterDetail={activeFilterDetail}
               searchQuery={activeFilterSearchQuery}

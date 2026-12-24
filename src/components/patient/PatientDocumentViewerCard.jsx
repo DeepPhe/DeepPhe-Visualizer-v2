@@ -17,12 +17,9 @@ import {
   Checkbox,
   Chip,
   Divider,
-  FormControl,
   FormControlLabel,
   IconButton,
   Popover,
-  Radio,
-  RadioGroup,
   Slider,
   Stack,
   Tab,
@@ -42,36 +39,47 @@ import {
   GROUP_FAMILY_BY_NAME,
   buildConfidenceHistogram,
   buildDocumentMentionData,
+  buildLegendEntries,
   buildMentionHighlightModel,
   fadeHighlightColor,
 } from "../../utils/patientView/documentMentions";
-import { getMarkEdgeColor, getReadableTextColor } from "../../utils/colorContrast";
+import {
+  getMarkEdgeColor,
+  getOverlaySurface,
+  getReadableTextColor,
+  getSeamColor,
+} from "../../utils/colorContrast";
 import { EPISODE_COLORS, normalizeEpisodeLabel } from "../../utils/patientView/timelineChartLayout";
 import { getTimelineSvgColors } from "./PatientDocumentsCard";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import EpisodeMarkerIcon from "./timeline/EpisodeMarker";
 import { formatDisplayDate } from "../../utils/patientView/displayDate";
+import BelowLevelNotice from "./BelowLevelNotice";
+import {
+  CONFIDENCE_FILTER_HELP,
+  CONFIDENCE_FILTER_HELP_LABEL,
+  describeBelowLevelHeading,
+} from "../../constants/uiExplanations";
+import { TYPE, typePx } from "../../constants/typography";
+import { useTextScale } from "../../utils/textSize";
+import { estimateLabelWidth } from "../../utils/patientView/timelineViewport";
 
 const DEFAULT_GROUP_COLOR = fadeHighlightColor("#e0e0e0");
 // One shared box for the "Concepts in Document" header controls (toggle + buttons) so they
 // are the same height, never wrap their label, and ignore per-theme padding overrides.
 const CONCEPT_HEADER_CONTROL_SX = {
-  height: 26,
+  height: "max(24px, 1.625rem)",
   minWidth: 0,
   px: 1,
   py: 0,
-  fontSize: "0.7rem",
+  fontSize: TYPE.axisTick.fontSize,
   lineHeight: 1,
   whiteSpace: "nowrap",
   textTransform: "none",
 };
 // Mentions of a switched-off group: "lightgrey", as in the original viewer.
 const GREYED_MENTION_COLOR = "#d3d3d3";
-// Below the confidence level, in the text, the concept list and the legend: a darker grey, and a
-// dashed outline that nothing else has, so it does not depend on colour alone.
-const LOW_CONFIDENCE_COLOR = "#bfc5cc";
-const LOW_CONFIDENCE_BORDER = "1px dashed #4b5563";
-// Concept column / text divider (md+).
+// Concept column / text divider (wide layout). The widths are for 100% text size.
 const COLUMN_DIVIDER_WIDTH = 14;
 const COLUMN_DEFAULT_PERCENT = 100 / 3;
 const COLUMN_MIN_LEFT_PX = 240;
@@ -96,8 +104,9 @@ const EMPTY_RECT = { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 }
 export const DEFAULT_VIEWER_SETTINGS = Object.freeze({
   activeTab: 0,
   conceptGrouping: "byLabel",
-  confidenceMode: "byConcept",
   disabledGroups: Object.freeze([]),
+  // Lists the concepts below the confidence level, which are hidden otherwise.
+  showsBelowLevel: false,
 });
 
 const GROUP_FAMILY_ORDER = [
@@ -114,16 +123,6 @@ const GROUP_FAMILY_RANK = GROUP_FAMILY_ORDER.reduce((accumulator, familyName, in
   accumulator[familyName] = index;
   return accumulator;
 }, {});
-
-const GROUP_FAMILY_COLOR = {
-  Anatomy: fadeHighlightColor("#99E6E6"),
-  Device: fadeHighlightColor("#785ef0"),
-  Finding: fadeHighlightColor("#ffbcdd"),
-  Disorder: fadeHighlightColor("#7fce94"),
-  Severity: fadeHighlightColor("#ff8712"),
-  Attribute: fadeHighlightColor("#ffef00"),
-  Intervention: fadeHighlightColor("#ca99f4"),
-};
 
 function clamp(value, minValue, maxValue) {
   return Math.min(maxValue, Math.max(minValue, value));
@@ -198,8 +197,8 @@ function ConceptMetadataRow({ label, value }) {
   }
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "112px minmax(0, 1fr)", gap: 1 }}>
-      <Typography component="dt" variant="caption" sx={{ m: 0, fontWeight: 700, color: "inherit" }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: "7rem minmax(0, 1fr)", gap: 1 }}>
+      <Typography component="dt" variant="caption" sx={{ m: 0, fontWeight: 600, color: "inherit" }}>
         {label}
       </Typography>
       <Typography
@@ -258,7 +257,7 @@ function ConceptDetailsTooltip({
       sx={{ width: width ? `${width}px` : "min(480px, 80vw)", py: 0.25 }}
       data-testid="concept-details-tooltip"
     >
-      <Typography component="p" variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, mb: 0.75 }}>
+      <Typography component="p" variant="subtitle2" sx={{ color: "inherit", mb: 0.75 }}>
         {conceptRow.label}
       </Typography>
       <Box component="dl" sx={{ m: 0, display: "grid", gap: 0.35 }}>
@@ -282,7 +281,7 @@ function ConceptDetailsTooltip({
       {mentionRecords.length > 0 ? (
         <Box sx={{ mt: 1 }}>
           <Divider sx={{ borderColor: "rgba(255,255,255,0.3)", mb: 0.75 }} />
-          <Typography variant="caption" sx={{ color: "inherit", fontWeight: 700 }}>
+          <Typography variant="caption" sx={{ color: "inherit", fontWeight: 600 }}>
             Linked mentions
           </Typography>
           <Stack spacing={0.75} sx={{ mt: 0.5 }}>
@@ -305,7 +304,7 @@ function ConceptDetailsTooltip({
                   key={mention.mentionId || `${conceptRow.conceptId}-${index}`}
                   sx={{ pl: 1, borderLeft: "2px solid rgba(255,255,255,0.45)" }}
                 >
-                  <Typography variant="caption" sx={{ display: "block", color: "inherit", fontWeight: 700 }}>
+                  <Typography variant="caption" sx={{ display: "block", color: "inherit", fontWeight: 600 }}>
                     {`${index + 1}. ${mentionText || "Mention"} — ${mention.confidencePercent}%`}
                   </Typography>
                   {mentionFlags ? (
@@ -372,7 +371,6 @@ function ConfidenceHistogram({
   buckets = [],
   groupNames = [],
   groupColorByName = {},
-  mode = "byMention",
   minConfidencePercent = MIN_CONFIDENCE_PERCENT,
   onConfidenceChange,
 }) {
@@ -380,14 +378,28 @@ function ConfidenceHistogram({
   const chartRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const chartWidth = 360;
+  // Laid out at the box's own width, so that its text is never shrunk to fit a narrow column, and
+  // drawn larger as a whole over 100% text size.
+  const textScale = useTextScale();
+  const chartScale = Math.max(1, textScale);
+  const [boxWidth, setBoxWidth] = useState(360);
+  useEffect(() => {
+    const box = chartRef.current;
+    if (!box || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => setBoxWidth(box.clientWidth || 360));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  const chartWidth = boxWidth / chartScale;
   const chartHeight = 220;
-  const margin = { top: 12, right: 10, bottom: 36, left: 44 };
+  const tickFont = typePx(TYPE.axisTick, textScale / chartScale);
+  const margin = { top: 12, right: 16, bottom: 36, left: 44 };
   const plotLeft = margin.left;
   const plotTop = margin.top;
   const plotWidth = chartWidth - margin.left - margin.right;
   const plotHeight = chartHeight - margin.top - margin.bottom;
-  const valueKey = mode === "byConcept" ? "byConcept" : "byMention";
   const visibleBuckets = useMemo(
     () =>
       buckets.filter(
@@ -399,26 +411,28 @@ function ConfidenceHistogram({
   const sortedGroupNames = useMemo(() => {
     const nextNames = new Set(groupNames);
     visibleBuckets.forEach((bucket) => {
-      Object.keys(bucket?.[valueKey] || {}).forEach((groupName) => {
+      Object.keys(bucket?.conceptCounts || {}).forEach((groupName) => {
         if (groupName) {
           nextNames.add(groupName);
         }
       });
     });
     return sortGroupNames([...nextNames]);
-  }, [groupNames, valueKey, visibleBuckets]);
+  }, [groupNames, visibleBuckets]);
 
   const bucketTotals = useMemo(
     () =>
       visibleBuckets.map((bucket) =>
-        sortedGroupNames.reduce((sum, groupName) => sum + Number(bucket?.[valueKey]?.[groupName] || 0), 0)
+        sortedGroupNames.reduce((sum, groupName) => sum + Number(bucket?.conceptCounts?.[groupName] || 0), 0)
       ),
-    [sortedGroupNames, valueKey, visibleBuckets]
+    [sortedGroupNames, visibleBuckets]
   );
 
-  const maxOccurrences = Math.max(1, ...bucketTotals);
+  const maxConceptCount = Math.max(1, ...bucketTotals);
   const bucketWidth = plotWidth / Math.max(1, visibleBuckets.length || 1);
   const barWidth = Math.max(3, bucketWidth - 3);
+  // In a narrow column, only every second or third tick is labeled, so the labels never touch.
+  const labelStep = Math.max(1, Math.ceil((estimateLabelWidth("50%", tickFont) + 6) / bucketWidth));
   const confidenceRange = MAX_CONFIDENCE_PERCENT - MIN_CONFIDENCE_PERCENT;
   const normalizedThreshold =
     (clamp(
@@ -508,8 +522,8 @@ function ConfidenceHistogram({
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           width="100%"
-          height={chartHeight}
-          aria-label="Mention confidence histogram"
+          height={chartHeight * chartScale}
+          aria-label="Concept confidence histogram"
           role="img"
         >
           <line
@@ -531,7 +545,7 @@ function ConfidenceHistogram({
 
           {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
             const y = plotTop + plotHeight - ratio * plotHeight;
-            const tickValue = Math.round(ratio * maxOccurrences);
+            const tickValue = Math.round(ratio * maxConceptCount);
             return (
               <g key={`y-tick-${ratio}`}>
                 <line x1={plotLeft - 4} y1={y} x2={plotLeft} y2={y} stroke="#8f8f8f" strokeWidth="1" />
@@ -543,7 +557,7 @@ function ConfidenceHistogram({
                   stroke="#f1f1f1"
                   strokeWidth="1"
                 />
-                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize="10" fill="#666">
+                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize={tickFont} fill="#666">
                   {tickValue}
                 </text>
               </g>
@@ -559,12 +573,12 @@ function ConfidenceHistogram({
             return (
               <g key={`bucket-${bucket.bucket}`}>
                 {sortedGroupNames.map((groupName) => {
-                  const count = Number(bucket?.[valueKey]?.[groupName] || 0);
+                  const count = Number(bucket?.conceptCounts?.[groupName] || 0);
                   if (count <= 0) {
                     return null;
                   }
 
-                  const barHeight = (count / maxOccurrences) * plotHeight;
+                  const barHeight = (count / maxConceptCount) * plotHeight;
                   yCursor -= barHeight;
 
                   return (
@@ -606,15 +620,17 @@ function ConfidenceHistogram({
                   stroke="#8f8f8f"
                   strokeWidth="1"
                 />
-                <text
-                  x={x}
-                  y={plotTop + plotHeight + 16}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill="#666"
-                >
-                  {label}
-                </text>
+                {index % labelStep === 0 ? (
+                  <text
+                    x={x}
+                    y={plotTop + plotHeight + 16}
+                    textAnchor="middle"
+                    fontSize={tickFont}
+                    fill="#666"
+                  >
+                    {label}
+                  </text>
+                ) : null}
               </g>
             );
           })}
@@ -634,10 +650,19 @@ function ConfidenceHistogram({
             y={plotTop + plotHeight / 2}
             transform={`rotate(-90 16 ${plotTop + plotHeight / 2})`}
             textAnchor="middle"
-            fontSize="10"
+            fontSize={tickFont}
             fill="#666"
           >
-            Occurrences
+            Concepts
+          </text>
+          <text
+            x={plotLeft + plotWidth / 2}
+            y={chartHeight - 4}
+            textAnchor="middle"
+            fontSize={tickFont}
+            fill="#666"
+          >
+            Concept confidence
           </text>
         </svg>
       </Box>
@@ -651,13 +676,11 @@ ConfidenceHistogram.propTypes = {
       bucket: PropTypes.string,
       binStart: PropTypes.number,
       binEnd: PropTypes.number,
-      byMention: PropTypes.object,
-      byConcept: PropTypes.object,
+      conceptCounts: PropTypes.object,
     })
   ),
   groupNames: PropTypes.arrayOf(PropTypes.string),
   groupColorByName: PropTypes.object,
-  mode: PropTypes.oneOf(["byMention", "byConcept"]),
   minConfidencePercent: PropTypes.number,
   onConfidenceChange: PropTypes.func,
 };
@@ -909,8 +932,16 @@ function writeStoredColumnPercent(value) {
   }
 }
 
+// The concept column sits beside the text from the "md" width up. Larger text needs a wider window.
+function useWideLayoutQueries() {
+  const { breakpoints } = useTheme();
+  const width = breakpoints.values.md * Math.max(1, useTextScale());
+  return { wide: breakpoints.up(width), narrow: breakpoints.down(width) };
+}
+
 // Visible counts and confidence for the selected concepts. Scrolls when many are selected.
-function SelectedConceptDetails({ rows = [] }) {
+function SelectedConceptDetails({ rows = [], conceptIdsBelowLevel, level }) {
+  const layoutQueries = useWideLayoutQueries();
   if (rows.length === 0) {
     return null;
   }
@@ -923,11 +954,11 @@ function SelectedConceptDetails({ rows = [] }) {
       tabIndex={0}
       sx={{
         // Stays in view while a long concept list scrolls.
-        position: { md: "sticky" },
-        bottom: { md: 8 },
+        [layoutQueries.wide]: { position: "sticky", bottom: 8 },
         zIndex: 1,
-        bgcolor: "background.paper",
-        maxHeight: 220,
+        // Readable in every theme: the list scrolls behind it.
+        bgcolor: getOverlaySurface,
+        maxHeight: "13.75rem",
         overflowY: "auto",
         border: 1,
         borderColor: "divider",
@@ -935,17 +966,19 @@ function SelectedConceptDetails({ rows = [] }) {
         p: 0.75,
       }}
     >
-      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.5 }}>
+      <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 0.5 }}>
         Selected concepts ({rows.length})
       </Typography>
       <Stack spacing={0.75}>
         {rows.map((row) => (
           <Box key={row.conceptId} data-testid="selected-concept-detail">
-            <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, display: "block" }}>
               {row.label}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-              {`${row.group}${row.negated ? " · Negated" : ""} · Document mentions ${row.mentionCount} · Patient mentions ${row.patientMentionCount} · Concept confidence ${row.conceptConfidencePercent}%`}
+              {`${row.group}${row.negated ? " · Negated" : ""} · Document mentions ${row.mentionCount} · Patient mentions ${row.patientMentionCount} · Concept confidence ${row.conceptConfidencePercent}%${
+                conceptIdsBelowLevel.has(row.conceptId) ? `, below the ${level}% level` : ""
+              }`}
             </Typography>
           </Box>
         ))}
@@ -956,6 +989,9 @@ function SelectedConceptDetails({ rows = [] }) {
 
 SelectedConceptDetails.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.object),
+  conceptIdsBelowLevel: PropTypes.instanceOf(Set).isRequired,
+  /** Percent. */
+  level: PropTypes.number.isRequired,
 };
 
 // A mention can belong to several concepts; name them all.
@@ -964,12 +1000,8 @@ function getMentionConceptNames(mention) {
   return [...new Set(names)].join(" / ");
 }
 
-// The confidence the active mode filters by. A mention of several concepts names each one's
-// confidence when they differ.
-function getMentionConfidenceText(mention, confidenceMode) {
-  if (confidenceMode !== "byConcept") {
-    return `mention confidence ${mention.confidencePercent}%`;
-  }
+// A mention of several concepts names each one's confidence when they differ.
+function getMentionConfidenceText(mention) {
   const owners = mention.owners || [];
   const percents = [...new Set(owners.map((owner) => owner.confidencePercent))];
   if (percents.length > 1) {
@@ -980,19 +1012,47 @@ function getMentionConfidenceText(mention, confidenceMode) {
   return `concept confidence ${percents[0] ?? mention.confidencePercent}%`;
 }
 
-function buildMentionTooltipLine(mention, confidenceMode) {
-  return `${getMentionConceptNames(mention)} • ${mention.group} • ${getMentionConfidenceText(
-    mention,
-    confidenceMode
-  )}${mention.negated ? " • negated" : ""}${mention.uncertain ? " • uncertain" : ""}${
-    mention.historic ? " • historic" : ""
-  }${mention.groupOff ? " • group switched off" : ""}${
-    mention.belowThreshold
-      ? " • below confidence threshold"
+function buildMentionTooltipLine(mention) {
+  return `${getMentionConceptNames(mention)} • ${mention.group} • ${getMentionConfidenceText(mention)}${
+    mention.negated ? " • negated" : ""
+  }${mention.uncertain ? " • uncertain" : ""}${mention.historic ? " • historic" : ""}${
+    mention.groupOff ? " • group switched off" : ""
+  }${
+    mention.belowLevel
+      ? " • below the confidence level"
       : mention.lowConceptLabels?.length
-      ? ` • ${[...new Set(mention.lowConceptLabels)].join(", ")} below confidence threshold`
+      ? ` • ${[...new Set(mention.lowConceptLabels)].join(", ")} below the confidence level`
       : ""
   }`;
+}
+
+// Layout-neutral outline of a selected concept's mention: offset shadows draw only the exposed
+// edges, so pieces of one outlined mention show no seam between them.
+function getSelectionOutline(segment, previous, next, selectedConceptIdSet, outlineColor) {
+  if (!segment.isSelected) {
+    return { boxShadow: "none", borderRadius: 0 };
+  }
+  const sharesSelectedMention = (other) =>
+    other?.type === "mention" &&
+    segment.mentions.some(
+      (item) =>
+        item.conceptIds.some((conceptId) => selectedConceptIdSet.has(conceptId)) &&
+        other.mentions.some((otherItem) => otherItem.mentionId === item.mentionId)
+    );
+  const left = sharesSelectedMention(previous) ? 0 : 3;
+  const right = sharesSelectedMention(next) ? 0 : 3;
+  return {
+    boxShadow: [
+      `0 -2px 0 0 ${outlineColor}`,
+      `0 2px 0 0 ${outlineColor}`,
+      left ? `-2px 0 0 0 ${outlineColor}` : null,
+      right ? `2px 0 0 0 ${outlineColor}` : null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+    // For a piece with no fill of its own, whose corners are the outline's.
+    borderRadius: `${left}px ${right}px ${right}px ${left}px`,
+  };
 }
 
 // The document text with its highlights. Memoized: every segment has a Tooltip, so on a long
@@ -1002,7 +1062,7 @@ const MentionText = React.memo(function MentionText({
   groupColorByName,
   firstSelectedSegmentIndex,
   selectedConceptIdSet,
-  confidenceMode,
+  conceptIdsBelowLevel,
   onConceptToggle,
   onConceptsToggle,
 }) {
@@ -1015,7 +1075,6 @@ const MentionText = React.memo(function MentionText({
         whiteSpace: "pre-wrap",
         lineHeight: 1.8,
         wordBreak: "break-word",
-        fontSize: "0.875rem",
       }}
     >
       {segments.map((segment, index) => {
@@ -1026,6 +1085,39 @@ const MentionText = React.memo(function MentionText({
         const mention = segment.mention;
         const previous = segments[index - 1];
         const next = segments[index + 1];
+        const selectionOutline = getSelectionOutline(
+          segment,
+          previous,
+          next,
+          selectedConceptIdSet,
+          theme.palette.text.primary
+        );
+        const firstSelectedProps =
+          index === firstSelectedSegmentIndex ? { "data-first-selected-mention": "" } : {};
+
+        // Below the confidence level: plain text, not a control. A selected concept keeps its
+        // outline, so that a note opened for that concept still shows where it is.
+        if (segment.isBelowLevel) {
+          return segment.isSelected ? (
+            <Box
+              key={`mention-${mention.mentionId}-${index}`}
+              component="span"
+              data-selected="true"
+              data-below-confidence="true"
+              {...firstSelectedProps}
+              sx={{
+                ...selectionOutline,
+                WebkitBoxDecorationBreak: "clone",
+                boxDecorationBreak: "clone",
+              }}
+            >
+              {segment.text}
+            </Box>
+          ) : (
+            <React.Fragment key={`text-${index}`}>{segment.text}</React.Fragment>
+          );
+        }
+
         // Adjacent pieces of one mention (same top mention, touching) read as one block.
         const joinsPrevious =
           previous?.type === "mention" &&
@@ -1035,53 +1127,35 @@ const MentionText = React.memo(function MentionText({
           next?.type === "mention" &&
           next.begin === segment.end &&
           next.mention.mentionId === mention.mentionId;
-        const color = segment.isBelowThreshold
-          ? LOW_CONFIDENCE_COLOR
-          : segment.isGreyed
+        const color = segment.isGreyed
           ? GREYED_MENTION_COLOR
           : groupColorByName[mention.group] || "#E5E7EB";
         const mentionTextColor = getReadableTextColor(color);
-        // The dashed outline goes on every piece that has a concept below the threshold, also when
-        // a more certain concept gives the piece its colour.
-        const isDashed = (item) => Boolean(item?.isBelowThreshold || item?.lowConceptLabels?.length);
-        const dashed = isDashed(segment);
-        // Where a mention starts or ends, or the dashes within it do.
-        const hasLeftEdge = !joinsPrevious || (dashed && !isDashed(previous));
-        const hasRightEdge = !joinsNext || (dashed && !isDashed(next));
-        const outlineColor = theme.palette.text.primary;
-        // Layout-neutral outline: offset shadows draw only the exposed edges, so pieces
-        // of one outlined mention show no seam between them.
-        const sharesSelectedMention = (other) =>
-          other?.type === "mention" &&
-          segment.mentions.some(
-            (item) =>
-              item.conceptIds.some((conceptId) => selectedConceptIdSet.has(conceptId)) &&
-              other.mentions.some((otherItem) => otherItem.mentionId === item.mentionId)
-          );
-        const showLeftEdge = !sharesSelectedMention(previous);
-        const showRightEdge = !sharesSelectedMention(next);
-        const outlineShadows = segment.isSelected
-          ? [
-              `0 -2px 0 0 ${outlineColor}`,
-              `0 2px 0 0 ${outlineColor}`,
-              showLeftEdge ? `-2px 0 0 0 ${outlineColor}` : null,
-              showRightEdge ? `2px 0 0 0 ${outlineColor}` : null,
-            ]
-              .filter(Boolean)
-              .join(", ")
-          : "none";
-        const greyedLabel = mention.groupOff
+        // Two groups of one family have the same color, so a line shows where one ends and the
+        // other starts.
+        const hasSeam =
+          previous?.type === "mention" &&
+          previous.end === segment.begin &&
+          !previous.isBelowLevel &&
+          !previous.isGreyed &&
+          !segment.isGreyed &&
+          previous.mention.group !== mention.group &&
+          groupColorByName[previous.mention.group] === groupColorByName[mention.group];
+        const statusLabel = mention.groupOff
           ? ". Group switched off"
-          : segment.isGreyed
-          ? ". Below confidence threshold"
           : segment.lowConceptLabels.length > 0
-          ? `. Below confidence threshold: ${segment.lowConceptLabels.join(", ")}`
+          ? `. Below the confidence level: ${segment.lowConceptLabels.join(", ")}`
           : "";
+        // Mentions below the level leave no mark here, and are not selected along with the others.
+        const activeMentions = segment.mentions.filter((item) => !item.belowLevel);
         // As in the original viewer: one mark on every piece a negated mention covers.
         const isNegated =
-          segment.text.trim() !== "" && segment.mentions.some((item) => item.negated);
+          segment.text.trim() !== "" && activeMentions.some((item) => item.negated);
         const coveringConceptIds = toConceptIds(
-          segment.mentions.flatMap((item) => [item.conceptId, ...item.conceptIds])
+          activeMentions.flatMap((item) => [
+            item.conceptId,
+            ...item.conceptIds.filter((conceptId) => !conceptIdsBelowLevel.has(conceptId)),
+          ])
         );
         const handleSegmentToggle = (event) => {
           if (event.shiftKey) {
@@ -1098,10 +1172,10 @@ const MentionText = React.memo(function MentionText({
               <Box>
                 {segment.mentions.map((item) => (
                   <Box key={item.mentionId} component="div">
-                    {buildMentionTooltipLine(item, confidenceMode)}
+                    {buildMentionTooltipLine(item)}
                   </Box>
                 ))}
-                {segment.mentions.length > 1 ? (
+                {activeMentions.length > 1 ? (
                   <Box component="div" sx={{ opacity: 0.8, mt: 0.5 }}>
                     Click selects the first concept; Shift-click selects all.
                   </Box>
@@ -1125,39 +1199,27 @@ const MentionText = React.memo(function MentionText({
               }}
               data-selected={segment.isSelected ? "true" : undefined}
               data-greyed={segment.isGreyed ? "true" : undefined}
-              data-below-confidence={segment.isBelowThreshold ? "true" : undefined}
-              data-partly-below-confidence={segment.lowConceptLabels.length > 0 ? "true" : undefined}
-              {...(index === firstSelectedSegmentIndex
-                ? { "data-first-selected-mention": "" }
-                : {})}
+              data-seam={hasSeam ? "true" : undefined}
+              {...firstSelectedProps}
               sx={{
                 // Layout-neutral highlight: padding is cancelled by the negative margin and the
-                // weight is inherited, so a mention takes exactly the room of plain text. The
-                // low-confidence outline takes the padding's place. It stays display:inline (a
-                // <button> cannot) so a multi-word mention wraps across lines like text. The
-                // padding is small enough to leave a gap between two mentions separated by a space.
-                pl: hasLeftEdge && !dashed ? "1px" : 0,
-                ml: hasLeftEdge ? "-1px" : 0,
-                pr: hasRightEdge && !dashed ? "1px" : 0,
-                mr: hasRightEdge ? "-1px" : 0,
+                // weight is inherited, so a mention takes exactly the room of plain text. It
+                // stays display:inline (a <button> cannot) so a multi-word mention wraps across
+                // lines like text. The padding is small enough to leave a gap between two mentions
+                // separated by a space.
+                pl: joinsPrevious ? 0 : "1px",
+                ml: joinsPrevious ? 0 : "-1px",
+                pr: joinsNext ? 0 : "1px",
+                mr: joinsNext ? 0 : "-1px",
                 py: 0,
                 borderRadius: `${joinsPrevious ? 0 : 3}px ${joinsNext ? 0 : 3}px ${
                   joinsNext ? 0 : 3
                 }px ${joinsPrevious ? 0 : 3}px`,
                 backgroundColor: color,
-                ...(dashed
-                  ? {
-                      borderTop: LOW_CONFIDENCE_BORDER,
-                      borderBottom: LOW_CONFIDENCE_BORDER,
-                      borderLeft: hasLeftEdge ? LOW_CONFIDENCE_BORDER : 0,
-                      borderRight: hasRightEdge ? LOW_CONFIDENCE_BORDER : 0,
-                    }
-                  : {
-                      // The fills are pale, so a line in a darker shade of the same colour marks
-                      // the word at 3:1 (WCAG 1.4.11).
-                      borderBottom: `2px solid ${getMarkEdgeColor(theme, color)}`,
-                    }),
-                boxShadow: outlineShadows,
+                // The fills are pale, so a line in a darker shade of the same colour marks the word
+                // at 3:1 (WCAG 1.4.11).
+                borderBottom: `2px solid ${getMarkEdgeColor(theme, color)}`,
+                boxShadow: selectionOutline.boxShadow,
                 cursor: "pointer",
                 font: "inherit",
                 color: mentionTextColor,
@@ -1165,6 +1227,17 @@ const MentionText = React.memo(function MentionText({
                 display: "inline",
                 WebkitBoxDecorationBreak: "clone",
                 boxDecorationBreak: "clone",
+                // An empty inline box: it takes no room, and only the first line of a wrapped
+                // mention has it.
+                ...(hasSeam
+                  ? {
+                      "&::before": {
+                        content: '""',
+                        borderLeft: `1px solid ${getSeamColor(color)}`,
+                        mr: "-1px",
+                      },
+                    }
+                  : {}),
                 "&:focus-visible": {
                   outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
                   outlineOffset: 1,
@@ -1175,28 +1248,40 @@ const MentionText = React.memo(function MentionText({
               }}
               aria-label={`Mention ${segment.text}. ${segment.mentions
                 .map((item) => `Concept ${getMentionConceptNames(item)}, ${item.group}`)
-                .join(". ")}${greyedLabel}`}
+                .join(". ")}${statusLabel}`}
             >
               {segment.text}
               {isNegated ? (
-                <Box
-                  component="span"
-                  aria-hidden
-                  data-negation-mark=""
-                  sx={{
-                    // Placed from the bottom right, so on a wrapped mention it follows the last line.
-                    position: "absolute",
-                    bottom: "0.7em",
-                    right: -7,
-                    color: NEGATED_MARK_COLOR,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    pointerEvents: "none",
-                    zIndex: 1,
-                  }}
-                >
-                  ⊘
+                // An empty box at the end of the text places the mark, so on a wrapped mention the
+                // mark is beside its last word.
+                <Box component="span" aria-hidden sx={{ position: "relative" }}>
+                  <Box
+                    component="span"
+                    data-negation-mark=""
+                    sx={{
+                      position: "absolute",
+                      // In the gap between lines, so it does not cover the next letter.
+                      bottom: "calc(1em - 1px)",
+                      left: -5,
+                      // On a white disc, as in the concept list: the mark can lie over the next
+                      // highlight or a dark page, where the red alone has too little contrast.
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: "0.75rem",
+                      height: "0.75rem",
+                      borderRadius: "50%",
+                      bgcolor: "#fff",
+                      color: NEGATED_MARK_COLOR,
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      pointerEvents: "none",
+                      zIndex: 1,
+                    }}
+                  >
+                    ⊘
+                  </Box>
                 </Box>
               ) : null}
             </Box>
@@ -1212,7 +1297,7 @@ MentionText.propTypes = {
   groupColorByName: PropTypes.object.isRequired,
   firstSelectedSegmentIndex: PropTypes.number.isRequired,
   selectedConceptIdSet: PropTypes.instanceOf(Set).isRequired,
-  confidenceMode: PropTypes.string.isRequired,
+  conceptIdsBelowLevel: PropTypes.instanceOf(Set).isRequired,
   onConceptToggle: PropTypes.func.isRequired,
   onConceptsToggle: PropTypes.func.isRequired,
 };
@@ -1237,8 +1322,9 @@ export default function PatientDocumentViewerCard({
   const theme = useTheme();
   // The concept/filter column is a secondary control surface. On narrow screens
   // it stacks above the report text and buries it, so let the reader collapse it
-  // to a header there. On md+ it stays as the fixed left column.
-  const isConceptColumnCollapsible = useMediaQuery(theme.breakpoints.down("md"));
+  // to a header there. On wide ones it stays as the fixed left column.
+  const layoutQueries = useWideLayoutQueries();
+  const isConceptColumnCollapsible = useMediaQuery(layoutQueries.narrow);
   const [isConceptColumnCollapsed, setIsConceptColumnCollapsed] = useState(false);
   const isConceptColumnExpanded = !isConceptColumnCollapsible || !isConceptColumnCollapsed;
   // The drawer unmounts this card on close, so it owns these settings; alone, the card does.
@@ -1247,7 +1333,7 @@ export default function PatientDocumentViewerCard({
   const setViewerSettings = controlledViewerSettings
     ? onViewerSettingsChange
     : setInternalViewerSettings;
-  const { activeTab, conceptGrouping, confidenceMode, disabledGroups } = viewerSettings;
+  const { activeTab, conceptGrouping, disabledGroups, showsBelowLevel } = viewerSettings;
   const updateViewerSettings = (changes) =>
     setViewerSettings?.((previous) => ({ ...previous, ...changes }));
   const disabledGroupSet = useMemo(() => new Set(disabledGroups), [disabledGroups]);
@@ -1272,9 +1358,15 @@ export default function PatientDocumentViewerCard({
       if (!hasControlledConfidenceThreshold) {
         setInternalMinConfidencePercent(normalizedValue);
       }
+      // At 0% nothing is hidden; raising the level again starts with the low ones hidden.
+      if (normalizedValue === MIN_CONFIDENCE_PERCENT) {
+        setViewerSettings?.((previous) =>
+          previous.showsBelowLevel ? { ...previous, showsBelowLevel: false } : previous
+        );
+      }
       onConfidenceThresholdChange?.(normalizedValue);
     },
-    [hasControlledConfidenceThreshold, onConfidenceThresholdChange]
+    [hasControlledConfidenceThreshold, onConfidenceThresholdChange, setViewerSettings]
   );
   // Concept selection is shared with the event relation timeline when the
   // parent lifts it; otherwise this card owns it.
@@ -1322,7 +1414,6 @@ export default function PatientDocumentViewerCard({
         concepts,
         mentionData,
         minConfidence: deferredMinConfidencePercent / 100,
-        confidenceMode,
         disabledGroups,
         selectedConceptIds,
       }),
@@ -1331,7 +1422,6 @@ export default function PatientDocumentViewerCard({
       concepts,
       mentionData,
       deferredMinConfidencePercent,
-      confidenceMode,
       disabledGroups,
       selectedConceptIds,
     ]
@@ -1345,15 +1435,28 @@ export default function PatientDocumentViewerCard({
   const selectedConceptIdSet = useMemo(() => new Set(toConceptIds(selectedConceptIds)), [selectedConceptIds]);
 
   // Concepts of a switched-off group leave the Concept List (the Group Filter tab and
-  // the histogram keep every group). The confidence threshold never shortens it.
+  // the histogram keep every group).
   const visibleConceptRows = useMemo(
     () => mentionData.conceptRows.filter((row) => !disabledGroupSet.has(row.group)),
     [disabledGroupSet, mentionData.conceptRows]
   );
+  // Concepts below the confidence level leave it too, counted, until the reader shows them.
+  const { conceptIdsBelowLevel } = highlightModel;
+  const [shownConceptRows, belowLevelRows] = useMemo(
+    () => [
+      visibleConceptRows.filter((row) => !conceptIdsBelowLevel.has(row.conceptId)),
+      visibleConceptRows.filter((row) => conceptIdsBelowLevel.has(row.conceptId)),
+    ],
+    [conceptIdsBelowLevel, visibleConceptRows]
+  );
+  const isEveryConceptBelowLevel = belowLevelRows.length > 0 && shownConceptRows.length === 0;
   const legendGroupNames = useMemo(
     () => sortedGroupNames.filter((groupName) => !disabledGroupSet.has(groupName)),
     [disabledGroupSet, sortedGroupNames]
   );
+  const legendEntries = useMemo(() => buildLegendEntries(legendGroupNames), [legendGroupNames]);
+  const groupScope =
+    legendGroupNames.length < sortedGroupNames.length ? " in the groups that are on" : "";
   const allGroupsOff = sortedGroupNames.length > 0 && legendGroupNames.length === 0;
   const selectedConceptRows = useMemo(
     () => visibleConceptRows.filter((row) => selectedConceptIdSet.has(row.conceptId)),
@@ -1363,7 +1466,7 @@ export default function PatientDocumentViewerCard({
   const conceptRowsByFamily = useMemo(() => {
     // The rows are already in family order, so the families come out in that order too.
     const byFamily = new Map();
-    visibleConceptRows.forEach((row) => {
+    shownConceptRows.forEach((row) => {
       const family = GROUP_FAMILY_BY_NAME[row.group] || row.group;
       if (!byFamily.has(family)) {
         byFamily.set(family, []);
@@ -1371,7 +1474,7 @@ export default function PatientDocumentViewerCard({
       byFamily.get(family).push(row);
     });
     return [...byFamily].map(([family, rows]) => ({ family, rows }));
-  }, [visibleConceptRows]);
+  }, [shownConceptRows]);
 
   // Scroll to the first selected mention only when a document opens, or when the selection was
   // changed outside this viewer (a fact, a summary item, an event). A click in here never scrolls.
@@ -1418,7 +1521,6 @@ export default function PatientDocumentViewerCard({
   const confidenceHistogram = useMemo(
     () =>
       buildConfidenceHistogram({
-        mentionRecords: mentionData.mentionRecords,
         conceptRows: mentionData.conceptRows,
         bucketCount: 10,
       }),
@@ -1484,7 +1586,8 @@ export default function PatientDocumentViewerCard({
   };
 
   const selectAllConcepts = () => {
-    setSelectedConceptIds(visibleConceptRows.map((row) => row.conceptId));
+    const listedRows = showsBelowLevel ? visibleConceptRows : shownConceptRows;
+    setSelectedConceptIds(listedRows.map((row) => row.conceptId));
   };
 
   // Only the named groups change. Groups of other documents keep their state.
@@ -1498,8 +1601,8 @@ export default function PatientDocumentViewerCard({
     });
   };
 
-  // Draggable divider between the concept column and the text (md+ only).
-  const isWideLayout = useMediaQuery(theme.breakpoints.up("md"));
+  // Draggable divider between the concept column and the text (wide layout only).
+  const isWideLayout = useMediaQuery(layoutQueries.wide);
   const layoutRef = useRef(null);
   const dragCleanupRef = useRef(null);
   const [columnPercent, setColumnPercent] = useState(readStoredColumnPercent);
@@ -1527,15 +1630,19 @@ export default function PatientDocumentViewerCard({
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 
+  const textScale = useTextScale();
   const columnLimits = useMemo(() => {
     if (!(layoutWidth > 0)) {
       return { min: 20, max: 70 };
     }
-    const min = Math.ceil((COLUMN_MIN_LEFT_PX / layoutWidth) * 100);
-    const max = Math.floor(((layoutWidth - COLUMN_MIN_RIGHT_PX - COLUMN_DIVIDER_WIDTH) / layoutWidth) * 100);
+    const widthScale = Math.max(1, textScale);
+    const min = Math.ceil(((COLUMN_MIN_LEFT_PX * widthScale) / layoutWidth) * 100);
+    const max = Math.floor(
+      ((layoutWidth - COLUMN_MIN_RIGHT_PX * widthScale - COLUMN_DIVIDER_WIDTH) / layoutWidth) * 100
+    );
     // A container too narrow for both minimums keeps the left column's minimum.
     return { min, max: Math.max(min, max) };
-  }, [layoutWidth]);
+  }, [layoutWidth, textScale]);
   const effectiveColumnPercent = clamp(
     columnPercent ?? COLUMN_DEFAULT_PERCENT,
     columnLimits.min,
@@ -1648,7 +1755,7 @@ export default function PatientDocumentViewerCard({
         <CardHeader
           title="Document Viewer"
           sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-          titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
+          titleTypographyProps={{ component: "h2", variant: titleVariant }}
         />
         <Divider />
         <CardContent sx={embedded ? { px: 1.5, py: 1, "&:last-child": { pb: 1 } } : undefined}>
@@ -1675,7 +1782,7 @@ export default function PatientDocumentViewerCard({
           </>
         }
         sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-        titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
+        titleTypographyProps={{ component: "h2", variant: titleVariant }}
         subheaderTypographyProps={{ component: "div", variant: "caption" }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
@@ -1720,9 +1827,14 @@ export default function PatientDocumentViewerCard({
           data-testid="patient-document-viewer-layout"
           sx={{
             display: "flex",
-            flexDirection: { xs: "column", md: "row" },
-            gap: { xs: 2, md: 0 },
-            alignItems: { xs: "stretch", md: embedded ? "flex-start" : "stretch" },
+            flexDirection: "column",
+            gap: 2,
+            alignItems: "stretch",
+            [layoutQueries.wide]: {
+              flexDirection: "row",
+              gap: 0,
+              alignItems: embedded ? "flex-start" : "stretch",
+            },
             ...(embedded ? { overflow: "visible" } : {}),
           }}
         >
@@ -1730,8 +1842,9 @@ export default function PatientDocumentViewerCard({
             ref={conceptColumnRef}
             data-testid="patient-document-concept-column"
             sx={{
-              width: { xs: "100%", md: `${effectiveColumnPercent}%` },
-              flex: { xs: "0 0 auto", md: "0 0 auto" },
+              width: "100%",
+              [layoutQueries.wide]: { width: `${effectiveColumnPercent}%` },
+              flex: "0 0 auto",
               minWidth: 0,
               boxSizing: "border-box",
               ...(embedded && isConceptColumnExpanded
@@ -1767,7 +1880,7 @@ export default function PatientDocumentViewerCard({
                       : {}),
                   }}
                 >
-                  <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  <Typography component="h3" variant="subtitle2">
                     Concepts &amp; Filters
                   </Typography>
                   <SectionCollapseToggle
@@ -1789,7 +1902,7 @@ export default function PatientDocumentViewerCard({
                 >
               <Box sx={{ px: 1.25, py: 0.75, borderBottom: 1, borderColor: "divider" }}>
                 <Stack direction="row" spacing={0.75} alignItems="center">
-                  <Typography component="span" sx={{ fontSize: "inherit", whiteSpace: "nowrap" }}>
+                  <Typography component="span" variant="body2" sx={{ whiteSpace: "nowrap" }}>
                     Confidence:{" "}
                     <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
                       {MIN_CONFIDENCE_PERCENT}%
@@ -1811,9 +1924,10 @@ export default function PatientDocumentViewerCard({
                   />
                   <Typography
                     component="span"
+                    variant="body2"
                     aria-hidden
                     sx={{
-                      minWidth: 34,
+                      minWidth: "2.125rem",
                       textAlign: "right",
                       fontVariantNumeric: "tabular-nums",
                       fontWeight: 700,
@@ -1840,7 +1954,7 @@ export default function PatientDocumentViewerCard({
                               // Not `disabled`: that would drop the keyboard focus at the limit.
                               aria-disabled={isAtLimit}
                               onClick={() => commitColumnPercent(effectiveColumnPercent + step)}
-                              sx={{ width: 26, height: 26, p: 0, opacity: isAtLimit ? 0.45 : 1 }}
+                              sx={{ width: "max(24px, 1.625rem)", height: "max(24px, 1.625rem)", p: 0, opacity: isAtLimit ? 0.45 : 1 }}
                             >
                               <Icon fontSize="small" />
                             </IconButton>
@@ -1850,12 +1964,28 @@ export default function PatientDocumentViewerCard({
                     </Stack>
                   ) : null}
                 </Stack>
+                <BelowLevelNotice
+                  count={belowLevelRows.length}
+                  total={visibleConceptRows.length}
+                  level={deferredMinConfidencePercent}
+                  noun="concept"
+                  scope={groupScope}
+                  isShown={showsBelowLevel}
+                  // From another tab, showing the concepts also opens the list they are in.
+                  onToggle={() =>
+                    updateViewerSettings(
+                      showsBelowLevel ? { showsBelowLevel: false } : { showsBelowLevel: true, activeTab: 0 }
+                    )
+                  }
+                />
               </Box>
               <Tabs
                 value={activeTab}
                 onChange={(_, nextTab) => updateViewerSettings({ activeTab: nextTab })}
                 variant="fullWidth"
                 aria-label="Document viewer controls"
+                // A tab is never narrower than its longest word, so large text is not cut off.
+                sx={{ "& .MuiTab-root": { minWidth: "min-content", px: 0.5 } }}
               >
                 <Tab label="Concept List" {...getTabProps(0)} />
                 <Tab label="Group Filter" {...getTabProps(1)} />
@@ -1869,12 +1999,13 @@ export default function PatientDocumentViewerCard({
               <Box sx={{ p: 1.25, ...(embedded ? { overflow: "visible" } : {}) }}>
                 <TabPanel value={activeTab} index={0}>
                   <Stack spacing={1}>
-                    {legendGroupNames.length > 0 ? (
+                    {legendEntries.length > 0 ? (
                       <Box
                         sx={{
                           display: "flex",
                           flexWrap: "wrap",
-                          gap: 1,
+                          columnGap: 1.5,
+                          rowGap: 0.5,
                           pb: 0.75,
                           borderBottom: 1,
                           borderColor: "divider",
@@ -1882,13 +2013,15 @@ export default function PatientDocumentViewerCard({
                         role="list"
                         aria-label="Concept group legend"
                       >
-                        {legendGroupNames.map((groupName) => {
-                          const color = highlightModel.groupColorByName[groupName] || DEFAULT_GROUP_COLOR;
+                        {legendEntries.map(({ family, groupNames }) => {
+                          const color =
+                            highlightModel.groupColorByName[groupNames[0]] || DEFAULT_GROUP_COLOR;
                           return (
                             <Box
-                              key={groupName}
+                              key={family}
                               role="listitem"
-                              sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+                              // The swatch stays beside the first line of a long list of names.
+                              sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}
                             >
                               <Box
                                 aria-hidden="true"
@@ -1904,70 +2037,13 @@ export default function PatientDocumentViewerCard({
                               <Typography
                                 variant="caption"
                                 color="text.secondary"
-                                sx={{ fontSize: "0.68rem" }}
+                                sx={TYPE.axisTick}
                               >
-                                {groupName}
+                                {groupNames.join(", ")}
                               </Typography>
                             </Box>
                           );
                         })}
-                        {visibleConceptRows.some((row) =>
-                          highlightModel.conceptIdsBelowThreshold.has(row.conceptId)
-                        ) ||
-                        highlightModel.segments.some((segment) => segment.isBelowThreshold) ? (
-                          <Box
-                            role="listitem"
-                            data-testid="low-confidence-legend"
-                            sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
-                          >
-                            <Box
-                              aria-hidden="true"
-                              sx={{
-                                width: 18,
-                                height: 12,
-                                borderRadius: "2px",
-                                bgcolor: LOW_CONFIDENCE_COLOR,
-                                border: LOW_CONFIDENCE_BORDER,
-                                flexShrink: 0,
-                              }}
-                            />
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ fontSize: "0.68rem", fontWeight: 700 }}
-                            >
-                              {`Below ${deferredMinConfidencePercent}% confidence`}
-                            </Typography>
-                          </Box>
-                        ) : null}
-                        {highlightModel.segments.some(
-                          (segment) => segment.lowConceptLabels?.length > 0
-                        ) ? (
-                          <Box
-                            role="listitem"
-                            data-testid="partly-low-confidence-legend"
-                            sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
-                          >
-                            <Box
-                              aria-hidden="true"
-                              sx={{
-                                width: 18,
-                                height: 12,
-                                borderRadius: "2px",
-                                bgcolor: "#ffffff",
-                                border: LOW_CONFIDENCE_BORDER,
-                                flexShrink: 0,
-                              }}
-                            />
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ fontSize: "0.68rem", fontWeight: 700 }}
-                            >
-                              {`Colored with dashes: also has a concept below ${deferredMinConfidencePercent}%`}
-                            </Typography>
-                          </Box>
-                        ) : null}
                       </Box>
                     ) : null}
                     <Stack
@@ -1980,7 +2056,7 @@ export default function PatientDocumentViewerCard({
                       <Typography
                         variant="caption"
                         color="text.secondary"
-                        sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
+                        sx={{ fontWeight: 600, whiteSpace: "nowrap" }}
                       >
                         Concepts in Document
                       </Typography>
@@ -2003,7 +2079,7 @@ export default function PatientDocumentViewerCard({
                           size="small"
                           variant="outlined"
                           onClick={selectAllConcepts}
-                          disabled={visibleConceptRows.length === 0}
+                          disabled={(showsBelowLevel ? visibleConceptRows : shownConceptRows).length === 0}
                           sx={CONCEPT_HEADER_CONTROL_SX}
                         >
                           Select all
@@ -2022,31 +2098,23 @@ export default function PatientDocumentViewerCard({
                     </Stack>
 
                     {(() => {
-                      const renderChip = (conceptRow, familyColor) => {
+                      const renderChip = (conceptRow, isBelowLevel = false) => {
                         const isSelected = selectedConceptIdSet.has(conceptRow.conceptId);
                         const chipAnchor = getChipAnchor(conceptRow.conceptId);
                         const rememberChip = (event) => {
                           chipAnchor.contextElement = event.currentTarget;
                         };
-                        const isBelowThreshold = highlightModel.conceptIdsBelowThreshold.has(
-                          conceptRow.conceptId
-                        );
-                        const conceptColor = isBelowThreshold
-                          ? LOW_CONFIDENCE_COLOR
-                          : familyColor ??
-                            highlightModel.groupColorByName[conceptRow.group] ??
-                            DEFAULT_GROUP_COLOR;
+                        const conceptColor =
+                          highlightModel.groupColorByName[conceptRow.group] ?? DEFAULT_GROUP_COLOR;
                         const chipBackgroundColor = conceptColor;
                         const chipTextColor = getReadableTextColor(conceptColor);
-                        // A coloured chip has no visible border: its fill marks it. The transparent
-                        // border keeps its size. A selected chip is outlined in the primary text
+                        // A selected chip is outlined in the primary text
                         // colour with a layout-neutral box-shadow.
                         const selectedOutline = `0 0 0 2px ${theme.palette.text.primary}`;
                         const conceptDetails = conceptDetailsById.get(conceptRow.conceptId) || {
                           concept: {},
                           mentionRecords: [],
                         };
-                        const confidenceSummary = buildConfidenceSummary(conceptDetails.mentionRecords);
                         return (
                           <Tooltip
                             key={conceptRow.conceptId}
@@ -2084,8 +2152,8 @@ export default function PatientDocumentViewerCard({
                               onMouseEnter={rememberChip}
                               onFocus={rememberChip}
                               onTouchStart={rememberChip}
-                              aria-label={`${conceptRow.label}.${conceptRow.negated ? " Negated." : ""} ${conceptRow.group}. Confidence ${confidenceSummary}. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.${isBelowThreshold ? " Below confidence threshold." : ""}`}
-                              data-below-confidence={isBelowThreshold ? "true" : undefined}
+                              aria-label={`${conceptRow.label}.${conceptRow.negated ? " Negated." : ""} ${conceptRow.group}. Concept confidence ${conceptRow.conceptConfidencePercent}%. ${conceptRow.mentionCount} linked mention${conceptRow.mentionCount === 1 ? "" : "s"}.${isBelowLevel ? " Below the confidence level." : ""}`}
+                              data-below-confidence={isBelowLevel ? "true" : undefined}
                               label={
                                 <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
                                   {conceptRow.negated ? (
@@ -2098,13 +2166,13 @@ export default function PatientDocumentViewerCard({
                                         alignItems: "center",
                                         justifyContent: "center",
                                         flexShrink: 0,
-                                        width: 16,
-                                        height: 16,
+                                        width: "1rem",
+                                        height: "1rem",
                                         mr: 0.5,
                                         borderRadius: "50%",
                                         bgcolor: "#fff",
                                         color: NEGATED_MARK_COLOR,
-                                        fontSize: 15,
+                                        fontSize: "0.9375rem",
                                         fontWeight: 700,
                                         lineHeight: 1,
                                       }}
@@ -2112,15 +2180,15 @@ export default function PatientDocumentViewerCard({
                                       ⊘
                                     </Box>
                                   ) : null}
-                                  {`${conceptRow.label} (${conceptRow.mentionCount})`}
+                                  {`${conceptRow.label} (${conceptRow.mentionCount})${
+                                    isBelowLevel ? `, ${conceptRow.conceptConfidencePercent}%` : ""
+                                  }`}
                                 </Box>
                               }
                               onClick={() => handleConceptToggle(conceptRow.conceptId)}
                               sx={{
                                 backgroundColor: chipBackgroundColor,
-                                border: isBelowThreshold
-                                  ? LOW_CONFIDENCE_BORDER
-                                  : `1px solid ${getMarkEdgeColor(theme, conceptColor)}`,
+                                border: `1px solid ${getMarkEdgeColor(theme, conceptColor)}`,
                                 boxShadow: isSelected ? selectedOutline : "none",
                                 color: chipTextColor,
                                 fontWeight: isSelected ? 700 : 500,
@@ -2138,25 +2206,27 @@ export default function PatientDocumentViewerCard({
                                   outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
                                   outlineOffset: 1,
                                 },
-                                "& .MuiChip-label": { px: 0.9, color: "inherit" },
+                                // A long name wraps in a narrow column, so its count is never cut off.
+                                height: "auto",
+                                minHeight: "max(24px, 1.5rem)",
+                                "& .MuiChip-label": { px: 0.9, color: "inherit", whiteSpace: "normal" },
                               }}
                             />
                           </Tooltip>
                         );
                       };
 
-                      if (conceptGrouping === "byGroup") {
-                        return (
+                      const list =
+                        conceptGrouping === "byGroup" ? (
                           <Stack spacing={1.25}>
                             {conceptRowsByFamily.map(({ family, rows }) => (
                               <Box key={family}>
                                 <Typography
                                   variant="caption"
                                   sx={{
-                                    fontWeight: 700,
+                                    ...TYPE.badge,
                                     color: "text.secondary",
                                     textTransform: "uppercase",
-                                    fontSize: "0.62rem",
                                     letterSpacing: "0.05em",
                                     display: "block",
                                     mb: 0.5,
@@ -2165,18 +2235,36 @@ export default function PatientDocumentViewerCard({
                                   {family}
                                 </Typography>
                                 <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
-                                  {rows.map((row) => renderChip(row, GROUP_FAMILY_COLOR[family] ?? DEFAULT_GROUP_COLOR))}
+                                  {rows.map((row) => renderChip(row))}
                                 </Stack>
                               </Box>
                             ))}
                           </Stack>
+                        ) : (
+                          <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
+                            {shownConceptRows.map((row) => renderChip(row))}
+                          </Stack>
                         );
-                      }
 
                       return (
-                        <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
-                          {visibleConceptRows.map((row) => renderChip(row))}
-                        </Stack>
+                        <>
+                          {list}
+                          {showsBelowLevel && belowLevelRows.length > 0 ? (
+                            <Box data-testid="below-level-concepts">
+                              <Typography
+                                component="p"
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{ fontWeight: 600, mb: 0.5 }}
+                              >
+                                {describeBelowLevelHeading(belowLevelRows.length, deferredMinConfidencePercent)}
+                              </Typography>
+                              <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ rowGap: 0.75 }}>
+                                {belowLevelRows.map((row) => renderChip(row, true))}
+                              </Stack>
+                            </Box>
+                          ) : null}
+                        </>
                       );
                     })()}
 
@@ -2186,7 +2274,11 @@ export default function PatientDocumentViewerCard({
                       </Typography>
                     ) : null}
 
-                    <SelectedConceptDetails rows={selectedConceptRows} />
+                    <SelectedConceptDetails
+                      rows={selectedConceptRows}
+                      conceptIdsBelowLevel={conceptIdsBelowLevel}
+                      level={deferredMinConfidencePercent}
+                    />
                   </Stack>
                 </TabPanel>
 
@@ -2240,45 +2332,27 @@ export default function PatientDocumentViewerCard({
 
                 <TabPanel value={activeTab} index={2}>
                   <Stack spacing={1.25}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                      <FormControl>
-                        <RadioGroup
-                          row
-                          value={confidenceMode}
-                          onChange={(event) => updateViewerSettings({ confidenceMode: event.target.value })}
+                    <Stack direction="row" justifyContent="flex-end">
+                      <Tooltip title={CONFIDENCE_FILTER_HELP_LABEL}>
+                        <IconButton
+                          size="small"
+                          aria-label={CONFIDENCE_FILTER_HELP_LABEL}
+                          onClick={(event) => setHelpAnchorEl(event.currentTarget)}
                         >
-                          <FormControlLabel
-                            value="byMention"
-                            control={<Radio size="small" />}
-                            label={<Typography variant="body2">By Mention</Typography>}
-                          />
-                          <FormControlLabel
-                            value="byConcept"
-                            control={<Radio size="small" />}
-                            label={<Typography variant="body2">By Concept</Typography>}
-                          />
-                        </RadioGroup>
-                      </FormControl>
-
-                      <IconButton
-                        size="small"
-                        aria-label="Confidence filter mode help"
-                        onClick={(event) => setHelpAnchorEl(event.currentTarget)}
-                      >
-                        <InfoOutlinedIcon fontSize="small" />
-                      </IconButton>
+                          <InfoOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </Stack>
 
                     <ConfidenceHistogram
                       buckets={confidenceHistogram}
                       groupNames={sortedGroupNames}
                       groupColorByName={highlightModel.groupColorByName}
-                      mode={confidenceMode}
                       minConfidencePercent={minConfidencePercent}
                       onConfidenceChange={handleConfidenceThresholdChange}
                     />
 
-                    <Typography component="p" variant="h6" sx={{ fontWeight: 700 }}>
+                    <Typography component="p" variant="h6">
                       Confidence: {minConfidencePercent}%
                     </Typography>
                   </Stack>
@@ -2302,7 +2376,8 @@ export default function PatientDocumentViewerCard({
             onKeyDown={handleDividerKeyDown}
             onDoubleClick={() => commitColumnPercent(null)}
             sx={{
-              display: { xs: "none", md: "flex" },
+              display: "none",
+              [layoutQueries.wide]: { display: "flex" },
               flex: `0 0 ${COLUMN_DIVIDER_WIDTH}px`,
               width: COLUMN_DIVIDER_WIDTH,
               alignSelf: "stretch",
@@ -2329,8 +2404,9 @@ export default function PatientDocumentViewerCard({
 
           <Box
             sx={{
-              width: { xs: "100%", md: "auto" },
-              flex: { xs: "0 0 auto", md: "1 1 0" },
+              width: "100%",
+              flex: "0 0 auto",
+              [layoutQueries.wide]: { width: "auto", flex: "1 1 0" },
               minWidth: 0,
               ...(embedded
                 ? {
@@ -2346,6 +2422,12 @@ export default function PatientDocumentViewerCard({
               <Alert severity="warning" sx={{ mb: 2 }}>
                 This document payload does not include text. Mention overlays require full text.
               </Alert>
+            ) : null}
+
+            {isEveryConceptBelowLevel ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }} data-testid="no-highlights-notice">
+                {`Nothing is highlighted: every concept${groupScope} is below ${deferredMinConfidencePercent}% confidence.`}
+              </Typography>
             ) : null}
 
             <Box
@@ -2376,7 +2458,7 @@ export default function PatientDocumentViewerCard({
                 groupColorByName={highlightModel.groupColorByName}
                 firstSelectedSegmentIndex={highlightModel.firstSelectedSegmentIndex}
                 selectedConceptIdSet={selectedConceptIdSet}
-                confidenceMode={confidenceMode}
+                conceptIdsBelowLevel={conceptIdsBelowLevel}
                 onConceptToggle={handleConceptToggle}
                 onConceptsToggle={handleConceptsToggle}
               />
@@ -2392,15 +2474,12 @@ export default function PatientDocumentViewerCard({
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
       >
-        <Box sx={{ p: 1.25, maxWidth: 260 }}>
-          <Typography component="p" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-            Confidence Modes
+        <Box sx={{ p: 1.25, maxWidth: "16.25rem" }}>
+          <Typography component="p" variant="subtitle2" sx={{ mb: 0.5 }}>
+            Confidence filter
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            By Mention counts every mention in each confidence bucket and greys the mentions in the text whose own
-            confidence is below the threshold, and a concept in the list when all of its mentions are. By Concept counts each concept once, using the concept's own
-            confidence (the highest mention confidence when it has none), and greys a concept and every mention of it
-            when its confidence is below the threshold.
+            {CONFIDENCE_FILTER_HELP}
           </Typography>
         </Box>
       </Popover>
@@ -2443,8 +2522,8 @@ PatientDocumentViewerCard.propTypes = {
   viewerSettings: PropTypes.shape({
     activeTab: PropTypes.number.isRequired,
     conceptGrouping: PropTypes.oneOf(["byLabel", "byGroup"]).isRequired,
-    confidenceMode: PropTypes.oneOf(["byMention", "byConcept"]).isRequired,
     disabledGroups: PropTypes.arrayOf(PropTypes.string).isRequired,
+    showsBelowLevel: PropTypes.bool,
   }),
   /** Receives an updater function, like a useState setter. */
   onViewerSettingsChange: PropTypes.func,

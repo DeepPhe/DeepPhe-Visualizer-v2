@@ -394,8 +394,8 @@ describe("FiltersView", () => {
         const filterSets = Array.from(container.querySelectorAll(".filter-set"));
         // Column caps are configured per filter-set (layoutConfig md caps,
         // bounded by each section's card count): Patient (4 cards, cap 3),
-        // Cancer Type & Primary Site (1 card), Staging (4 cards, cap 2),
-        // Pathology & Grade (1 card).
+        // Cancer Major Attributes (1 card), Staging (4 cards, cap 2),
+        // Pathology and Grade (1 card).
         expect(sectionGrids.map((node) => node.getAttribute("data-column-cap"))).toEqual([
           "3",
           "1",
@@ -520,14 +520,14 @@ describe("FiltersView", () => {
       // Column packing reorders cards within a section for height balance, so
       // assert section membership rather than exact DOM order.
       const expectedStagingTitles = ["Stage", "T Stage", "N Stage", "M Stage", "Lymph Involvement"];
-      expect([...getRenderedFilterTitlesInSection(container, "Patient")].sort()).toEqual(
+      expect([...getRenderedFilterTitlesInSection(container, "Demographics")].sort()).toEqual(
         ["Age at Dx", "Race", "Gender", "Ethnicity"].sort()
       );
       expect(
-        getRenderedFilterTitlesInSection(container, "Cancer Type & Primary Site")
+        getRenderedFilterTitlesInSection(container, "Cancer Major Attributes")
       ).toEqual(["Cancer"]);
       expect(
-        [...getRenderedFilterTitlesInSection(container, "Staging & Disease Extent")].sort()
+        [...getRenderedFilterTitlesInSection(container, "Staging and Disease Extent")].sort()
       ).toEqual([...expectedStagingTitles].sort());
 
       const globalRenderedOrder = Array.from(container.querySelectorAll(".filter-card"))
@@ -541,7 +541,7 @@ describe("FiltersView", () => {
     }
   });
 
-  it("keeps Age at Dx in the first Patient-section column", async () => {
+  it("keeps Age at Dx in the first Demographics column", async () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
@@ -553,12 +553,12 @@ describe("FiltersView", () => {
 
     try {
       await waitFor(() => {
-        const patientSection = findSectionContainerByHeading(container, "Patient");
+        const patientSection = findSectionContainerByHeading(container, "Demographics");
         expect(patientSection).not.toBeNull();
         expect(patientSection.querySelector(".filter-section-grid")).not.toBeNull();
       });
 
-      const patientSection = findSectionContainerByHeading(container, "Patient");
+      const patientSection = findSectionContainerByHeading(container, "Demographics");
       const patientGrid = patientSection.querySelector(".filter-section-grid");
       const columns = patientGrid.querySelectorAll(".filter-section-column");
       const firstColumn = columns[0];
@@ -629,8 +629,8 @@ describe("FiltersView", () => {
 
     try {
       await waitFor(() => {
-        expect(findSectionContainerByHeading(container, "Patient")).not.toBeNull();
-        expect(findSectionContainerByHeading(container, "Cancer Type & Primary Site")).not.toBeNull();
+        expect(findSectionContainerByHeading(container, "Demographics")).not.toBeNull();
+        expect(findSectionContainerByHeading(container, "Cancer Major Attributes")).not.toBeNull();
         expect(findSectionContainerByHeading(container, "Clinical Status")).not.toBeNull();
       });
 
@@ -640,8 +640,8 @@ describe("FiltersView", () => {
       const findLayoutItem = (headingText) =>
         findSectionContainerByHeading(container, headingText)?.closest(".filter-set-layout-item") ||
         null;
-      const patientItem = findLayoutItem("Patient");
-      const cancerTypeItem = findLayoutItem("Cancer Type & Primary Site");
+      const patientItem = findLayoutItem("Demographics");
+      const cancerTypeItem = findLayoutItem("Cancer Major Attributes");
       const clinicalStatusItem = findLayoutItem("Clinical Status");
 
       expect(patientItem).not.toBeNull();
@@ -668,6 +668,56 @@ describe("FiltersView", () => {
     }
   });
 
+  it("sorts every card from the toolbar, including one sorted on its own", async () => {
+    const { container, unmount } = renderComponent(<FiltersView />);
+    // The sort of each card as it was last drawn.
+    const getCardSorts = () => {
+      const sortByTitle = new Map();
+      mockHorizontalBarFilter.mock.calls.forEach(([props]) => {
+        if (String(props?.className || "").includes("filter-card-chart")) {
+          sortByTitle.set(props.title, props.defaultSort);
+        }
+      });
+      return sortByTitle;
+    };
+    const expectEveryCardSorted = (sortMode) =>
+      waitFor(() => {
+        const sorts = getCardSorts();
+        expect(sorts.size).toBeGreaterThan(5);
+        expect([...new Set(sorts.values())]).toEqual([sortMode]);
+      });
+    const findToolbarButton = (name) =>
+      container.querySelector(`[data-testid="default-sort-control"] button[aria-label^="${name}"]`);
+
+    try {
+      await waitFor(() => expect(findOpenFilterButton("N Stage")).not.toBeUndefined());
+      await expectEveryCardSorted("alpha-asc");
+
+      await clickAsync(findToolbarButton("Sort by count"));
+      await expectEveryCardSorted("value-desc");
+      expect(findResetAllFiltersButton(container).disabled).toBe(true);
+
+      // One card sorted on its own keeps its sort until Reset filters or the toolbar changes it.
+      const reverseOneCard = async () => {
+        await clickAsync(findOpenFilterButton("N Stage"));
+        await waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+        await clickAsync(document.querySelector('[role="dialog"] button[aria-label="Sort descending"]'));
+        await clickAsync(findButtonByText("Close"));
+        await waitFor(() => expect(getCardSorts().get("N Stage")).toBe("value-asc"));
+        expect(getCardSorts().get("T Stage")).toBe("value-desc");
+      };
+      await reverseOneCard();
+      await clickAsync(findResetAllFiltersButton(container));
+      await expectEveryCardSorted("value-desc");
+
+      await reverseOneCard();
+      await clickAsync(findToolbarButton("Sort alphabetically"));
+      await expectEveryCardSorted("alpha-asc");
+    } finally {
+      unmount();
+    }
+  });
+
   it("keeps the page heading and Reset filters in the identified-patients panel", async () => {
     const originalMatchMedia = window.matchMedia;
     Object.defineProperty(window, "matchMedia", {
@@ -680,12 +730,12 @@ describe("FiltersView", () => {
 
     try {
       await waitFor(() => {
-        const patientSection = findSectionContainerByHeading(container, "Patient");
+        const patientSection = findSectionContainerByHeading(container, "Demographics");
         expect(patientSection).not.toBeNull();
         expect(patientSection.querySelector(".filter-section-grid")).not.toBeNull();
       });
 
-      const patientSection = findSectionContainerByHeading(container, "Patient");
+      const patientSection = findSectionContainerByHeading(container, "Demographics");
       const patientGrid = patientSection.querySelector(".filter-section-grid");
       const resetButton = findResetAllFiltersButton(container);
       const pageHeading = container.querySelector('[data-testid="filters-page-heading"]');
@@ -1177,13 +1227,13 @@ describe("FiltersView", () => {
     window.localStorage.setItem("filterPageCompactMode", "standard");
 
     getAttributeSummary.mockResolvedValue({
-      classes: ["M Stage", "Disease Stage Qualifier"],
+      classes: ["M Stage", "Metastatic Site"],
       instancesByClass: {
         "M Stage": [
           { value: "M0", count: 10 },
           { value: "M1", count: 2 },
         ],
-        "Disease Stage Qualifier": Array.from({ length: 25 }, (_, index) => ({
+        "Metastatic Site": Array.from({ length: 25 }, (_, index) => ({
           value: `Qualifier ${index + 1}`,
           count: 25 - index,
         })),
@@ -1201,7 +1251,7 @@ describe("FiltersView", () => {
     try {
       await waitFor(() => {
         expect(findOpenFilterButton("M Stage")).not.toBeUndefined();
-        expect(findOpenFilterButton("Disease Stage Qualifier")).not.toBeUndefined();
+        expect(findOpenFilterButton("Metastatic Site")).not.toBeUndefined();
       });
 
       await act(async () => {
@@ -1231,7 +1281,7 @@ describe("FiltersView", () => {
     const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
     window.localStorage.setItem("filterPageCompactMode", "standard");
     const naturalHeightByTitle = {
-      "Disease Stage Qualifier": 804,
+      "Metastatic Site": 804,
       "M Stage": 174,
       "T Stage": 174,
       "N Stage": 174,
@@ -1240,12 +1290,12 @@ describe("FiltersView", () => {
       Array.from({ length: count }, (_, index) => ({ value: `${prefix} ${index + 1}`, count: count - index }));
 
     getAttributeSummary.mockResolvedValue({
-      classes: ["T Stage", "N Stage", "M Stage", "Disease Stage Qualifier"],
+      classes: ["T Stage", "N Stage", "M Stage", "Metastatic Site"],
       instancesByClass: {
         "T Stage": rowsFor(2, "T"),
         "N Stage": rowsFor(2, "N"),
         "M Stage": rowsFor(2, "M"),
-        "Disease Stage Qualifier": rowsFor(25, "Qualifier"),
+        "Metastatic Site": rowsFor(25, "Qualifier"),
       },
     });
     Object.defineProperty(window, "matchMedia", {
@@ -1273,12 +1323,12 @@ describe("FiltersView", () => {
     const { unmount } = renderComponent(<FiltersView />);
     try {
       await waitFor(() => {
-        expect(findOpenFilterButton("Disease Stage Qualifier")).not.toBeUndefined();
+        expect(findOpenFilterButton("Metastatic Site")).not.toBeUndefined();
       });
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100));
       });
-      const longCard = findFilterCardByTitle("Disease Stage Qualifier");
+      const longCard = findFilterCardByTitle("Metastatic Site");
       // The long card grew into the room beside its short siblings, never past
       // its own content (804), and exactly to the bottom of the other column.
       const stretched = Number(longCard.getAttribute("data-card-height-override"));
@@ -1388,6 +1438,46 @@ describe("FiltersView", () => {
       expect(String(selectedPatientsTab?.textContent || "")).toContain("Selected Patients (4)");
       expect(String(patientGridDrawer?.textContent || "")).toContain("Gender (Female)");
     });
+
+    unmount();
+  }, 20000);
+
+  it("says so when the patients without a value could not be counted", async () => {
+    const { container, unmount } = renderComponent(<FiltersView />);
+    await waitFor(() => expect(container.textContent).toContain('the cards have no "Not documented" row'));
+    unmount();
+  }, 20000);
+
+  it("ends a card with its Not documented row, and filters by it with noneOf", async () => {
+    // Only the question about patients without a value is answered; other batches fail as above.
+    fetchDeepPheFilterCountBatch.mockImplementation(async (queries) => {
+      if (!queries.every(({ filters }) => filters[0].noneOf)) {
+        throw new Error("batch endpoint unavailable in tests");
+      }
+      return queries.map(({ filters }) => ({ count: filters[0].noneOf[0].class === "T Stage" ? 9 : 0 }));
+    });
+    const { container, unmount } = renderComponent(<FiltersView />);
+    await waitFor(() => expect(findOpenFilterButton("T Stage")).not.toBeUndefined());
+
+    const lastRows = {};
+    mockHorizontalBarFilter.mock.calls.forEach(([{ title, data }]) => {
+      lastRows[title] = data[data.length - 1];
+    });
+    expect(lastRows["T Stage"]).toMatchObject({ displayLabel: "Not documented", value: 9, isNotDocumented: true });
+    // Nobody lacks a value on the other cards.
+    expect(Object.values(lastRows).filter((row) => row?.isNotDocumented)).toHaveLength(1);
+
+    await selectFilterValue("T Stage", "Not documented");
+    await selectFilterValue("Gender", "Female");
+    await waitFor(() => {
+      expect(
+        hasFilterRequest([
+          { type: "omop", class: "GENDER", instances: ["Female"] },
+          { noneOf: [{ type: "attributes", class: "T Stage" }] },
+        ])
+      ).toBe(true);
+    });
+    await waitFor(() => expect(container.textContent).toContain("T Stage (Not documented)"));
 
     unmount();
   }, 20000);
@@ -1789,11 +1879,12 @@ describe("FiltersView", () => {
       expect(requestedSummaryIds).toEqual(expect.arrayContaining(["p1", "p2", "p3", "p5"]));
     });
 
-    // The client path never falls back to the server included-counts batch. The only batch asks, per
-    // card, for the patients with any of its values.
+    // The client path never falls back to the server included-counts batch. The only batches ask, per
+    // card, for the patients with any of its values and for the patients with none.
     fetchDeepPheFilterCountBatch.mock.calls.flatMap(([queries]) => queries).forEach((query) => {
       expect(query.filters).toHaveLength(1);
-      expect(query.filters[0].instances.length).toBeGreaterThan(1);
+      const [{ noneOf, instances }] = query.filters;
+      expect((noneOf || instances).length).toBeGreaterThan(noneOf ? 0 : 1);
     });
 
     unmount();

@@ -3,11 +3,7 @@
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  FONT_SCALE_OPTIONS,
-  findClosestFontScaleIndex,
-  useFilterPagePreferences,
-} from "../useFilterPagePreferences";
+import { useFilterPagePreferences } from "../useFilterPagePreferences";
 
 function renderHook(useHook) {
   const result = { current: null };
@@ -32,19 +28,6 @@ function renderHook(useHook) {
 
 beforeEach(() => {
   localStorage.clear();
-});
-
-describe("findClosestFontScaleIndex", () => {
-  it("snaps a value to the nearest configured scale", () => {
-    expect(findClosestFontScaleIndex(1)).toBe(FONT_SCALE_OPTIONS.indexOf(1));
-    expect(findClosestFontScaleIndex(1.2)).toBe(FONT_SCALE_OPTIONS.indexOf(1.25));
-    expect(findClosestFontScaleIndex(0.1)).toBe(0);
-    expect(findClosestFontScaleIndex(10)).toBe(FONT_SCALE_OPTIONS.length - 1);
-  });
-
-  it("defaults non-numeric input to the 1.0 scale", () => {
-    expect(findClosestFontScaleIndex("nope")).toBe(FONT_SCALE_OPTIONS.indexOf(1));
-  });
 });
 
 describe("useFilterPagePreferences — defaults", () => {
@@ -91,19 +74,6 @@ describe("useFilterPagePreferences — mutations", () => {
 
     act(() => result.current.changeTheme("not-a-theme"));
     expect(result.current.themeKey).toBe("vapor");
-
-    unmount();
-  });
-
-  it("steps the font scale through configured options", () => {
-    const { result, unmount } = renderHook(useFilterPagePreferences);
-
-    act(() => result.current.changeFontScale(1));
-    expect(result.current.fontScale).toBe(1.1);
-    expect(localStorage.getItem("filterPageFontScale")).toBe("1.1");
-
-    act(() => result.current.changeFontScale(-1));
-    expect(result.current.fontScale).toBe(1);
 
     unmount();
   });
@@ -197,6 +167,27 @@ describe("useFilterPagePreferences — bar length mode", () => {
     expect(second.result.current.barLengthMode).toBe("absolute");
     act(() => second.result.current.toggleBarLengthMode());
     expect(localStorage.getItem("filterPageBarLengthMode")).toBe("scaled");
+    second.unmount();
+  });
+});
+
+describe("useFilterPagePreferences — default sort", () => {
+  it.each([[null], ["by-color"]])("is alphabetical, ascending when %s is stored", (stored) => {
+    if (stored) localStorage.setItem("filterPageDefaultSortMode", stored);
+    const { result, unmount } = renderHook(useFilterPagePreferences);
+    expect(result.current.defaultSortMode).toBe("alpha-asc");
+    unmount();
+  });
+
+  it("changes, ignores an unknown sort, and remembers the choice for the next visit", () => {
+    const first = renderHook(useFilterPagePreferences);
+    act(() => first.result.current.changeDefaultSortMode("value-desc"));
+    act(() => first.result.current.changeDefaultSortMode("by-color"));
+    expect(first.result.current.defaultSortMode).toBe("value-desc");
+    first.unmount();
+
+    const second = renderHook(useFilterPagePreferences);
+    expect(second.result.current.defaultSortMode).toBe("value-desc");
     second.unmount();
   });
 });

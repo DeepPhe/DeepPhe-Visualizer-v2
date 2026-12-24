@@ -58,11 +58,11 @@ Open the **Genes (Cancer)** card's Details dialog and search for `ERBB` (the gen
 
 ## Step 3 — Notice what is *not* there
 
-Now look at the **HER2/Neu Status (Tumor)** card in the same **Molecular Markers & Biomarkers** section.
+Now look at the **HER2/Neu Status (Tumor)** card in the same **Biomarkers** section.
 
 ![The HER2/Neu Status card, with Positive at 40 of 73, Negative at 0 of 201, and a total of 40 of 277](../assets/screenshots/end-user/therapy-her2-gap.png)
 
-**What you see.** `Positive` reads **40 of 73**, and `Negative` reads **0 of 201**. The card's **Total** is **40 of 277**: a HER2 status was extracted for only **40 of the 71** patients in the cohort, and every one of them is positive. The line under the total says that some patients have none.
+**What you see.** `Positive` reads **40 of 73**, and `Negative` reads **0 of 201**. The card's **Total** is **40 of 277**: a HER2 status was extracted for only **40 of the 71** patients in the cohort, and every one of them is positive. The line under the card counts the patients with none as **not documented**.
 
 **Why this matters.** This is the payoff of the exercise, and it is easy to miss. Seventy-one patients were treated as HER2-positive. Sixty-one carry the HER2 gene. But a HER2 *status* exists for only forty. The other thirty-one are not HER2-negative: nobody in this cohort is counted under `Negative`. The value is simply **absent** from the extracted record.
 

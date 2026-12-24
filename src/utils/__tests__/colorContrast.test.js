@@ -18,7 +18,7 @@ import {
 } from "../colorContrast";
 import {
   DEFAULT_GROUP_COLOR,
-  GROUP_COLOR_BY_NAME,
+  GROUP_FAMILY_COLOR,
   fadeHighlightColor,
 } from "../patientView/documentMentions";
 
@@ -70,7 +70,7 @@ describe("WCAG color contrast", () => {
   });
 
   it("selects readable foregrounds for all document concept colors", () => {
-    [DEFAULT_GROUP_COLOR, ...Object.values(GROUP_COLOR_BY_NAME)].map(fadeHighlightColor).forEach((backgroundColor) => {
+    [DEFAULT_GROUP_COLOR, ...Object.values(GROUP_FAMILY_COLOR)].map(fadeHighlightColor).forEach((backgroundColor) => {
       const foregroundColor = getReadableTextColor(backgroundColor);
 
       expect(getSafeContrastRatio(foregroundColor, backgroundColor)).toBeGreaterThanOrEqual(
@@ -133,7 +133,7 @@ describe("getMarkEdgeColor", () => {
       const theme = getThemeByKey(key);
       const page = compositeColor(theme.palette.background.default, "rgb(255, 255, 255)");
       const panel = compositeColor(theme.palette.background.paper, page);
-      Object.values(GROUP_COLOR_BY_NAME).forEach((color) => {
+      Object.values(GROUP_FAMILY_COLOR).forEach((color) => {
         const edge = getMarkEdgeColor(theme, fadeHighlightColor(color));
         expect(getContrastRatio(edge, panel)).toBeGreaterThanOrEqual(WCAG_UI_CONTRAST);
       });

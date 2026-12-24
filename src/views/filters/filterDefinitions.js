@@ -3,7 +3,14 @@ import { toDisplayName } from "../../utils/displayNames";
 import { getAttributeLevelSuffix, parseAttributeClassKey } from "../../utils/attributeLevels";
 import { hasRollup } from "../rollup";
 import { FILTER_ENTRY_BY_TYPE_CLASS } from "../filterSets";
+import { FILTER_SORT_MODES } from "../../hooks/useFilterPagePreferences";
 import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../constants/attributeValues";
+import { getNotDocumentedDisplayLabel, isNotDocumentedValue } from "../../constants/notDocumented";
+
+// Starts the values DeepPhe found, on a card that lists them beside OMOP's (see mergedCards.js).
+export const NLP_VALUE_PREFIX = "nlp:";
+/** What such a value's name starts with where both sources can be listed. */
+export const NLP_LABEL_PREFIX = "NLP: ";
 
 // Stable empty array so a class with no configured custom sort order always
 // returns the same reference, keeping memoized chart props referentially stable.
@@ -20,7 +27,6 @@ const OMOP_CLASS_DISPLAY_NAME_MAP = {
   RACE: "Race",
   CANCER: "Cancer",
 };
-const FILTER_VALUE_SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 export const DEFAULT_FILTER_VALUE_SORT_MODE = "alpha-asc";
 export const FILTER_SORT_DIMENSION = {
   COUNT: "count",
@@ -33,7 +39,7 @@ export const FILTER_SORT_DIRECTION = {
 
 export function normalizeChartSortMode(sortMode) {
   const normalizedSortMode = String(sortMode || "").trim();
-  if (FILTER_VALUE_SORT_MODES.includes(normalizedSortMode)) {
+  if (FILTER_SORT_MODES.includes(normalizedSortMode)) {
     return normalizedSortMode;
   }
   return DEFAULT_FILTER_VALUE_SORT_MODE;
@@ -140,10 +146,6 @@ export function getFilterDisplayName(type, className) {
   return isAttributeType(type) ? `${configuredName}${getAttributeLevelSuffix(className)}` : configuredName;
 }
 
-export function getFilterDefaultSortMode(type, className) {
-  return normalizeChartSortMode(getFilterEntry(type, className)?.defaultSortMode || DEFAULT_FILTER_VALUE_SORT_MODE);
-}
-
 export function getFilterCustomSortOrder(type, className) {
   const configuredOrder = getFilterEntry(type, className)?.customSortOrder;
   return Array.isArray(configuredOrder) ? configuredOrder : EMPTY_ARRAY;
@@ -178,7 +180,8 @@ export function withCompactFilterLabels(rows, type, className, isCompact) {
 
   return rows.map((row) => {
     const fallbackLabel = String(row?.displayLabel || row?.label || "").trim();
-    if (!fallbackLabel) {
+    // "Not documented" is not one of the values that start with the prefix, such as "N" on N Stage.
+    if (!fallbackLabel || row.isNotDocumented) {
       return row;
     }
 
@@ -248,6 +251,12 @@ export function toDisplayInstanceValue(type, className, value) {
   }
   if (!rawValue) {
     return "";
+  }
+  if (isNotDocumentedValue(rawValue)) {
+    return getNotDocumentedDisplayLabel(rawValue);
+  }
+  if (normalizedType === "omop" && rawValue.startsWith(NLP_VALUE_PREFIX)) {
+    return `${NLP_LABEL_PREFIX}${toDisplayInstanceValue("concepts", "Neoplasm", rawValue.slice(NLP_VALUE_PREFIX.length))}`;
   }
 
   const source =
@@ -446,7 +455,8 @@ export function filterRowsByQuery(data, searchQuery) {
     const displayLabel = String(row?.displayLabel || "")
       .trim()
       .toLowerCase();
-    const rawLabel = String(row?.label || "")
+    // The label of the "Not documented" row is a sentinel, not a name anybody would search for.
+    const rawLabel = String((!row?.isNotDocumented && row?.label) || "")
       .trim()
       .toLowerCase();
     return displayLabel.includes(query) || rawLabel.includes(query);

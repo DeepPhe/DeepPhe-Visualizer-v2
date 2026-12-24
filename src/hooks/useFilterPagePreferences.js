@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { THEME_OPTIONS, THEME_STORAGE_KEY } from "../themes";
+import { useTextScale } from "../utils/textSize";
 
-const FONT_SCALE_STORAGE_KEY = "filterPageFontScale";
 const HIGH_CONTRAST_STORAGE_KEY = "filterPageHighContrast";
 const REDUCED_MOTION_STORAGE_KEY = "filterPageReducedMotion";
 const COMPACT_MODE_STORAGE_KEY = "filterPageCompactMode";
@@ -9,6 +9,9 @@ const STACK_GAP_STORAGE_KEY = "filterPageStackGapPx";
 const SLACK_MODE_STORAGE_KEY = "filterPageSlackMode";
 const SHOW_BAR_BEHIND_DOTS_STORAGE_KEY = "filterPageShowBarBehindDots";
 const BAR_LENGTH_MODE_STORAGE_KEY = "filterPageBarLengthMode";
+const CANCER_SOURCE_STORAGE_KEY = "filterPageCancerSource";
+const DEFAULT_SORT_MODE_STORAGE_KEY = "filterPageDefaultSortMode";
+const EXAMPLE_CARD_STORAGE_KEY = "filterPageExampleCardOpen";
 const DRAWER_EXPANDED_STORAGE_KEY = "filterPageDrawerExpanded";
 
 // Scaled: the largest value in a card fills the track. Absolute: a bar is the
@@ -19,7 +22,12 @@ export const BAR_LENGTH_MODE = {
   ABSOLUTE: "absolute",
 };
 
-export const FONT_SCALE_OPTIONS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
+// Which diagnoses the Cancer card lists: OMOP's, the ones DeepPhe found in the notes, or both.
+export const CANCER_SOURCE = Object.freeze({ OMOP: "omop", NLP: "nlp", BOTH: "both" });
+
+// How a filter card sorts its values: "alpha" by label, "value" by patient count.
+export const FILTER_SORT_MODES = ["alpha-asc", "alpha-desc", "value-asc", "value-desc"];
+
 export const STACK_GAP_OPTIONS = [2, 4, 6, 8, 12, 16];
 
 export const SLACK_DISTRIBUTION_MODE = {
@@ -34,24 +42,6 @@ export const FILTER_PANEL_DENSITY_MODE = {
   COMPACT: "compact",
   COMPACT_PLUS: "compact-plus",
 };
-
-export function findClosestFontScaleIndex(value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue)) {
-    return FONT_SCALE_OPTIONS.indexOf(1);
-  }
-
-  let bestIndex = 0;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  FONT_SCALE_OPTIONS.forEach((option, index) => {
-    const distance = Math.abs(option - numericValue);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
-    }
-  });
-  return bestIndex;
-}
 
 function tryLocalStorage(fn) {
   try {
@@ -74,17 +64,6 @@ function getInitialThemeKey() {
     return "obsidian";
   }
   return "govuk";
-}
-
-function getInitialFontScale() {
-  try {
-    const stored = Number.parseFloat(localStorage.getItem(FONT_SCALE_STORAGE_KEY) || "");
-    const hasMatch = FONT_SCALE_OPTIONS.some((scale) => Math.abs(scale - stored) < 0.001);
-    if (hasMatch) return stored;
-  } catch {
-    // localStorage unavailable
-  }
-  return 1;
 }
 
 function getInitialBooleanPref(storageKey, defaultValue = false) {
@@ -135,6 +114,30 @@ function getInitialBarLengthMode() {
   return BAR_LENGTH_MODE.SCALED;
 }
 
+function getInitialCancerSource() {
+  try {
+    const stored = localStorage.getItem(CANCER_SOURCE_STORAGE_KEY);
+    if (Object.values(CANCER_SOURCE).includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return CANCER_SOURCE.BOTH;
+}
+
+function getInitialDefaultSortMode() {
+  try {
+    const stored = localStorage.getItem(DEFAULT_SORT_MODE_STORAGE_KEY);
+    if (FILTER_SORT_MODES.includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // localStorage unavailable
+  }
+  return "alpha-asc";
+}
+
 function getInitialFilterPanelDensityMode() {
   try {
     const stored = localStorage.getItem(COMPACT_MODE_STORAGE_KEY);
@@ -159,7 +162,7 @@ function getInitialFilterPanelDensityMode() {
  */
 export function useFilterPagePreferences() {
   const [themeKey, setThemeKey] = useState(getInitialThemeKey);
-  const [fontScale, setFontScale] = useState(getInitialFontScale);
+  const fontScale = useTextScale();
   const [highContrast, setHighContrast] = useState(
     () => getInitialBooleanPref(HIGH_CONTRAST_STORAGE_KEY)
   );
@@ -178,6 +181,12 @@ export function useFilterPagePreferences() {
   );
 
   const [barLengthMode, setBarLengthMode] = useState(getInitialBarLengthMode);
+  const [cancerSource, setCancerSource] = useState(getInitialCancerSource);
+  const [defaultSortMode, setDefaultSortMode] = useState(getInitialDefaultSortMode);
+  // The card that explains the numbers is shown until it is closed.
+  const [isExampleCardOpen, setIsExampleCardOpen] = useState(
+    () => getInitialBooleanPref(EXAMPLE_CARD_STORAGE_KEY, true)
+  );
   // The Selected Patients drawer starts as a slim bar and remembers how it was left.
   const [isDrawerExpanded, setIsDrawerExpandedState] = useState(
     () => getInitialBooleanPref(DRAWER_EXPANDED_STORAGE_KEY, false)
@@ -195,17 +204,6 @@ export function useFilterPagePreferences() {
     if (!THEME_OPTIONS.some((option) => option.key === nextKey)) return;
     setThemeKey(nextKey);
     tryLocalStorage(() => localStorage.setItem(THEME_STORAGE_KEY, nextKey));
-  }, []);
-
-  const changeFontScale = useCallback((delta) => {
-    setFontScale((prev) => {
-      if (!Number.isFinite(delta) || delta === 0) return prev;
-      const currentIndex = findClosestFontScaleIndex(prev);
-      const nextIndex = Math.max(0, Math.min(FONT_SCALE_OPTIONS.length - 1, currentIndex + Math.sign(delta)));
-      const next = FONT_SCALE_OPTIONS[nextIndex];
-      tryLocalStorage(() => localStorage.setItem(FONT_SCALE_STORAGE_KEY, String(next)));
-      return next;
-    });
   }, []);
 
   const toggleHighContrast = useCallback(() => {
@@ -232,6 +230,14 @@ export function useFilterPagePreferences() {
     });
   }, []);
 
+  const toggleExampleCard = useCallback(() => {
+    setIsExampleCardOpen((prev) => {
+      const next = !prev;
+      tryLocalStorage(() => localStorage.setItem(EXAMPLE_CARD_STORAGE_KEY, String(next)));
+      return next;
+    });
+  }, []);
+
   const toggleBarLengthMode = useCallback(() => {
     setBarLengthMode((prev) => {
       const next =
@@ -239,6 +245,18 @@ export function useFilterPagePreferences() {
       tryLocalStorage(() => localStorage.setItem(BAR_LENGTH_MODE_STORAGE_KEY, next));
       return next;
     });
+  }, []);
+
+  const changeCancerSource = useCallback((nextSource) => {
+    if (!Object.values(CANCER_SOURCE).includes(nextSource)) return;
+    setCancerSource(nextSource);
+    tryLocalStorage(() => localStorage.setItem(CANCER_SOURCE_STORAGE_KEY, nextSource));
+  }, []);
+
+  const changeDefaultSortMode = useCallback((nextMode) => {
+    if (!FILTER_SORT_MODES.includes(nextMode)) return;
+    setDefaultSortMode(nextMode);
+    tryLocalStorage(() => localStorage.setItem(DEFAULT_SORT_MODE_STORAGE_KEY, nextMode));
   }, []);
 
   const changeStackGapPx = useCallback((nextPx) => {
@@ -284,10 +302,15 @@ export function useFilterPagePreferences() {
     showBarBehindDots,
     barLengthMode,
     toggleBarLengthMode,
+    cancerSource,
+    changeCancerSource,
+    defaultSortMode,
+    changeDefaultSortMode,
+    isExampleCardOpen,
+    toggleExampleCard,
     isDrawerExpanded,
     setIsDrawerExpanded,
     changeTheme,
-    changeFontScale,
     toggleHighContrast,
     toggleReducedMotion,
     toggleShowBarBehindDots,

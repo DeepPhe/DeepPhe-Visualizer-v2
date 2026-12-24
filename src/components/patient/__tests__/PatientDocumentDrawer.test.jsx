@@ -77,8 +77,7 @@ describe("PatientDocumentDrawer", () => {
 
     try {
       show();
-      click(query("#document-viewer-tab-2"));
-      click(query('input[value="byMention"]'));
+      click(query('button[value="byGroup"]'));
       click(query("#document-viewer-tab-1"));
       click(groupBox("Side"));
       expect(groupBox("Side").checked).toBe(false);
@@ -93,13 +92,12 @@ describe("PatientDocumentDrawer", () => {
       expect(query("#document-viewer-tab-1").getAttribute("aria-selected")).toBe("true");
       expect(groupBox("Side").checked).toBe(false);
       expect(groupBox("Neoplasm").checked).toBe(true);
-      click(query("#document-viewer-tab-2"));
-      expect(query('input[value="byMention"]').checked).toBe(true);
+      click(query("#document-viewer-tab-0"));
+      expect(query('button[value="byGroup"]').getAttribute("aria-pressed")).toBe("true");
 
       show({ patientId: "patient-2" });
       expect(query("#document-viewer-tab-0").getAttribute("aria-selected")).toBe("true");
-      click(query("#document-viewer-tab-2"));
-      expect(query('input[value="byConcept"]').checked).toBe(true);
+      expect(query('button[value="byLabel"]').getAttribute("aria-pressed")).toBe("true");
     } finally {
       act(() => {
         root.unmount();

@@ -1,12 +1,44 @@
 import { createTheme } from "@mui/material/styles";
+import { FONT_WEIGHT, MONOSPACE_STACK, MUI_TYPOGRAPHY, TYPE } from "./constants/typography";
 
 // ---------------------------------------------------------------------------
 // Shared constants
 // ---------------------------------------------------------------------------
-export const MONOSPACE_STACK =
-  "'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, monospace";
-
 export const THEME_STORAGE_KEY = "filterPageTheme";
+
+/** A theme's `typography`: one typeface, and the type scale (constants/typography.js). */
+export function createTypography(fontFamily) {
+  return { ...MUI_TYPOGRAPHY, fontFamily };
+}
+
+// MUI gives these components sizes of their own, outside its variants.
+const TEXT_COMPONENTS = {
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        sizeSmall: { fontSize: TYPE.value.fontSize },
+        // MUI sizes a button's icon in px, so it would not grow with the text.
+        iconSizeSmall: { "& > *:nth-of-type(1)": { fontSize: "1.125rem" } },
+        iconSizeMedium: { "& > *:nth-of-type(1)": { fontSize: "1.25rem" } },
+      },
+    },
+    // In rem, so that a chip is as tall as its text needs.
+    MuiChip: {
+      styleOverrides: {
+        root: { fontSize: TYPE.caption.fontSize, height: "2rem" },
+        sizeSmall: { height: "max(24px, 1.5rem)" },
+      },
+    },
+    MuiMenuItem: { styleOverrides: { root: { fontSize: TYPE.body.fontSize } } },
+    MuiTableCell: { styleOverrides: { head: { fontWeight: FONT_WEIGHT.semibold } } },
+    MuiToggleButton: { styleOverrides: { root: { fontSize: TYPE.caption.fontSize } } },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: { fontSize: TYPE.caption.fontSize, fontWeight: TYPE.caption.fontWeight },
+      },
+    },
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Theme 1 — Obsidian
@@ -32,10 +64,9 @@ const obsidianTheme = createTheme({
     divider: "#1E3A5F",
   },
   shape: { borderRadius: 2 },
-  typography: {
-    fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  },
+  typography: createTypography(
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+  ),
   components: {
     MuiButton: {
       styleOverrides: {
@@ -102,7 +133,6 @@ const obsidianTheme = createTheme({
         root: {
           color: "#A8B5C5",
           borderColor: "#1E3A5F",
-          fontSize: "0.65rem",
           padding: "2px 8px",
           "&.Mui-selected": {
             color: "#E2E8F0",
@@ -134,7 +164,7 @@ const obsidianTheme = createTheme({
     sectionRule: "rgba(148, 163, 184, 0.16)",
     metaStripBg: "rgba(148, 163, 184, 0.07)",
 
-    selectedLabelWeight: 600,
+    selectedLabelWeight: FONT_WEIGHT.bold,
     selectedCountColor: "#22D3EE",
 
     focusRing: "#60A5FA",
@@ -161,16 +191,12 @@ const obsidianTheme = createTheme({
     countFontFamily: MONOSPACE_STACK,
     headerTransform: "uppercase",
     headerLetterSpacing: "0.1em",
-    headerFontSize: "0.7rem",
-    headerFontWeight: 500,
     headerColor: "#A8B5C5",
     categoryLabelColor: "#CBD5E1",
-    patientCountWeight: 600,
     patientCountColor: "#E2E8F0",
-    patientCountSize: "2rem",
     statsColor: "#8190A5",
   },
-});
+}, TEXT_COMPONENTS);
 
 // ---------------------------------------------------------------------------
 // Theme 2 — Vapor
@@ -196,10 +222,9 @@ const vaporTheme = createTheme({
     divider: "rgba(255, 255, 255, 0.07)",
   },
   shape: { borderRadius: 16 },
-  typography: {
-    fontFamily:
-      'Inter, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
-  },
+  typography: createTypography(
+    'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif'
+  ),
   components: {
     MuiPaper: {
       styleOverrides: {
@@ -274,7 +299,6 @@ const vaporTheme = createTheme({
         root: {
           color: "#94A3B8",
           borderColor: "rgba(255, 255, 255, 0.1)",
-          fontSize: "0.65rem",
           padding: "2px 8px",
           "&.Mui-selected": {
             color: "#F1F5F9",
@@ -306,7 +330,7 @@ const vaporTheme = createTheme({
     sectionRule: "rgba(255, 255, 255, 0.09)",
     metaStripBg: "rgba(255, 255, 255, 0.03)",
 
-    selectedLabelWeight: 600,
+    selectedLabelWeight: FONT_WEIGHT.bold,
     selectedCountColor: "#2DD4BF",
 
     focusRing: "#2DD4BF",
@@ -334,16 +358,12 @@ const vaporTheme = createTheme({
     countFontFamily: "inherit",
     headerTransform: "none",
     headerLetterSpacing: "0.04em",
-    headerFontSize: "0.85rem",
-    headerFontWeight: 600,
     headerColor: "#F1F5F9",
     categoryLabelColor: "#94A3B8",
-    patientCountWeight: 600,
     patientCountColor: "#2DD4BF",
-    patientCountSize: "2.25rem",
     statsColor: "#94A3B8",
   },
-});
+}, TEXT_COMPONENTS);
 
 // Theme 3 — GOV.UK
 // ---------------------------------------------------------------------------
@@ -461,10 +481,7 @@ const govukTheme = createTheme({
     divider: STANDARD.divider,
   },
   shape: { borderRadius: 4 },
-  typography: {
-    fontFamily:
-        '"GDS Transport", Arial, "Helvetica Neue", Helvetica, sans-serif',
-  },
+  typography: createTypography('Arial, "Helvetica Neue", Helvetica, sans-serif'),
   components: {
     MuiCssBaseline: {
       styleOverrides: {
@@ -586,7 +603,6 @@ const govukTheme = createTheme({
         root: {
           color: STANDARD.iconDefault,
           borderColor: STANDARD.borderDefault,
-          fontSize: "0.65rem",
           padding: "2px 8px",
           "&:hover": { backgroundColor: STANDARD.surfaceHover },
           "&.Mui-selected": {
@@ -664,17 +680,17 @@ const govukTheme = createTheme({
       negatedRelation: STANDARD.dangerText,
       relevantRing: STANDARD.gold,
       episodeColors: Object.freeze({
-        // Same hues as EPISODE_COLORS, for a light background.
-        "Medical Decision-making": "#22660F",
-        "Pre-diagnostic": "#21529F",
-        Unknown: "#7C8791",
-        Diagnostic: "#F05C1C",
-        Treatment: "#9943DD",
-        "Follow-up": "#911D65",
+        // Same hues as EPISODE_COLORS, for a light background; also from ColorBrewer.
+        "Pre-diagnostic": "#08306B",
+        Diagnostic: "#D94801",
+        "Medical Decision-making": "#35978F",
+        Treatment: "#984EA3",
+        "Follow-up": "#A50F15",
+        Unknown: "#252525",
       }),
     }),
 
-    selectedLabelWeight: 700,
+    selectedLabelWeight: FONT_WEIGHT.bold,
     selectedCountColor: STANDARD.successText,
 
     focusRing: STANDARD.accent,
@@ -702,16 +718,12 @@ const govukTheme = createTheme({
     countFontFamily: "inherit",
     headerTransform: "none",
     headerLetterSpacing: "0.01em",
-    headerFontSize: "0.84rem",
-    headerFontWeight: 700,
     headerColor: STANDARD.textPrimary,
     categoryLabelColor: STANDARD.textPrimary,
-    patientCountWeight: 700,
     patientCountColor: STANDARD.textPrimary,
-    patientCountSize: "2rem",
     statsColor: STANDARD.textSecondary,
   },
-});
+}, TEXT_COMPONENTS);
 
 // ---------------------------------------------------------------------------
 // Exports

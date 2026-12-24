@@ -1,4 +1,5 @@
 import { normalizeClassName } from "../../utils/dataProcessing";
+import { NOT_DOCUMENTED_NLP, NOT_DOCUMENTED_OMOP, isNotDocumentedValue } from "../../constants/notDocumented";
 import { resolveRollupSelections } from "../rollup";
 import {
   AGE_AT_DX_CLASS,
@@ -47,6 +48,10 @@ export function getRowInstancesForClass({
   ageDecileInstanceMap,
   rollupInstanceMapByClass,
 }) {
+  if (isNotDocumentedValue(rowLabel)) {
+    return [rowLabel];
+  }
+
   const normalizedType = String(type || "").toLowerCase();
   const isAgeAtDxDecileClass =
     normalizedType === "omop" &&
@@ -95,13 +100,73 @@ export function buildActiveFilters({
   return [...omopFilters, ...attributeFilters, ...conceptFilters];
 }
 
-export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecileInstanceMap, rollupInstanceMapByClass }) {
+// A combined card's filter as the API takes it: one filter per source, any of which may match.
+function toMergedRequestFilter(filter, sources) {
+  const instances = normalizeFilterInstances(filter.instances);
+  const prefixes = sources.map((source) => source.valuePrefix).filter(Boolean);
+  const parts = sources
+    .map(({ type, className, valuePrefix }) => ({
+      type,
+      class: className,
+      instances: valuePrefix
+        ? instances.filter((value) => value.startsWith(valuePrefix)).map((value) => value.slice(valuePrefix.length))
+        : instances.filter((value) => !prefixes.some((prefix) => value.startsWith(prefix))),
+    }))
+    .filter((part) => part.instances.length > 0);
+  return parts.length === 1 ? parts[0] : { anyOf: parts };
+}
+
+/** The classes of a card that a "Not documented" row is about: all of them, or one source of the Cancer card. */
+export function getNotDocumentedSources(value, sources) {
+  if (value === NOT_DOCUMENTED_OMOP) {
+    return sources.filter((source) => !source.valuePrefix);
+  }
+  return value === NOT_DOCUMENTED_NLP ? sources.filter((source) => source.valuePrefix) : sources;
+}
+
+const toNoneOfFilter = (value, sources) => ({
+  noneOf: getNotDocumentedSources(value, sources).map(({ type, className }) => ({ type, class: className })),
+});
+
+/** The filters a request filter matches any of: itself, or the parts of a combined card's filter. */
+export const getFilterParts = (filter) => (Array.isArray(filter?.anyOf) ? filter.anyOf : [filter]);
+
+export function resolveRequestFilters({
+  filters,
+  ageAtDxSelectionMode,
+  ageDecileInstanceMap,
+  rollupInstanceMapByClass,
+  mergedSourcesByCardKey,
+}) {
   if (!Array.isArray(filters)) {
     return [];
   }
 
   return filters
     .map((filter) => {
+      const mergedSources = mergedSourcesByCardKey?.[getFilterClassKey(filter?.type, filter?.class)];
+      const instances = Array.isArray(filter?.instances) ? filter.instances : [];
+      const notDocumentedValues = instances.filter(isNotDocumentedValue);
+      if (notDocumentedValues.length > 0) {
+        // The patients with a selected value, or with none.
+        const valueFilters = resolveRequestFilters({
+          filters: [{ ...filter, instances: instances.filter((value) => !isNotDocumentedValue(value)) }],
+          ageAtDxSelectionMode,
+          ageDecileInstanceMap,
+          rollupInstanceMapByClass,
+          mergedSourcesByCardKey,
+        });
+        const cardSources = mergedSources || [{ type: filter.type, className: filter.class }];
+        const parts = [
+          ...valueFilters.flatMap(getFilterParts),
+          ...notDocumentedValues.map((value) => toNoneOfFilter(value, cardSources)),
+        ];
+        return parts.length === 1 ? parts[0] : { anyOf: parts };
+      }
+      if (mergedSources) {
+        return toMergedRequestFilter(filter, mergedSources);
+      }
+
       const normalizedFilterType = String(filter?.type || "").toLowerCase();
       const isAgeAtDxFilter = normalizedFilterType === "omop" && normalizeClassName(filter?.class) === AGE_AT_DX_CLASS;
       const isAttributeRollupFilter = normalizedFilterType === "attributes" && isAttributeRollupClass(filter?.class);
@@ -157,7 +222,7 @@ export function resolveRequestFilters({ filters, ageAtDxSelectionMode, ageDecile
         instances: expandedInstances,
       };
     })
-    .filter((filter) => filter.instances.length > 0);
+    .filter((filter) => getFilterParts(filter).some((part) => (part.noneOf || part.instances).length > 0));
 }
 
 // Shared by every class with nothing selected, so a class whose selection is still empty keeps the same
@@ -221,28 +286,4 @@ export function syncExpandedParentsByClass(previousState, classes, rolledUpChart
   // Keep the previous object when nothing changed: a new but identical one rebuilds every attribute
   // card's rows and reruns the layout and row-count work that depends on it.
   return areSelectionsEqual(previousState, nextState) ? previousState : nextState;
-}
-
-/**
- * The sort mode of every class in `classes`: the one already chosen, else the class default. Returns
- * `previousModes` itself when nothing changed, so an effect that re-syncs after the class list is
- * re-derived does not cause a render.
- */
-export function syncSortModeByClass(previousModes, classes, getDefaultSortMode, normalizeSortMode) {
-  const nextModes = {};
-  classes.forEach((className) => {
-    nextModes[className] = normalizeSortMode(previousModes?.[className] || getDefaultSortMode(className));
-  });
-
-  if (previousModes && typeof previousModes === "object") {
-    const previousKeys = Object.keys(previousModes);
-    const nextKeys = Object.keys(nextModes);
-    if (
-      previousKeys.length === nextKeys.length &&
-      nextKeys.every((className, index) => previousKeys[index] === className && previousModes[className] === nextModes[className])
-    ) {
-      return previousModes;
-    }
-  }
-  return nextModes;
 }

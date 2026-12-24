@@ -2,7 +2,7 @@
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import PatientDocumentViewerCard, { DEFAULT_VIEWER_SETTINGS } from "../PatientDocumentViewerCard";
+import PatientDocumentViewerCard from "../PatientDocumentViewerCard";
 import PatientSummaryCard from "../PatientSummaryCard";
 
 function renderComponent(element) {
@@ -117,6 +117,18 @@ function chipCount(container) {
   return container.querySelectorAll(".MuiChip-root").length;
 }
 
+function mentionsIn(container) {
+  return [...container.querySelectorAll('[role="button"][aria-label^="Mention "]')];
+}
+
+function chipLabels(container) {
+  return [...container.querySelectorAll(".MuiChip-root")].map((chip) => chip.textContent);
+}
+
+function notice(container) {
+  return container.querySelector('[data-testid="below-level-notice"]');
+}
+
 describe("PatientDocumentViewerCard", () => {
   test("confidence slider and histogram span 0 to 100", () => {
     const { container, unmount } = renderComponent(
@@ -134,139 +146,181 @@ describe("PatientDocumentViewerCard", () => {
     unmount();
   });
 
-  test("mentions below the threshold stay in the text, greyed and clickable", () => {
-    const lowDocument = {
-      ...buildDocumentPayload(),
-      mentions: [
-        { id: "m-neoplasm", begin: 0, end: 5, confidence: 0.95, negated: false },
-        { id: "m-side", begin: 9, end: 13, confidence: 0.2, negated: false },
-      ],
-    };
-    const { container, unmount } = renderComponent(
+  // Neoplasm's own confidence is 20, though one of its mentions has 90. Left's is exactly 50.
+  const levelDocument = {
+    id: "d",
+    text: "Tumor, tumor, left.",
+    mentions: [
+      { id: "m1", begin: 0, end: 5, confidence: 90 },
+      { id: "m2", begin: 7, end: 12, confidence: 30 },
+      { id: "m3", begin: 14, end: 18, confidence: 30 },
+    ],
+  };
+  const levelConcepts = [
+    { id: "c1", name: "Neoplasm", dpheGroup: "Neoplasm", mentionIds: ["m1", "m2"], confidence: 20 },
+    { id: "c2", name: "Left", dpheGroup: "Side", mentionIds: ["m3"], confidence: 50 },
+  ];
+  const renderLevel = (level, props = {}) =>
+    renderComponent(
       <PatientDocumentViewerCard
-        document={lowDocument}
-        concepts={buildConceptPayload()}
-        confidenceThreshold={50}
+        document={levelDocument}
+        concepts={levelConcepts}
+        confidenceThreshold={level}
+        {...props}
       />
     );
-    const mentions = container.querySelectorAll('[role="button"][aria-label^="Mention "]');
-    expect(mentions.length).toBe(2);
-    expect(mentions[0].hasAttribute("data-greyed")).toBe(false);
-    expect(mentions[1].getAttribute("data-greyed")).toBe("true");
-    // A darker grey and a dashed outline that no other mention has (#48).
-    expect(getComputedStyle(mentions[1]).backgroundColor).toBe("rgb(191, 197, 204)");
-    expect(getComputedStyle(mentions[1]).borderTopStyle).toBe("dashed");
-    expect(getComputedStyle(mentions[0]).borderTopStyle).not.toBe("dashed");
-    act(() => {
-      mentions[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    expect(selectedChipCount(container)).toBe(1);
+
+  test("no mention of a concept below the level is highlighted or a control (#85, #86)", () => {
+    const { container, unmount } = renderLevel(50);
+    // A concept exactly at the level stays.
+    expect(mentionsIn(container).map((node) => node.textContent)).toEqual(["left"]);
+    const pane = container.querySelector('[data-testid="patient-document-text-pane"]');
+    expect(pane.textContent).toBe(levelDocument.text);
+    expect(pane.querySelectorAll("[tabindex], [data-greyed], [data-below-confidence]").length).toBe(1);
     unmount();
 
-    const view = renderComponent(
-      <PatientDocumentViewerCard
-        document={lowDocument}
-        concepts={buildConceptPayload()}
-        confidenceThreshold={0}
-      />
-    );
-    expect(view.container.querySelectorAll("[data-greyed]").length).toBe(0);
+    const view = renderLevel(0);
+    expect(mentionsIn(view.container)).toHaveLength(3);
+    expect(notice(view.container).textContent).toBe("");
     view.unmount();
   });
 
-  test("marks low-confidence concepts in the list as in the text, and names the mark (#52)", () => {
-    const doc = {
-      id: "d",
-      text: "Tumor, tumor, left.",
-      mentions: [
-        { id: "m1", begin: 0, end: 5, confidence: 90 },
-        { id: "m2", begin: 7, end: 12, confidence: 30 },
-        { id: "m3", begin: 14, end: 18, confidence: 30 },
-      ],
-    };
-    const concepts = [
-      { id: "c1", name: "Neoplasm", dpheGroup: "Neoplasm", mentionIds: ["m1", "m2"], confidence: 20 },
-      { id: "c2", name: "Left", dpheGroup: "Side", mentionIds: ["m3"], confidence: 80 },
-    ];
-    const lowChips = (container) =>
-      [...container.querySelectorAll(".MuiChip-root[data-below-confidence]")].map(
-        (chip) => chip.getAttribute("aria-label").split(".")[0]
+  test("the list hides concepts below the level, counts them, and shows them on request", () => {
+    const { container, unmount } = renderLevel(50);
+    expect(chipLabels(container)).toEqual(["Left (1)"]);
+    expect(notice(container).querySelector('[aria-live="polite"]').textContent).toBe(
+      "1 of 2 concepts is below 50% confidence and hidden."
+    );
+
+    clickButton(container, "Show concept below 50%");
+    expect(notice(container).textContent).toContain("1 of 2 concepts is below 50% confidence and shown.");
+    expect(chipLabels(container)).toEqual(["Left (1)", "Neoplasm (2), 20%"]);
+    const below = container.querySelector('[data-testid="below-level-concepts"]');
+    expect(below.textContent).toContain("Below 50% confidence (1)");
+    const chip = below.querySelector(".MuiChip-root");
+    expect(chip.getAttribute("aria-label")).toContain("Concept confidence 20%");
+    expect(chip.getAttribute("aria-label")).toContain("Below the confidence level.");
+    expect(getComputedStyle(chip).borderTopStyle).toBe("solid");
+    // Showing them in the list does not highlight them in the text.
+    expect(mentionsIn(container)).toHaveLength(1);
+
+    clickButton(container, "Hide concept below 50%");
+    expect(chipLabels(container)).toEqual(["Left (1)"]);
+    unmount();
+  });
+
+  test("Select all takes only the listed concepts", () => {
+    const onSelectedConceptIdsChange = jest.fn();
+    const { container, unmount } = renderLevel(50, { selectedConceptIds: [], onSelectedConceptIdsChange });
+    clickButton(container, "Select all");
+    expect(onSelectedConceptIdsChange).toHaveBeenLastCalledWith(["c2"]);
+    unmount();
+  });
+
+  test("showing the hidden concepts from another tab opens the Concept List", () => {
+    const { container, unmount } = renderLevel(50);
+    act(() => {
+      container.querySelector("#document-viewer-tab-2").click();
+    });
+    clickButton(container, "Show concept below 50%");
+    expect(container.querySelector("#document-viewer-tab-0").getAttribute("aria-selected")).toBe("true");
+    expect(chipLabels(container)).toContain("Neoplasm (2), 20%");
+    unmount();
+  });
+
+  test("a note whose concepts are all below the level says so", () => {
+    const { container, unmount } = renderLevel(100);
+    expect(chipLabels(container)).toEqual([]);
+    expect(notice(container).textContent).toContain("All 2 concepts are below 100% confidence and hidden.");
+    expect(container.querySelector('[data-testid="no-highlights-notice"]').textContent).toBe(
+      "Nothing is highlighted: every concept is below 100% confidence."
+    );
+    unmount();
+  });
+
+  test("counts only the groups that are on", () => {
+    const { container, unmount } = renderLevel(50, {
+      viewerSettings: { activeTab: 0, conceptGrouping: "byLabel", disabledGroups: ["Side"], showsBelowLevel: false },
+    });
+    expect(notice(container).textContent).toContain(
+      "The only concept in the groups that are on is below 50% confidence and hidden."
+    );
+    unmount();
+  });
+
+  test("a selected concept below the level is still outlined, scrolled to and named", () => {
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { container, unmount } = renderLevel(50, { embedded: true, selectedConceptIds: ["c1"] });
+    try {
+      const outlined = [...container.querySelectorAll("[data-selected]")];
+      expect(outlined.map((node) => node.textContent)).toEqual(["Tumor", "tumor"]);
+      expect(getComputedStyle(outlined[0]).boxShadow).not.toBe("none");
+      expect(getComputedStyle(outlined[0]).backgroundColor).toBe("");
+      expect(outlined[0].hasAttribute("tabindex")).toBe(false);
+      expect(outlined[0].hasAttribute("role")).toBe(false);
+      expect(scrollIntoView.mock.instances).toEqual([outlined[0]]);
+      expect(container.querySelector('[data-testid="selected-concept-detail"]').textContent).toContain(
+        "Concept confidence 20%, below the 50% level"
       );
-    const { container, unmount } = renderComponent(
-      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={50} />
-    );
-    // By Concept (default): the concept's own confidence, 20.
-    expect(lowChips(container)).toEqual(["Neoplasm"]);
-    const chip = container.querySelector(".MuiChip-root[data-below-confidence]");
-    expect(chip.getAttribute("aria-label")).toContain("Below confidence threshold.");
-    expect(getComputedStyle(chip).borderTopStyle).toBe("dashed");
-    expect(container.querySelector('[data-testid="low-confidence-legend"]').textContent).toBe(
-      "Below 50% confidence"
-    );
-    act(() => {
-      container.querySelector("#document-viewer-tab-2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    act(() => {
-      container.querySelector('input[value="byMention"]').click();
-    });
-    act(() => {
-      container.querySelector("#document-viewer-tab-0").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    // By Mention: Neoplasm still has a mention at 90%; all of Left's are below.
-    expect(lowChips(container)).toEqual(["Left"]);
-    unmount();
-
-    const atZero = renderComponent(
-      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={0} />
-    );
-    expect(lowChips(atZero.container)).toEqual([]);
-    expect(atZero.container.querySelector('[data-testid="low-confidence-legend"]')).toBeNull();
-    atZero.unmount();
+    } finally {
+      unmount();
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
-  test("a coloured word with a concept below the level has the dashed outline and names it", () => {
-    const doc = { id: "d", text: "ER here", mentions: [{ id: "m1", begin: 0, end: 2, confidence: 90 }] };
-    const concepts = [
-      { id: "c1", name: "Estrogen Receptor", dpheGroup: "Gene Product", mentionIds: ["m1"], confidence: 95 },
-      { id: "c2", name: "ESR1 Gene", dpheGroup: "Gene", mentionIds: ["m1"], confidence: 40 },
-    ];
-    const { container, unmount } = renderComponent(
-      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={80} />
-    );
-    const word = container.querySelector('[role="button"][aria-label^="Mention "]');
-    expect(word.hasAttribute("data-greyed")).toBe(false);
-    expect(getComputedStyle(word).borderTopStyle).toBe("dashed");
-    expect(word.getAttribute("aria-label")).toContain("Below confidence threshold: ESR1 Gene");
-    expect(container.querySelector('[data-testid="partly-low-confidence-legend"]')).not.toBeNull();
-    unmount();
-  });
-
-  test("By Concept greys by the concept's own confidence, By Mention by each mention", () => {
+  test("only concepts at or above the level color a word, and its label names the others", () => {
     const doc = {
       id: "d",
-      text: "Tumor and tumor.",
+      text: "ER here",
       mentions: [
-        { id: "m1", begin: 0, end: 5, confidence: 90 },
-        { id: "m2", begin: 10, end: 15, confidence: 30 },
+        { id: "m1", begin: 0, end: 2, confidence: 90 },
+        { id: "m2", begin: 0, end: 2, confidence: 90, negated: true },
       ],
     };
     const concepts = [
-      { id: "c1", name: "Neoplasm", dpheGroup: "Neoplasm", mentionIds: ["m1", "m2"], confidence: 20 },
+      { id: "c1", name: "Estrogen Receptor", dpheGroup: "Gene Product", mentionIds: ["m1"], confidence: 80 },
+      { id: "c2", name: "ESR1 Gene", dpheGroup: "Gene", mentionIds: ["m1"], confidence: 40 },
+      { id: "c3", name: "Estrogen", dpheGroup: "Finding", mentionIds: ["m2"], confidence: 30 },
     ];
+    const onSelectedConceptIdsChange = jest.fn();
     const { container, unmount } = renderComponent(
-      <PatientDocumentViewerCard document={doc} concepts={concepts} confidenceThreshold={50} />
+      <PatientDocumentViewerCard
+        document={doc}
+        concepts={concepts}
+        confidenceThreshold={80}
+        selectedConceptIds={[]}
+        onSelectedConceptIdsChange={onSelectedConceptIdsChange}
+      />
     );
-    // By Concept (default): concept confidence 20 < 50, both mentions grey.
-    expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
+    const [word] = mentionsIn(container);
+    expect(word.getAttribute("aria-label")).toContain("Below the confidence level: ESR1 Gene, Estrogen");
+    expect(getComputedStyle(word).borderTopStyle).not.toBe("dashed");
+    // The negated mention is below the level, so it leaves no mark.
+    expect(word.querySelector("[data-negation-mark]")).toBeNull();
     act(() => {
-      container.querySelector("#document-viewer-tab-2").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      word.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
     });
-    expect(container.querySelector('input[value="byConcept"]').checked).toBe(true);
+    expect(onSelectedConceptIdsChange).toHaveBeenLastCalledWith(["c1"]);
+    unmount();
+  });
+
+  test("the Confidence Filter tab works by concept only and its help has a tooltip name", () => {
+    const { container, unmount } = renderLevel(0);
     act(() => {
-      container.querySelector('input[value="byMention"]').click();
+      container.querySelector("#document-viewer-tab-2").click();
     });
-    // By Mention: only the 30% mention is below 50.
-    expect(container.querySelectorAll("[data-greyed]").length).toBe(1);
+    expect(container.querySelector('input[type="radio"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/By Mention|By Concept|Occurrences/);
+    const axisLabels = [...container.querySelectorAll('svg[aria-label="Concept confidence histogram"] text')].map(
+      (label) => label.textContent
+    );
+    expect(axisLabels).toEqual(expect.arrayContaining(["Concepts", "Concept confidence"]));
+    act(() => {
+      container.querySelector('button[aria-label="Confidence filter help"]').click();
+    });
+    expect(document.body.textContent).toContain("The filter works by concept.");
     unmount();
   });
 
@@ -367,8 +421,6 @@ describe("PatientDocumentViewerCard", () => {
     expect(container.querySelectorAll('[role="button"][aria-label^="Mention "]').length).toBe(2);
     expect(container.querySelectorAll("[data-greyed]").length).toBe(2);
     expect(container.querySelector("[data-greyed]").getAttribute("aria-label")).toContain("Group switched off");
-    // Not the mark for low confidence.
-    expect(container.querySelectorAll("[data-below-confidence]").length).toBe(0);
     act(() => {
       container.querySelector("#document-viewer-tab-1").dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -529,7 +581,7 @@ describe("PatientDocumentViewerCard", () => {
       confidenceTab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
-    const histogram = container.querySelector('svg[aria-label="Mention confidence histogram"]');
+    const histogram = container.querySelector('svg[aria-label="Concept confidence histogram"]');
     histogram.parentElement.getBoundingClientRect = () => ({
       left: 0,
       width: 360,
@@ -544,7 +596,7 @@ describe("PatientDocumentViewerCard", () => {
 
     act(() => {
       histogram.parentElement.dispatchEvent(
-        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 289 })
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 284 })
       );
     });
 
@@ -661,7 +713,7 @@ describe("PatientDocumentViewerCard", () => {
 
     const conceptChip = container.querySelector('[role="button"][aria-label^="Neoplasm."]');
     expect(conceptChip).not.toBeNull();
-    expect(conceptChip.getAttribute("aria-label")).toContain("Confidence 95%");
+    expect(conceptChip.getAttribute("aria-label")).toContain("Concept confidence 95%");
 
     act(() => {
       conceptChip.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
@@ -880,21 +932,16 @@ describe("PatientDocumentViewerCard", () => {
     });
   });
 
-  it("names the confidence of the active mode in the mention tooltip", () => {
+  it("names the concept's confidence in the mention tooltip", () => {
     jest.useFakeTimers();
     const concepts = buildConceptPayload().map((concept) => ({ ...concept, confidence: 60 }));
-    const tooltipText = (confidenceMode) => {
-      const { container, unmount } = renderComponent(
-        <PatientDocumentViewerCard
-          document={buildDocumentPayload()}
-          concepts={concepts}
-          viewerSettings={{ ...DEFAULT_VIEWER_SETTINGS, confidenceMode }}
-        />
-      );
+    const { container, unmount } = renderComponent(
+      <PatientDocumentViewerCard document={buildDocumentPayload()} concepts={concepts} />
+    );
+
+    try {
       act(() => {
-        container
-          .querySelector('[role="button"][aria-label^="Mention Tumor"]')
-          .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        mentionsIn(container)[0].dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       });
       act(() => {
         jest.advanceTimersByTime(1000);
@@ -902,17 +949,110 @@ describe("PatientDocumentViewerCard", () => {
       const tooltip = document.body.querySelector('[role="tooltip"]');
       // It covers the line above, so clicks go through it.
       expect(getComputedStyle(tooltip).pointerEvents).toBe("none");
-      const text = tooltip.textContent;
-      unmount();
-      return text;
-    };
-
-    try {
-      expect(tooltipText("byConcept")).toContain("concept confidence 60%");
-      expect(tooltipText("byMention")).toContain("mention confidence 95%");
+      expect(tooltip.textContent).toContain("concept confidence 60%");
+      expect(tooltip.textContent).not.toContain("mention confidence");
     } finally {
+      unmount();
       jest.useRealTimers();
     }
+  });
+
+  describe("colors by family (#19)", () => {
+    // "left breast" is a Body Part whose "left" is also a Side: two groups of Anatomy.
+    function renderFamilies() {
+      const document = {
+        id: "doc-1",
+        name: "Clinical Note",
+        text: "Tumor in left breast.",
+        mentions: [
+          { id: "m-neoplasm", begin: 0, end: 5, confidence: 0.95 },
+          { id: "m-side", begin: 9, end: 13, confidence: 0.87 },
+          { id: "m-breast", begin: 9, end: 20, confidence: 0.6 },
+        ],
+      };
+      const concepts = [
+        { id: "c-neoplasm", name: "Tumor", dpheGroup: "Neoplasm", confidence: 95, mentionIds: ["m-neoplasm"] },
+        { id: "c-side", name: "Left", dpheGroup: "Side", confidence: 87, mentionIds: ["m-side"] },
+        { id: "c-breast", name: "Breast", dpheGroup: "Body Part", confidence: 60, mentionIds: ["m-breast"] },
+      ];
+      return renderComponent(<PatientDocumentViewerCard document={document} concepts={concepts} />);
+    }
+    const legendTexts = (container) =>
+      [
+        ...container.querySelectorAll('[aria-label="Concept group legend"] [role="listitem"]'),
+      ].map((entry) => entry.textContent);
+    const background = (element) => getComputedStyle(element).backgroundColor;
+
+    it("has one legend entry per family, naming its groups in the note that are on", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        expect(legendTexts(container)).toEqual(["Body Part, Side", "Neoplasm"]);
+
+        clickButton(container, "Group Filter");
+        const side = [...container.querySelectorAll('input[type="checkbox"]')].find(
+          (input) => input.closest("label").textContent === "Side"
+        );
+        act(() => side.click());
+        clickButton(container, "Concept List");
+        expect(legendTexts(container)).toEqual(["Body Part", "Neoplasm"]);
+      } finally {
+        unmount();
+      }
+    });
+
+    it("uses one color for a family in the text and in both concept groupings", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        const [tumor, left, breast] = mentionsIn(container);
+        expect(background(left)).toBe(background(breast));
+        expect(background(left)).not.toBe(background(tumor));
+
+        const chipColors = () =>
+          Object.fromEntries(
+            [...container.querySelectorAll(".MuiChip-root")].map((chip) => [
+              chip.textContent,
+              background(chip),
+            ])
+          );
+        const byLabel = chipColors();
+        expect(byLabel).toEqual({
+          "Tumor (1)": background(tumor),
+          "Left (1)": background(left),
+          "Breast (1)": background(breast),
+        });
+        clickButton(container, "By type");
+        expect(chipColors()).toEqual(byLabel);
+      } finally {
+        unmount();
+      }
+    });
+
+    it("draws a line between touching mentions of two groups with one color", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        const [tumor, left, breast] = mentionsIn(container);
+        expect([left.textContent, breast.textContent]).toEqual(["left", " breast"]);
+        expect(tumor.dataset.seam).toBeUndefined();
+        expect(left.dataset.seam).toBeUndefined();
+        expect(breast.dataset.seam).toBe("true");
+      } finally {
+        unmount();
+      }
+    });
+
+    it("names the group in a mention's label while its tooltip is closed", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+        expect(mentionsIn(container).map((mention) => mention.getAttribute("aria-label"))).toEqual([
+          "Mention Tumor. Concept Tumor, Neoplasm",
+          "Mention left. Concept Left, Side. Concept Breast, Body Part",
+          "Mention  breast. Concept Breast, Body Part",
+        ]);
+      } finally {
+        unmount();
+      }
+    });
   });
 
   it("marks a negated concept before its name and for screen readers", () => {

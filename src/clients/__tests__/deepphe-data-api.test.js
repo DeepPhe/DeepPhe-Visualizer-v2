@@ -109,6 +109,29 @@ describe("fetchDeepPheFilterCount — primary endpoint", () => {
     expect(countBody.filters).toEqual([{ type: "omop", class: "GENDER", instances: ["Male", "Female"] }]);
   });
 
+  it("sends noneOf with its classes and their levels, alone and inside anyOf", async () => {
+    let countBody;
+    setupFetch((url, init) => {
+      if (url.includes("/filter/count") && init?.method === "POST") {
+        countBody = JSON.parse(init.body);
+        return makeResponse({ count: 5, patient_ids: [] });
+      }
+      return null;
+    });
+    const noneOf = [{ type: "attributes", class: "Stage@cancer" }];
+    const value = { type: "attributes", class: "Stage@cancer", instances: ["StageII"] };
+
+    await client.fetchDeepPheFilterCount({ filters: [{ noneOf }, { anyOf: [value, { noneOf }] }] });
+
+    const sentNoneOf = [{ type: "attributes", class: "Stage", level: "cancer" }];
+    expect(countBody.filters).toEqual([
+      { noneOf: sentNoneOf },
+      {
+        anyOf: [{ type: "attributes", class: "Stage", level: "cancer", instances: ["StageII"] }, { noneOf: sentNoneOf }],
+      },
+    ]);
+  });
+
   it("adds includePatientIds=true to the query when patient IDs are requested", async () => {
     let countUrl;
     setupFetch((url, init) => {

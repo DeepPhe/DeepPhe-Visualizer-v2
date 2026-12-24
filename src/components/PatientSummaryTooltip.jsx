@@ -3,12 +3,12 @@ import PropTypes from "prop-types";
 import { Box, Chip, Paper, Popper, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { getTintedTextColor } from "../utils/colorContrast";
+import { TYPE } from "../constants/typography";
 
 const NOOP = () => {};
 
 const sectionLabelSx = {
-  fontSize: "0.62rem",
-  fontWeight: 700,
+  ...TYPE.badge,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
   color: "text.secondary",
@@ -132,7 +132,7 @@ export default function PatientSummaryTooltip({
             theme.palette.mode === "dark" ? "rgba(15, 23, 42, 0.98)" : "background.paper",
         }}
       >
-        <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.75 }}>
+        <Typography variant="subtitle2" component="p" sx={{ mb: 0.75 }}>
           Patient {summaryData.patientId}
           {hasKnownDocCount ? ` · ${numericDocCount} notes` : ""}
         </Typography>
@@ -156,8 +156,8 @@ export default function PatientSummaryTooltip({
                     size="small"
                     label="uncertain"
                     sx={{
-                      height: 16,
-                      fontSize: "0.62rem",
+                      height: "1.125rem",
+                      ...TYPE.badge,
                       fontStyle: "italic",
                       ...getChipSx("warning"),
                     }}
@@ -217,8 +217,8 @@ export default function PatientSummaryTooltip({
                   size="small"
                   label={`${item.name}: negated`}
                   sx={{
-                    height: 18,
-                    fontSize: "0.62rem",
+                    height: "1.125rem",
+                    ...TYPE.badge,
                     ...getChipSx("error"),
                   }}
                 />

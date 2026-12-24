@@ -17,7 +17,6 @@ export default function BarFilterHeader({
   onToggleExpanded,
   showInlineTitle,
   resolvedTitle,
-  safeFontScale,
   showSortCycleControl,
   currentSortLabel,
   sortButtonLabel,
@@ -27,14 +26,12 @@ export default function BarFilterHeader({
   const custom = theme.custom || {};
   const focusRing = custom.focusRing || theme.palette.primary.main;
   const focusRingWidth = Number.parseFloat(custom.focusRingWidth) || 2;
-  const titleFontSize = `calc(${theme.typography.subtitle1.fontSize} * ${safeFontScale})`;
 
   const titleNode = showInlineTitle ? (
     <Typography
       className="horizontal-bar-filter-title"
       variant="subtitle1"
       color="text.primary"
-      sx={{ fontWeight: 600, fontSize: titleFontSize }}
     >
       {resolvedTitle}
     </Typography>
@@ -123,7 +120,6 @@ BarFilterHeader.propTypes = {
   onToggleExpanded: PropTypes.func,
   showInlineTitle: PropTypes.bool,
   resolvedTitle: PropTypes.string,
-  safeFontScale: PropTypes.number,
   showSortCycleControl: PropTypes.bool,
   currentSortLabel: PropTypes.string,
   sortButtonLabel: PropTypes.string,

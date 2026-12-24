@@ -49,7 +49,7 @@ const OUTCOME_PROGRESSOR_VALUE =
 const OUTCOME_COURSE_CARD = process.env.OUTCOME_COURSE_CARD || "Clinical Course of Disease";
 // The age band that, combined with the staging value, narrows the cohort far
 // enough for the conflicted patient to appear as a clickable patient dot.
-const EXERCISE_AGE_BAND = process.env.EXERCISE_AGE_BAND || "30-39";
+const EXERCISE_M_STAGE_VALUE = process.env.EXERCISE_M_STAGE_VALUE || "M0";
 
 // Feature-documentation capture set. `REQUIRED_SCREENSHOTS` back pages that
 // always show the image and must capture cleanly. `OPTIONAL_SCREENSHOTS` back
@@ -578,11 +578,11 @@ async function captureEmbeddedPatientViewSeries(page) {
   });
 
   // Patient Summary minimum-confidence slider. Raise the threshold from its 0%
-  // default so the "N findings below X% confidence greyed out." message is in the shot.
+  // default so the line that counts the hidden findings is in the shot.
   await withCapture(page, {
     file: "35-patient-summary-confidence-slider.png",
     route: "/",
-    target: "Patient Summary confidence slider (findings greyed out)",
+    target: "Patient Summary confidence slider (findings hidden)",
     optional: true,
     run: async () => {
       const summaryCard = page
@@ -865,14 +865,6 @@ async function captureStandaloneSeries(page) {
 // rather than clicking — the same approach as activateFilterSelection.
 async function selectFilterValue(page, filterName, value) {
   const card = filterCardLocator(page, filterName);
-  // Some cards start folded under their section's "More cards" button, which names them.
-  if ((await card.count()) === 0) {
-    const moreCards = page.getByRole("button", { name: /More cards/ }).filter({ hasText: filterName }).first();
-    if (await waitForLocator(moreCards, 5000)) {
-      await moreCards.click();
-      await sleep(600);
-    }
-  }
   if (!(await waitForLocator(card, 10000))) {
     throw new Error(`${filterName} filter card not found`);
   }
@@ -883,6 +875,19 @@ async function selectFilterValue(page, filterName, value) {
   const bar = card
     .locator(`.horizontal-bar-filter-row-overlay[role='button'][aria-label^="${value}:"]`)
     .first();
+  // A long card draws only the rows in view, so scroll its list until the value is there.
+  const list = card.locator(".horizontal-bar-filter-chart-viewport").first();
+  while ((await bar.count()) === 0) {
+    const hasMoved = await list
+      .evaluate((element) => {
+        const before = element.scrollTop;
+        element.scrollTop = before + element.clientHeight / 2;
+        return element.scrollTop > before;
+      })
+      .catch(() => false);
+    if (!hasMoved) break;
+    await sleep(150);
+  }
   if ((await bar.count()) === 0) {
     throw new Error(`Value "${value}" not found on the ${filterName} card`);
   }
@@ -1076,12 +1081,12 @@ async function captureGuidedExerciseSecondPatient(page) {
   await withCapture(page, {
     file: "65-exercise-negated-summary.png",
     route: "/",
-    target: "Patient Summary with negated and uncertain findings",
+    target: "Patient Summary with negated findings",
     optional: true,
     run: async () => {
       await gotoRoute(page, "/");
       await selectFilterValue(page, "Stage", EXERCISE_STAGE_VALUE);
-      await selectFilterValue(page, "Age at Dx", EXERCISE_AGE_BAND);
+      await selectFilterValue(page, "M Stage", EXERCISE_M_STAGE_VALUE);
 
       // Only this patient's dot will do. Dots are drawn per filter value from
       // that value's own patient list, so the page is full of dots belonging to
@@ -1094,7 +1099,7 @@ async function captureGuidedExerciseSecondPatient(page) {
       if (!(await waitForLocator(dot, 15000))) {
         throw new Error(
           `No patient dot for ${EXERCISE_CONFLICTED_PATIENT_ID} under ` +
-            `${EXERCISE_STAGE_VALUE} + ${EXERCISE_AGE_BAND}`
+            `${EXERCISE_STAGE_VALUE} + ${EXERCISE_M_STAGE_VALUE}`
         );
       }
 

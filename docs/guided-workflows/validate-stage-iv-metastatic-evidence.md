@@ -32,7 +32,7 @@ Start with the Cohort Explorer at its unfiltered state. If you have been clickin
 
 Scroll from the top of the page to the bottom without selecting anything.
 
-**What you see.** Filter cards grouped into sections: Patient, Cancer Type & Primary Site, Tumor Anatomy, Staging & Disease Extent, Pathology & Grade, Molecular Markers & Biomarkers, Clinical Status, and Treatment & Interventions. Every value on every card is a clinical concept that natural-language processing pulled out of note text.
+**What you see.** Filter cards grouped into sections: Demographics, Cancer Major Attributes, Tumor Attributes, Staging and Disease Extent, Pathology and Grade, Clinical Status, Biomarkers, Treatments and Interventions, and Possible Comorbidities. Every value on every card is a clinical concept that natural-language processing pulled out of note text.
 
 **Why this matters.** Nothing on this screen was typed into a registry field by a human abstractor. The breadth is the point: staging, biomarkers, treatments, and findings are all queryable at once because they were all extracted from the same notes. That is what makes the next step possible.
 
@@ -40,7 +40,7 @@ Scroll from the top of the page to the bottom without selecting anything.
 
 ## Step 2 — Narrow to a clinically meaningful group
 
-In **Staging & Disease Extent**, on the **Stage (Cancer)** card, select `Stage IV`.
+In **Staging and Disease Extent**, on the **Stage (Cancer)** card, select `Stage IV`.
 
 **What you see.** Three things change at once:
 
@@ -110,35 +110,33 @@ Select the **Surgical Pathology Report** point dated **Mar 5, 2021**.
 
 ## Step 4 — Discovery 2: a record that disagrees with itself
 
-Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Patient** section on the **Age at Dx** card, select `30-39` — it reads `2 of 23`.
+Select `Metastatic` again to clear it, leaving only `Stage IV`. Then, in the **Staging and Disease Extent** section on the **M Stage (Cancer)** card, select `M0` — it reads `8 of 288`.
 
-**What you see.** **Selected Patients (2)**.
+**What you see.** **Selected Patients (8)**: patients with both stage IV and M0.
 
-**Why this matters.** A cohort of two is not a failed search. Rare intersections are where two interesting things live: genuinely unusual presentations, and extraction errors. Both deserve a human. An exploratory tool should make small-N results easy to reach rather than treating them as a dead end.
+**Why this matters.** A cohort of eight is not a failed search. Rare intersections are where two interesting things live: genuinely unusual presentations, and extraction errors. Both deserve a human. An exploratory tool should make small-N results easy to reach rather than treating them as a dead end.
 
 In the Selected Patients drawer, expand the row for **`fake_patient460`** and choose **Show in Document Viewer**.
 
 ### 4a. The staging contradicts itself
 
-**What you see.** In **Cancer and Tumor Detail**, one row reads Stage **IV** and TNM **T3 M0**. The **Patient Summary** has the same values, `Stage: IV` and `M Stage: 0`, with a **`historic`** chip on the M Stage.
+**What you see.** In **Cancer and Tumor Detail**, one row reads Stage **IV** and TNM **T3 M0**. The **Patient Summary** has the same values, `Stage: IV` and `M Stage: 0`.
 
-**Why this matters.** M0 means no distant metastasis; stage IV means distant metastasis. Both were extracted from this patient's notes, and they cannot both describe the disease at the same time. The `historic` chip is a clue that the M0 comes from an earlier point, and the notes are where you check. Notice what the Visualizer does *not* do: it does not silently pick a winner, and it does not hide the loser. If the interface resolved this for you, the disagreement would vanish from the record and no one would ever review it. Surfacing the conflict is what makes adjudication possible.
+**Why this matters.** M0 means no distant metastasis; stage IV means distant metastasis. Both were extracted from this patient's notes, and they cannot both describe the disease at the same time. The M0 may come from an earlier point, and the notes are where you check. Notice what the Visualizer does *not* do: it does not silently pick a winner, and it does not hide the loser. If the interface resolved this for you, the disagreement would vanish from the record and no one would ever review it. Surfacing the conflict is what makes adjudication possible.
 
 ### 4b. Assertions and their negations, side by side
 
-**What you see.** In the Patient Summary, the **Neoplasm** section carries `Metastatic Carcinoma` at 100% confidence **and** `Metastatic Lesion` with a **`negated`** chip. Negated items keep their DeepPhe name and are dimmed. Items that DeepPhe marked as uncertain carry an **`uncertain`** chip.
+**What you see.** In the Patient Summary, the **Neoplasm** section carries `Metastatic Carcinoma` at 100% confidence **and** `Metastatic Lesion` with a **`negated`** chip. Negated items keep their DeepPhe name and are dimmed.
 
-![The Patient Summary for the second patient, with negated findings and uncertain chips](../assets/screenshots/end-user/exercise-negated-summary.png)
+![The Patient Summary for the second patient, with negated findings](../assets/screenshots/end-user/exercise-negated-summary.png)
 
 **Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly. It does not decide whether an affirmed finding and a negated one contradict each other; that judgment is yours.
 
-Treat an `uncertain` chip as an instruction to open the source, not as a defect in the data.
+### 4c. The confidence level changes what is listed
 
-### 4c. The confidence threshold changes what stands out
+**What you see.** The summary opens at 0%, with nothing hidden. Drag the **Confidence** slider up to 75% and a message appears just below the Patient Summary header: *"38 of 245 findings are below 75% confidence and hidden."* Each section says how many of its own are hidden. Choose **Show findings below 75%** to list them at the end of their sections, with their confidence.
 
-**What you see.** The summary opens at 0%, with nothing greyed out. Drag the **Confidence** slider up to 75% and a message appears just below the Patient Summary header: *"38 findings below 75% confidence greyed out."* Those findings turn grey with a dashed outline, and stay where they are.
-
-**Why this matters.** Raising the threshold separates the findings DeepPhe is sure of from the ones it is not, without taking any away. A grey finding can still be true, and a clear one can still be wrong. If you are asking "does this patient have any documented X?", read the grey ones too. See [Patient Summary](../explore-patient/patient-summary.md) for how the threshold interacts with findings that carry no confidence score at all.
+**Why this matters.** Raising the level separates the findings DeepPhe is sure of from the ones it is not, and says how many it took away. A hidden finding can still be true, and a listed one can still be wrong. If you are asking "does this patient have any documented X?", show the hidden ones and read them too. See [Patient Summary](../explore-patient/patient-summary.md) for how the level interacts with findings that carry no confidence score at all.
 
 ### 4d. The contradiction is inside a single document
 
@@ -174,10 +172,10 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 | 2 | Parent values include their children | A hierarchy that did not roll up would silently drop patients from your result |
 | 3b | Timeline shape | Triage which record to read first, before reading any text |
 | 3c | Concept traced to its source sentence | Extracted facts stay defensible only while they remain checkable |
-| 4 | A cohort of two is easy to reach | Rare intersections hold both unusual cases and extraction errors |
+| 4 | A cohort of eight is easy to reach | Rare intersections hold both unusual cases and extraction errors |
 | 4a | Conflicting extractions both shown | A resolved conflict is an invisible conflict |
 | 4b | Negation rendered distinctly | A documented rule-out is not the same as missing information |
-| 4c | Confidence threshold greys out findings | You see which findings are less certain, and none disappear |
+| 4c | Confidence level hides findings, counts them and shows them again | You see which findings are less certain, and none disappear without a word |
 | 4d | Affirmed and negated mentions in one note | Uncertainty in the source survives into the display instead of being flattened |
 
 ---
@@ -187,7 +185,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 The click path matters more than the specific patients. To reproduce the exercise on a different dataset:
 
 1. **For Discovery 1**, look for a patient with more than one cancer entry where the locations are anatomically inconsistent with a single primary, and whose timeline shows a gap followed by a cluster. Sort the Selected Patients table by document count and start with the richest records.
-2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for negated findings or `uncertain` chips in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
+2. **For Discovery 2**, narrow to a stage or behavior value, then add a value that should not occur with it, such as `M0` with `Stage IV`. Open the patients that are left and look for negated findings in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
 3. **In either case**, read the low-confidence findings before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
 
 ## Presenting this as a demonstration

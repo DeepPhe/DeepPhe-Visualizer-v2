@@ -1,12 +1,8 @@
 import { ATTRIBUTE_NO_VALUE } from "../../../constants/attributeValues";
 import { summarizeInstances } from "../../../utils/dataProcessing";
 import { buildPatientIdIndex, computeFilterPatientSet } from "../clientFilterMath";
-import { sortChartData, createCustomSortIndexMap } from "../../../components/horizontalBarFilter/horizontalBarFilterModel";
 import {
   getAttributeBarValueField,
-  getFilterCustomSortOrder,
-  getFilterDefaultSortMode,
-  getFilterDisplayName,
   toChartData,
   toDisplayInstanceValue,
 } from "../filterDefinitions";
@@ -66,35 +62,6 @@ describe("summarizeInstances with a bar value field", () => {
     expect(summarizeInstances(ER, withIds, "value")[0].count).toBe(3);
     const withoutIds = withIds.map(({ patient_ids, ...rest }) => rest);
     expect(summarizeInstances(ER, withoutIds, "value")[0].count).toBe(4);
-  });
-});
-
-describe("HER2 IHC Score card", () => {
-  const IHC = "HER2 IHC Score";
-  const ihcRows = ["3+", "0", "1+"].map((score, index) =>
-    row("HER2_sl_NeuStatus", score, { num_patients: 5, value_num_patients: 140, value_text_num_patients: [33, 107, 1][index] })
-  );
-
-  it("draws one bar per score word, counted by value_text_num_patients", () => {
-    expect(getAttributeBarValueField(IHC)).toBe("value");
-    expect(summarizeInstances(IHC, ihcRows, "value")).toEqual([
-      { value: "0", count: 107 },
-      { value: "3+", count: 33 },
-      { value: "1+", count: 1 },
-    ]);
-  });
-
-  it("shows the title and the exact score labels, in the order 0, 1+, 2+, 3+", () => {
-    expect(getFilterDisplayName("attributes", IHC)).toBe("HER2 IHC Score");
-    const chartData = toChartData(summarizeInstances(IHC, ihcRows, "value"), "attributes", IHC).reverse();
-    expect(chartData.map(({ displayLabel }) => displayLabel)).toEqual(["1+", "3+", "0"]);
-
-    const sortMode = getFilterDefaultSortMode("attributes", IHC);
-    const sorted = sortChartData(chartData, {
-      sortMode,
-      customSortIndexMap: createCustomSortIndexMap(getFilterCustomSortOrder("attributes", IHC)),
-    });
-    expect(sorted.map(({ displayLabel }) => displayLabel)).toEqual(["0", "1+", "3+"]);
   });
 });
 

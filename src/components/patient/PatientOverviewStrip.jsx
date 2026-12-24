@@ -2,6 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, Tooltip, Typography } from "@mui/material";
 import { DEMOGRAPHIC_FIELD_EXPLANATIONS } from "../../constants/uiExplanations";
+import { MONOSPACE_STACK } from "../../constants/typography";
 
 /**
  * The patient's demographics as label-over-value fields in one wrapping row:
@@ -57,7 +58,7 @@ export default function PatientOverviewStrip({ entries = [] }) {
             variant="body2"
             sx={{
               fontWeight: 600,
-              fontFamily: entry.monospace ? "ui-monospace, monospace" : undefined,
+              fontFamily: entry.monospace ? MONOSPACE_STACK : undefined,
             }}
           >
             {entry.value}

@@ -7,7 +7,7 @@ import {
   computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
-  countRowsBelow,
+  countRowsInView,
   estimateChipLineCount,
   getSelectedRowsInPickOrder,
   partitionRowsBySelection,
@@ -225,6 +225,24 @@ describe("computeChartGeometry", () => {
     expect(computeChartGeometry({ ...base, safeBarRegionScale: 1 }).barMaxWidth).toBe(622);
     expect(computeChartGeometry({ ...base, safeBarRegionScale: 0.5 }).barMaxWidth).toBe(311);
   });
+
+  it("gives long labels more room when asked to, but always leaves a bar", () => {
+    const narrow = {
+      isCompactDensity: false,
+      safeFontScale: 1,
+      safeBarRegionScale: 1,
+      chartWidth: 255,
+      maxLabelLength: 40,
+      maxCountLabelLength: 3,
+      hasHierarchyRows: false,
+      rowCount: 5,
+    };
+    const usual = computeChartGeometry(narrow);
+    const wide = computeChartGeometry({ ...narrow, labelColumnMaxShare: 0.72 });
+    expect(wide.maxLabelCharacters).toBeGreaterThan(usual.maxLabelCharacters + 4);
+    expect(wide.countColumnStartX).toBe(usual.countColumnStartX);
+    expect(computeChartGeometry({ ...narrow, labelColumnMaxShare: 1 }).barMaxWidth).toBeGreaterThanOrEqual(24);
+  });
 });
 
 describe("patient dot helpers", () => {
@@ -388,13 +406,14 @@ describe("the rows of a scrolling list", () => {
     expect(layoutFor(94, { fillsRoom: true, rowCount: 4 }).rowHeight).toBe(30);
   });
 
-  it("counts the rows not fully in view below, down to none at the end", () => {
-    const at = (scrollTop) =>
-      countRowsBelow({ rowCount: 12, scrollTop, listHeight: 154, rowHeight: 30, verticalPaddingTop: 4 });
-    expect(at(0)).toBe(7);
-    expect(at(15)).toBe(7);
-    expect(at(30)).toBe(6);
-    expect(at(210)).toBe(0);
+  it("counts the whole rows a list shows at a time, never more than it has", () => {
+    const shown = (listHeight, rowCount = 12) =>
+      countRowsInView({ rowCount, listHeight, rowHeight: 30, verticalPaddingTop: 4 });
+    expect(shown(154)).toBe(5);
+    expect(shown(180)).toBe(5);
+    expect(shown(184)).toBe(6);
+    expect(shown(400, 3)).toBe(3);
+    expect(shown(0)).toBe(0);
   });
 });
 
@@ -411,5 +430,30 @@ describe("sumRowCounts", () => {
   it("leaves the selected sum out until every row's count is in", () => {
     expect(sumRowCounts([row("A", 5, { includedValue: 3 }), row("B", 4)])).toEqual({ total: 9, included: undefined });
     expect(sumRowCounts([])).toEqual({ total: 0, included: undefined });
+  });
+});
+
+describe("the Not documented row", () => {
+  const rows = [
+    row("none", 50, { displayLabel: "Not documented", includedValue: 20, isNotDocumented: true }),
+    row("Zeta", 5, { includedValue: 3 }),
+    row("Alpha", 90, { includedValue: 1 }),
+  ];
+
+  it.each(["value-desc", "value-asc", "alpha-asc", "alpha-desc"])("is last when sorted by %s", (sortMode) => {
+    const sorted = sortChartData(normalizeChartData(rows), sortMode).map((item) => item.label);
+    expect(sorted).toHaveLength(3);
+    expect(sorted[2]).toBe("none");
+  });
+
+  it("is last in a custom order and below grouped values", () => {
+    const customOrder = createCustomSortIndexMap(["Not documented", "Zeta", "Alpha"]);
+    expect(sortChartData(normalizeChartData(rows), "alpha-asc", customOrder).at(-1).label).toBe("none");
+    const grouped = [rows[0], { ...rows[1], _isRolledUp: true, _expandable: true }, { ...rows[2], _isChild: true }];
+    expect(sortChartData(normalizeChartData(grouped), "value-desc").at(-1).label).toBe("none");
+  });
+
+  it("is not part of the total", () => {
+    expect(sumRowCounts(rows)).toEqual({ total: 95, included: 4 });
   });
 });

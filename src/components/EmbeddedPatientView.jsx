@@ -23,6 +23,7 @@ import { resolveSummarySelection } from "../utils/patientView/summarySelection";
 import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getPatientSectionChrome, SECTION_RADIUS } from "./patient/patientSectionChrome";
 import { formatDisplayDate } from "../utils/patientView/displayDate";
+import { TYPE } from "../constants/typography";
 
 /**
  * @typedef {Object} SelectionContext
@@ -784,8 +785,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                   px: 0.75,
                   py: 0.125,
                   borderRadius: "4px",
-                  fontSize: "0.7rem",
-                  fontWeight: 700,
+                  ...TYPE.badge,
                   letterSpacing: "0.03em",
                   textTransform: "uppercase",
                   whiteSpace: "nowrap",
@@ -869,7 +869,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                                     px: 0.5,
                                     py: 0,
                                     borderRadius: "3px",
-                                    fontSize: "0.65rem",
+                                    ...TYPE.badge,
                                     lineHeight: 1.4,
                                     border: "1px solid",
                                     borderColor: alpha(badgePalette.main || badgePalette.primary || theme.palette.text.primary, 0.5),
@@ -892,7 +892,7 @@ export default function EmbeddedPatientView({ patientId = "" }) {
                           sx={{
                             mx: 0.5,
                             color: alpha(theme.palette.text.primary, 0.3),
-                            fontSize: "0.85rem",
+                            fontSize: TYPE.body.fontSize,
                             lineHeight: 1,
                           }}
                         >

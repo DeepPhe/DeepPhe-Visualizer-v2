@@ -48,6 +48,7 @@ import { getSummaryCancers } from "../controllers/patientSummary";
 import PatientGridRow from "./patientGrid/PatientGridRow";
 import { exportFilteredSortedRowsToCsv } from "./patientGrid/patientGridExport";
 import { getOverlaySurface } from "../utils/colorContrast";
+import { useTextScale } from "../utils/textSize";
 
 function getClinicalSearchText(summary) {
   return getSummaryCancers(summary).flatMap((cancer) =>
@@ -153,9 +154,10 @@ function PatientGrid({
 
   const handleContextMenuClose = useCallback(() => setContextMenu(null), []);
 
+  const textScale = useTextScale();
   const columns = useMemo(
-    () => createColumns({ onToggleRow: toggleRowExpansion, onPatientOpen }),
-    [toggleRowExpansion, onPatientOpen]
+    () => createColumns({ onToggleRow: toggleRowExpansion, onPatientOpen, textScale }),
+    [toggleRowExpansion, onPatientOpen, textScale]
   );
 
   const handleExpandedChange = useCallback((updater) => {
@@ -283,7 +285,7 @@ function PatientGrid({
         {showToolbarTitle || showToolbarSubtitle ? (
           <Stack spacing={0.25} sx={{ minWidth: 0, flex: { xs: "0 0 auto", lg: "1 1 260px" } }}>
             {showToolbarTitle ? (
-              <Typography component="h2" variant={embedded ? "subtitle1" : "h6"} sx={{ fontWeight: 700 }}>
+              <Typography component="h2" variant={embedded ? "subtitle1" : "h6"}>
                 {title}
                 {!embedded ? (
                   <Typography component="span" variant="body2" sx={{ ml: 1, color: "text.secondary" }}>
@@ -319,7 +321,7 @@ function PatientGrid({
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
             inputProps={{ "aria-label": "Search loaded patient page" }}
-            sx={{ width: { xs: "100%", sm: 290 } }}
+            sx={{ width: { xs: "100%", sm: "18.125rem" } }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -459,20 +461,20 @@ function PatientGrid({
                 {/* Resizing without dragging (WCAG 2.5.7). */}
                 {column.getCanResize() && column.getIsVisible() ? (
                   <>
-                    <IconButton
-                      size="small"
-                      aria-label={`Narrower ${label} column`}
-                      onClick={() => resizeColumn(column, -COLUMN_BUTTON_STEP_PX)}
-                    >
-                      <RemoveIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      aria-label={`Wider ${label} column`}
-                      onClick={() => resizeColumn(column, COLUMN_BUTTON_STEP_PX)}
-                    >
-                      <AddIcon fontSize="small" />
-                    </IconButton>
+                    {[
+                      { name: `Narrower ${label} column`, step: -COLUMN_BUTTON_STEP_PX, Icon: RemoveIcon },
+                      { name: `Wider ${label} column`, step: COLUMN_BUTTON_STEP_PX, Icon: AddIcon },
+                    ].map(({ name, step, Icon }) => (
+                      <Tooltip key={name} title={name}>
+                        <IconButton
+                          size="small"
+                          aria-label={name}
+                          onClick={() => resizeColumn(column, step)}
+                        >
+                          <Icon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    ))}
                   </>
                 ) : null}
               </Box>
@@ -548,7 +550,6 @@ function PatientGrid({
                         data-column-size={header.getSize()}
                         sortDirection={sortDirection || false}
                         sx={{
-                          fontWeight: 700,
                           userSelect: "none",
                           whiteSpace: "nowrap",
                           width: header.getSize(),

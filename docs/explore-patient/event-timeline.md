@@ -60,7 +60,7 @@ The **Date** strip beneath the chart is an overview of the full range. It never 
 
 Scrolling the mouse wheel over the chart scrolls the page; it does not zoom. Collapsing a lane, or switching **Showing**, keeps the current range.
 
-The Event Timeline is **linked to the [Patient Document Timeline](document-timeline.md#linked-to-the-event-timeline)**. Both show the same date range, changing it in either one changes both, and their strips and date axes line up vertically, so an event sits directly below the documents written at the same time. To move them separately, press **Unlink** beside the zoom buttons; press **Link** to [move them together again](document-timeline.md#unlink-the-timelines).
+The Event Timeline is **linked to the [Patient Document Timeline](document-timeline.md#linked-to-the-event-timeline)**. Both show the same date range, changing it in either one changes both, and their strips and date axes line up vertically, so an event sits directly below the documents written at the same time. To move them separately, press **Unlink** beside the **Date** strip (under the chart on narrow screens); press **Link** to [move them together again](document-timeline.md#unlink-the-timelines).
 
 All dates on this chart are calendar dates, shown the same in every time zone.
 

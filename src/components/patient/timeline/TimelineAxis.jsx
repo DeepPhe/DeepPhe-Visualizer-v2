@@ -1,5 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
+import { TYPE, typePx } from "../../../constants/typography";
 
 // Horizontal gap between an end label and the plot edge it is anchored to.
 const EDGE_LABEL_INSET = 6;
@@ -34,7 +35,7 @@ export default function TimelineAxis({
   lineColor,
   textColor,
   lineWidth = 1,
-  fontSize = 12,
+  fontSize = typePx(TYPE.caption),
   className = undefined,
   labelClassName = undefined,
   testId = undefined,

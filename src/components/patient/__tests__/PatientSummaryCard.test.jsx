@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-unnecessary-act, testing-library/no-container */
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,26 +25,32 @@ function renderComponent(element) {
 }
 
 describe("PatientSummaryCard", () => {
-  it("shows DeepPhe's own tags only, ignoring a conflicted flag in older data", () => {
+  it("labels negated findings only, and keeps every finding (#49)", () => {
+    const names = ["Mass", "Nausea", "Lymph Node Metastasis", "Lymph Node Metastasis"];
     const sections = [
       {
         key: "findings",
         label: "Findings",
         items: [
-          { name: "Lymph Node Metastasis", uncertain: true, conflicted: true },
-          { name: "Lymph Node Metastasis", negated: true },
+          { name: names[0], uncertain: true, conflicted: true },
+          { name: names[1], historic: true, documentIds: ["d1"], selection: { documentIds: ["d1"] } },
+          { name: names[2] },
+          { name: names[3], negated: true, historic: true },
         ],
       },
     ];
 
-    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
+    const { container, unmount } = renderComponent(
+      <PatientSummaryCard sections={sections} onSelectItem={() => {}} />
+    );
 
-    expect(container.textContent).toContain("uncertain");
     // A negated finding keeps DeepPhe's name and gets the flag, never a "No ..." name.
     expect(container.textContent).not.toContain("No Lymph Node Metastasis");
     const chips = [...container.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
-    expect(chips).toEqual(["uncertain", "negated"]);
-    expect(container.textContent).not.toMatch(/conflicted/i);
+    expect(chips).toEqual(["negated"]);
+    expect(container.innerHTML).not.toMatch(/conflicted|historic|uncertain/i);
+    const scroll = container.querySelector('[data-testid="patient-summary-card-scroll"]');
+    expect(scroll.textContent).toBe(`Findings${names.join("")}negated`);
 
     unmount();
   });
@@ -66,21 +73,32 @@ describe("PatientSummaryCard", () => {
     unmount();
   });
 
-  it("labels a historic finding in text, apart from the same finding without the tag", () => {
+  it("gives a historic finding the same color as any other", () => {
+    const linked = { documentIds: ["d1"], selection: { documentIds: ["d1"] } };
     const sections = [
       {
         key: "findings",
         label: "Findings",
-        items: [{ name: "Nausea" }, { name: "Nausea", historic: true }],
+        items: [
+          { name: "Nausea", ...linked },
+          { name: "Nausea", ...linked, historic: true },
+          { name: "Heart" },
+          { name: "Heart", historic: true },
+        ],
       },
     ];
 
-    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
-
-    const chips = [...container.querySelectorAll(".MuiChip-label")].filter(
-      (chip) => chip.textContent === "historic"
+    const { container, unmount } = renderComponent(
+      <PatientSummaryCard sections={sections} onSelectItem={() => {}} />
     );
-    expect(chips).toHaveLength(1);
+    const colors = (selector) =>
+      [...container.querySelectorAll(selector)].map((node) => getComputedStyle(node).color);
+    const [link, historicLink] = colors('button[aria-label^="Nausea"]');
+    expect(historicLink).toBe(link);
+    const [plain, historicPlain] = colors(
+      '[data-testid="patient-summary-card-scroll"] span.MuiTypography-body2'
+    );
+    expect(historicPlain).toBe(plain);
 
     unmount();
   });
@@ -201,65 +219,101 @@ describe("PatientSummaryCard", () => {
     unmount();
   });
 
-  it("greys out findings below the confidence slider threshold, in place, and reports how many", () => {
+  describe("findings below the confidence level", () => {
+    const scored = (name, bestConfidence, extra = {}) => ({
+      name,
+      documentIds: ["d1"],
+      selection: { factId: name, bestConfidence, documentRanking: [{ documentId: "d1", confidence: bestConfidence }] },
+      ...extra,
+    });
     const sections = [
       {
-        key: "diagnoses",
-        label: "Diagnoses",
-        items: [
-          {
-            name: "High Confidence Finding",
-            selection: {
-              bestConfidence: 1,
-              documentRanking: [{ documentId: "d1", confidence: 1 }],
-            },
-          },
-          {
-            name: "Low Confidence Finding",
-            selection: {
-              bestConfidence: 0.2,
-              documentRanking: [{ documentId: "d2", confidence: 0.2 }],
-            },
-          },
-        ],
+        key: "a",
+        label: "Mixed",
+        items: [scored("Low", 0.2), scored("At the level", 0.85), { name: "Unscored" }, scored("Sure", 1)],
       },
+      { key: "b", label: "All low", items: [scored("Weak", 0.84, { negated: true }), scored("Weaker", 0.3)] },
     ];
+    const render = (props) => renderComponent(<PatientSummaryCard sections={sections} {...props} />);
+    const names = (container) =>
+      [...container.querySelectorAll("button[aria-label*=\"open source document\"]")].map(
+        (button) => button.getAttribute("aria-label")
+      );
+    const noticeText = (container) =>
+      container.querySelector('[data-testid="below-level-notice"] [aria-live="polite"]').textContent;
+    const click = (container, label) =>
+      act(() => {
+        [...container.querySelectorAll("button")].find((button) => button.textContent === label).click();
+      });
 
-    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
+    it("hides nothing at 0%", () => {
+      const { container, unmount } = render({ onSelectItem: () => {} });
+      expect(names(container)).toHaveLength(5);
+      expect(noticeText(container)).toBe("");
+      const slider = container.querySelector('input[type="range"]');
+      expect(slider.getAttribute("aria-label")).toBe("Minimum finding confidence percent");
+      expect(slider.value).toBe("0");
+      unmount();
+    });
 
-    // The confidence filter starts at 0%, so nothing is greyed.
-    expect(container.textContent).toContain("High Confidence Finding");
-    expect(container.textContent).toContain("Low Confidence Finding");
-    expect(container.textContent).not.toContain("greyed out");
+    it("hides them, and counts them for the patient and in each section", () => {
+      const { container, unmount } = render({ confidenceThreshold: 85, onSelectItem: () => {} });
+      // One exactly at the level stays, and so does one with no score.
+      expect(names(container)).toEqual(["At the level: open source document", "Sure: open source document"]);
+      expect(container.textContent).toContain("Unscored");
+      expect(noticeText(container)).toBe("3 of 6 findings are below 85% confidence and hidden.");
+      expect(
+        [...container.querySelectorAll('[data-testid="section-below-level"]')].map((node) => node.textContent)
+      ).toEqual([
+        "1 of 4 findings is below 85% confidence and hidden.",
+        "All 2 findings are below 85% confidence and hidden.",
+      ]);
+      unmount();
+    });
 
-    const slider = container.querySelector('input[type="range"]');
-    expect(slider).not.toBeNull();
-    expect(slider.getAttribute("aria-label")).toBe("Minimum finding confidence percent");
+    it("shows them under a heading, with their confidence, and hides them again", () => {
+      const onSelectItem = jest.fn();
+      const { container, unmount } = render({ confidenceThreshold: 85, onSelectItem });
+      click(container, "Show findings below 85%");
+      expect(noticeText(container)).toBe("3 of 6 findings are below 85% confidence and shown.");
+      expect([...container.querySelectorAll("h4")].map((node) => node.textContent)).toEqual([
+        "Below 85% confidence (1)",
+        "Below 85% confidence (2)",
+      ]);
+      const low = [...container.querySelectorAll('[data-below-confidence="true"]')];
+      expect(low.map((node) => node.textContent)).toEqual(["Low20%", "Weak84%negated", "Weaker30%"]);
+      const button = low[0].querySelector("button");
+      expect(button.getAttribute("aria-label")).toBe(
+        "Low: 20% confidence, open source document. Below the confidence level"
+      );
+      expect(getComputedStyle(button).borderTopStyle).not.toBe("dashed");
+      act(() => button.click());
+      expect(onSelectItem).toHaveBeenCalledTimes(1);
 
-    expect(slider.value).toBe("0");
+      click(container, "Hide findings below 85%");
+      expect(names(container)).toHaveLength(2);
+      unmount();
+    });
 
-    unmount();
-
-    const onSelectItem = jest.fn();
-    sections[0].items[1].documentIds = ["d2"];
-    sections[0].items.push({ name: "Unscored Finding" });
-    const filtered = renderComponent(
-      <PatientSummaryCard sections={sections} confidenceThreshold={100} onSelectItem={onSelectItem} />
-    );
-    expect(filtered.container.textContent).toContain("High Confidence Finding");
-    expect(filtered.container.textContent).toContain("1 finding below 100% confidence greyed out.");
-    // Only the low one: a finding with no score is never greyed.
-    const greyed = filtered.container.querySelectorAll('[data-greyed="true"]');
-    expect(greyed).toHaveLength(1);
-    const button = greyed[0].querySelector("button");
-    expect(button.getAttribute("aria-label")).toBe(
-      "Low Confidence Finding: open source document. Below the confidence setting"
-    );
-    // Marked by more than color (#48), and only the low one.
-    expect(getComputedStyle(button).borderTopStyle).toBe("dashed");
-    act(() => button.click());
-    expect(onSelectItem).toHaveBeenCalledTimes(1);
-    filtered.unmount();
+    it("starts over with them hidden after the level was back at 0%", () => {
+      function Harness() {
+        const [level, setLevel] = React.useState(85);
+        return (
+          <>
+            <button type="button" onClick={() => setLevel(0)}>zero</button>
+            <button type="button" onClick={() => setLevel(85)}>raise</button>
+            <PatientSummaryCard sections={sections} confidenceThreshold={level} onSelectItem={() => {}} />
+          </>
+        );
+      }
+      const { container, unmount } = renderComponent(<Harness />);
+      click(container, "Show findings below 85%");
+      expect(names(container)).toHaveLength(5);
+      click(container, "zero");
+      click(container, "raise");
+      expect(names(container)).toHaveLength(2);
+      unmount();
+    });
   });
 
   it("collapses to its header, hiding the findings body and confidence slider", () => {

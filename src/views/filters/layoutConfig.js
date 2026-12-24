@@ -1,3 +1,5 @@
+import { TYPE } from "../../constants/typography";
+
 export const FILTER_SECTION_COLUMN_CAP_BY_BREAKPOINT = Object.freeze({
   xs: 1,
   sm: 2,
@@ -200,8 +202,8 @@ export function buildSectionColumnsLayout(items = [], pinnedColumnById = {}, col
 
 export const FILTER_SECTION_LABEL_SX = {
   display: "block",
-  fontSize: "0.85rem",
-  fontWeight: 600,
+  fontSize: TYPE.groupTitle.fontSize,
+  fontWeight: TYPE.groupTitle.fontWeight,
   textTransform: "uppercase",
   letterSpacing: "0.08em",
   color: "text.secondary",
@@ -214,9 +216,10 @@ export const FILTER_SET_RENDER_PRIORITY = Object.freeze([
   "tumor-anatomy",
   "staging",
   "pathology",
+  "clinical-status",
   "biomarkers",
   "treatment",
-  "clinical-status",
+  "possible-comorbidities",
   "uncategorized-omop",
   "uncategorized-attributes",
   "uncategorized-concepts",
@@ -244,6 +247,7 @@ export const FILTER_SET_CARD_COLUMN_CAP_BY_ID = Object.freeze({
   biomarkers: { xs: 1, sm: 1, md: 2, lg: 2, xl: 3 },
   treatment: { xs: 1, sm: 1, md: 2, lg: 3, xl: 3 },
   "clinical-status": { xs: 1, sm: 1, md: 2, lg: 2, xl: 3 },
+  "possible-comorbidities": { xs: 1, sm: 1, md: 2, lg: 2, xl: 3 },
   "uncategorized-omop": { xs: 1, sm: 1, md: 2, lg: 2, xl: 2 },
   "uncategorized-attributes": { xs: 1, sm: 1, md: 2, lg: 2, xl: 2 },
   "uncategorized-concepts": { xs: 1, sm: 1, md: 2, lg: 2, xl: 2 },
