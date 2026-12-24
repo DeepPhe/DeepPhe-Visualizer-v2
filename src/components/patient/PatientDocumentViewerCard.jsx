@@ -1224,24 +1224,36 @@ const MentionText = React.memo(function MentionText({
             >
               {segment.text}
               {isNegated ? (
-                <Box
-                  component="span"
-                  aria-hidden
-                  data-negation-mark=""
-                  sx={{
-                    // Placed from the bottom right, so on a wrapped mention it follows the last line.
-                    position: "absolute",
-                    bottom: "0.7em",
-                    right: -7,
-                    color: NEGATED_MARK_COLOR,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    pointerEvents: "none",
-                    zIndex: 1,
-                  }}
-                >
-                  ⊘
+                // An empty box at the end of the text places the mark, so on a wrapped mention the
+                // mark is beside its last word.
+                <Box component="span" aria-hidden sx={{ position: "relative" }}>
+                  <Box
+                    component="span"
+                    data-negation-mark=""
+                    sx={{
+                      position: "absolute",
+                      // In the gap between lines, so it does not cover the next letter.
+                      bottom: "calc(1em - 1px)",
+                      left: -5,
+                      // On a white disc, as in the concept list: the mark can lie over the next
+                      // highlight or a dark page, where the red alone has too little contrast.
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 12,
+                      height: 12,
+                      borderRadius: "50%",
+                      bgcolor: "#fff",
+                      color: NEGATED_MARK_COLOR,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      pointerEvents: "none",
+                      zIndex: 1,
+                    }}
+                  >
+                    ⊘
+                  </Box>
                 </Box>
               ) : null}
             </Box>
