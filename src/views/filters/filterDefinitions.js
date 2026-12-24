@@ -8,6 +8,8 @@ import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../cons
 
 // Starts the values DeepPhe found, on a card that lists them beside OMOP's (see mergedCards.js).
 export const NLP_VALUE_PREFIX = "nlp:";
+/** What such a value's name starts with where both sources can be listed. */
+export const NLP_LABEL_PREFIX = "NLP: ";
 
 // Stable empty array so a class with no configured custom sort order always
 // returns the same reference, keeping memoized chart props referentially stable.
@@ -249,7 +251,7 @@ export function toDisplayInstanceValue(type, className, value) {
     return "";
   }
   if (normalizedType === "omop" && rawValue.startsWith(NLP_VALUE_PREFIX)) {
-    return `NLP: ${toDisplayInstanceValue("concepts", "Neoplasm", rawValue.slice(NLP_VALUE_PREFIX.length))}`;
+    return `${NLP_LABEL_PREFIX}${toDisplayInstanceValue("concepts", "Neoplasm", rawValue.slice(NLP_VALUE_PREFIX.length))}`;
   }
 
   const source =

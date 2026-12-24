@@ -225,6 +225,24 @@ describe("computeChartGeometry", () => {
     expect(computeChartGeometry({ ...base, safeBarRegionScale: 1 }).barMaxWidth).toBe(622);
     expect(computeChartGeometry({ ...base, safeBarRegionScale: 0.5 }).barMaxWidth).toBe(311);
   });
+
+  it("gives long labels more room when asked to, but always leaves a bar", () => {
+    const narrow = {
+      isCompactDensity: false,
+      safeFontScale: 1,
+      safeBarRegionScale: 1,
+      chartWidth: 255,
+      maxLabelLength: 40,
+      maxCountLabelLength: 3,
+      hasHierarchyRows: false,
+      rowCount: 5,
+    };
+    const usual = computeChartGeometry(narrow);
+    const wide = computeChartGeometry({ ...narrow, labelColumnMaxShare: 0.72 });
+    expect(wide.maxLabelCharacters).toBeGreaterThan(usual.maxLabelCharacters + 4);
+    expect(wide.countColumnStartX).toBe(usual.countColumnStartX);
+    expect(computeChartGeometry({ ...narrow, labelColumnMaxShare: 1 }).barMaxWidth).toBeGreaterThanOrEqual(24);
+  });
 });
 
 describe("patient dot helpers", () => {

@@ -14,6 +14,7 @@ export const RIGHT_PADDING = 6;
 export const COUNT_COLUMN_MIN_WIDTH = 38;
 export const LABEL_COLUMN_MAX_SHARE = 0.42;
 export const LABEL_COLUMN_SHARE_MULTIPLIER = 1.25;
+const COMPACT_LABEL_COLUMN_MAX_SHARE = 0.6;
 export const HIERARCHY_ICON_HIT_WIDTH = 14;
 export const HIERARCHY_CHILD_INDENT = 14;
 export const PATIENT_DOT_RADIUS = 3;
@@ -514,7 +515,8 @@ export function sortChartData(normalizedData, { sortMode, customSortIndexMap = n
  * Pure SVG layout math for the chart: row/bar/font metrics (density- and
  * font-scale aware), the label/bar/count column geometry pinned to the right
  * edge, and the intrinsic chart height. Returns every derived pixel metric the
- * render needs. No viewport/virtualization state — that stays in the component.
+ * render needs. `labelColumnMaxShare` is the most of the label and bar room the labels may take, for a
+ * card whose names need more of it than the default. No viewport/virtualization state — that stays in the component.
  */
 export function computeChartGeometry({
   isCompactDensity,
@@ -525,6 +527,9 @@ export function computeChartGeometry({
   maxCountLabelLength,
   hasHierarchyRows,
   rowCount,
+  labelColumnMaxShare = isCompactDensity
+    ? COMPACT_LABEL_COLUMN_MAX_SHARE
+    : LABEL_COLUMN_MAX_SHARE * LABEL_COLUMN_SHARE_MULTIPLIER,
 }) {
   const textFontSize = isCompactDensity
     ? Math.max(9, Math.round(10.5 * safeFontScale))
@@ -553,11 +558,7 @@ export function computeChartGeometry({
     : Math.ceil(78 + safeFontScale * 14);
   const maxLabelWidth = Math.max(
     isCompactDensity ? 60 : 82,
-    Math.round(
-      labelBarRegionWidth *
-        (isCompactDensity ? 0.6 : LABEL_COLUMN_MAX_SHARE) *
-        (isCompactDensity ? 1.0 : LABEL_COLUMN_SHARE_MULTIPLIER)
-    )
+    Math.round(labelBarRegionWidth * labelColumnMaxShare)
   );
   // The count is never cut off or drawn over: in a narrow chart the label gives way
   // first, then the bar.

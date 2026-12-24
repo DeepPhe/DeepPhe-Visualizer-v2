@@ -68,7 +68,7 @@ Some types of concept, such as body parts and general qualifiers, have no card h
 
 ### The Cancer card
 
-The Cancer card lists diagnoses from two sources: the **OMOP** record, and the ones DeepPhe found in the notes (**NLP**). Choose **OMOP**, **NLP (DeepPhe)** or **Both** at the top of the card. With both, each value starts with its source, OMOP's first.
+The Cancer card lists diagnoses from two sources: the **OMOP** record, and the ones DeepPhe found in the notes (**NLP**). Choose **OMOP**, **NLP (DeepPhe)** or **Both** at the top of the card. With both, each value starts with its source, OMOP's first. Point at a name that is cut off to read all of it.
 
 The choice changes the values listed, not your cohort. A value you selected stays selected and listed when you switch to the other source. Values of the two sources combine like any others in one card: a patient needs only one of them.
 

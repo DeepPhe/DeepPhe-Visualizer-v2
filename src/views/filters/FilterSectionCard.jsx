@@ -38,6 +38,7 @@ function FilterSectionCard({
   // The card's values come from concepts and from attributes, so it is not marked as either.
   combinesSources = false,
   headerControl = null,
+  labelColumnMaxShare = undefined,
   measureRef = undefined,
   cardOuterStyle = undefined,
   cardMarginBottom = 0,
@@ -155,6 +156,7 @@ function FilterSectionCard({
             patientsWithValue={patientsWithValue}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={onOpenPatientDocumentView}
+            labelColumnMaxShare={labelColumnMaxShare}
           />
           </ProfileBoundary>
         </Box>
@@ -190,6 +192,7 @@ FilterSectionCard.propTypes = {
   filterType: PropTypes.string,
   combinesSources: PropTypes.bool,
   headerControl: PropTypes.node,
+  labelColumnMaxShare: PropTypes.number,
   measureRef: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
   cardOuterStyle: PropTypes.object,
   cardMarginBottom: PropTypes.number,

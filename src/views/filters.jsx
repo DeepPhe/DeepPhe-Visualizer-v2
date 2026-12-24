@@ -157,6 +157,8 @@ import {
 // identity every render, defeating React.memo on HorizontalBarFilter.
 const EMPTY_SELECTION = Object.freeze([]);
 const CANCER_CLASS = "CANCER";
+// The Cancer card's names are long and can start with their source, so they get more room than the bars.
+const CANCER_LABEL_COLUMN_MAX_SHARE = 0.72;
 const EXAMPLE_CARD_ID = "example-card";
 
 const PATIENT_GRID_DEFAULT_PAGE_SIZE = 10;
@@ -2752,11 +2754,17 @@ function FiltersViewContent() {
   const deferredIncludedPatientIdsByRowKey = useDeferredValue(includedPatientIdsByRowKey);
   const deferredHasSelections = useDeferredValue(hasSelections);
   const [canDeferIncludedCounts, setCanDeferIncludedCounts] = useState(false);
+  // Switch only when the copies have caught up. Before that they still hold the empty maps the page
+  // started with, and the dots would vanish until the next deferred render.
+  const areDeferredCountsCurrent =
+    deferredIncludedCountByRowKey === includedCountByRowKey &&
+    deferredIncludedPatientIdsByRowKey === includedPatientIdsByRowKey &&
+    deferredHasSelections === hasSelections;
   useEffect(() => {
-    if (isInitialIncludedCountsReady && !canDeferIncludedCounts) {
+    if (isInitialIncludedCountsReady && areDeferredCountsCurrent) {
       setCanDeferIncludedCounts(true);
     }
-  }, [canDeferIncludedCounts, isInitialIncludedCountsReady]);
+  }, [areDeferredCountsCurrent, isInitialIncludedCountsReady]);
   const rowsHasSelections = canDeferIncludedCounts ? deferredHasSelections : hasSelections;
   const rowsIncludedCountByRowKey = canDeferIncludedCounts ? deferredIncludedCountByRowKey : includedCountByRowKey;
   const rowsIncludedPatientIdsByRowKey = canDeferIncludedCounts
@@ -4111,6 +4119,9 @@ function FiltersViewContent() {
           onOpenFilterModal={handleOpenFilterModal}
           filterType="omop"
           headerControl={className === CANCER_CLASS ? cancerSourceControl : null}
+          labelColumnMaxShare={
+            className === CANCER_CLASS && isCancerCardMerged ? CANCER_LABEL_COLUMN_MAX_SHARE : undefined
+          }
           measureRef={setCardMeasureRef("omop", className)}
           cardOuterStyle={cardOuterStyle}
           cardMarginBottom={cardMarginBottom}

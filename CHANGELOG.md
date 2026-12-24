@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
+- **Filter page**: the patient dots no longer vanish for a moment right after the page appears
 - **Filter cards**: when you move to a value with the keyboard, its full label appears above the row
   instead of in the corner of the page
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and

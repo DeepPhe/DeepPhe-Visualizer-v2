@@ -227,6 +227,7 @@ function HorizontalBarFilter({
   getPatientSummary,
   onOpenPatientDocumentView,
   barRegionScale = 1,
+  labelColumnMaxShare = undefined,
   density = "standard",
   className = "",
   sectionLabel = "",
@@ -499,6 +500,7 @@ function HorizontalBarFilter({
     maxCountLabelLength,
     hasHierarchyRows,
     rowCount: sortedData.length,
+    labelColumnMaxShare,
   });
   const viewportHeight = fillContainer
     ? undefined
@@ -2262,6 +2264,8 @@ HorizontalBarFilter.propTypes = {
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   barRegionScale: PropTypes.number,
+  // The most of the label and bar room the labels may take (0 to 1).
+  labelColumnMaxShare: PropTypes.number,
   density: PropTypes.oneOf(["standard", "compact"]),
   className: PropTypes.string,
   // Section/group label used to disambiguate the chart's region landmark name.
