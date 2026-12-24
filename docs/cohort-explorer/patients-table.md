@@ -41,19 +41,13 @@ The CSV export includes only the columns that are currently visible — see [Exp
 
 Click a row (or its chevron) to expand it and reveal that patient's grouped clinical detail. **Only one row stays expanded at a time** — expanding another collapses the first.
 
-![An expanded patient row showing grouped clinical detail and indicators](../assets/screenshots/end-user/expanded-patient-row.png)
+![An expanded patient row showing grouped clinical detail, with negated findings labeled](../assets/screenshots/end-user/expanded-patient-row.png)
 
 The expanded panel shows DeepPhe's output as DeepPhe produced it: a section for each cancer and each tumor with its attributes, then a section for each DeepPhe concept group.
 
 Long lists are kept short. When a cancer or tumor has several values of one attribute, they appear together under one heading with a count, for example **Treatments (20)**, instead of repeating the attribute name on every line. A list of more than five shows its first five with a **+ N more** button beside the heading; select it to see the rest, and **− Show fewer** to fold them again. Concept groups (Finding, Gene, Procedure and so on) fold the same way. The **Confidence** slider at the top right of the panel hides findings below the level you set, and the counts reflect only the findings still showing.
 
-Items carry small indicators when they apply:
-
-| Indicator | Meaning |
-| --- | --- |
-| **Negated** | The record states the finding is **absent** (for example, "no metastasis"). |
-| **Historic** | The finding refers to the patient's history, not the current episode. |
-| **Uncertain** | The record expresses uncertainty about the finding. |
+A finding labeled **Negated** is one the record states is **absent** (for example, "no metastasis"). It is also struck through.
 
 ## Open the full patient view
 

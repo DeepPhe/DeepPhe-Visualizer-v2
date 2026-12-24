@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Document Viewer**: the confidence filter always works by concept, so all mentions of a concept are
   highlighted or none are. The **By Mention** option is gone, and the chart counts concepts (#86)
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
-  same color as others. Every finding is still listed, and "negated" stays (#49)
+  same color as others, on the patient page and in an expanded row of the Selected Patients table. Every
+  finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
   nearest one, instead of opening whichever dot was on top
 - **Patient timelines**: an **Unlink** button in either timeline's header lets each one zoom and pan
