@@ -49,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     patients, the reason: some patients have none of the values, some more than one, or both
   - When some patients have none of a card's values, the card ends with a **Not documented** row that
     counts them and can be selected like any value (#35). It is not part of the total. This needs a
-    matching dphe-data-api; with an older one the cards have no such row
+    matching dphe-data-api; with an older one the cards have no such row. If the count fails, the page
+    says so
   - Counts read "48 of 185", like the "122 selected of 500 patients" beside the page title, which
     is also the key to the two parts of each bar
   - A selected value stays in its place in a long card's list, so nothing moves when you pick

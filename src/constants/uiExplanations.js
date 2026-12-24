@@ -34,6 +34,8 @@ export const NOT_DOCUMENTED_EXPLANATIONS = Object.freeze({
   omop: "The patient's OMOP record has no value for this. That does not mean the patient has none.",
   both: "The patient's OMOP record has no value for this, and DeepPhe found none in the documents. That does not mean the patient has none.",
 });
+export const NOT_DOCUMENTED_FAILED_MESSAGE =
+  "The patients without a value could not be counted, so the cards have no \"Not documented\" row. The other counts are complete. Reload the page to try again.";
 export const DISABLED_NOT_DOCUMENTED_EXPLANATION =
   "Unavailable: every patient who matches the other filters has a value documented.";
 
