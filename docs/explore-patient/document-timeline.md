@@ -13,8 +13,9 @@ The **Patient Document Timeline** plots a patient's notes over time so you can p
 
 - **Report types** are arranged as **rows** (for example, pathology, clinical notes).
 - Each **document** is a point positioned by its **date**.
-- **Episode shapes and colors** group documents that belong to the same care episode. The key beside the heading names them. Gray crosses are documents whose episode is unknown.
-- **Stacked** points are separate documents of one type on the same or nearby dates. Zoom in to spread them out.
+- **Episode shapes and colors** group documents that belong to the same care episode. The key beside the heading names them, in the order of care: Pre-diagnostic (circle), Diagnostic (square), Medical Decision-making (diamond), Treatment (triangle), Follow-up (upside-down triangle) and Unknown (X, in black or white).
+- The key always lists all six episodes. An episode with no documents for this patient reads **(0)**, with a dimmed outline for its marker.
+- **Stacked** points are separate documents of one type on the same or nearby dates. Zoom in to spread them out. When a patient has any, the key ends with a symbol of two circles; point at it, or move to it with **Tab**, to read what stacks mean.
 - A **document count** near the heading shows how many notes the patient has.
 
 ## Zoom into a date range
@@ -56,7 +57,7 @@ When the patient also has an [Event Timeline](event-timeline.md), the two timeli
 
 ### Unlink the timelines
 
-Press **Unlink**, beside the zoom buttons in either timeline, to zoom and pan each timeline on its own. Nothing moves when you unlink, and the strips stay lined up.
+Press **Unlink**, to the left of the overview strip in either timeline (under it on narrow screens), to zoom and pan each timeline on its own. Nothing moves when you unlink, and the strips stay lined up.
 
 The same button then reads **Link**. Press it to move the timelines together again. The other timeline moves to the dates of the one whose button you pressed. The timelines are linked again when you open another patient.
 
@@ -66,15 +67,19 @@ A handle released within a few pixels of either end snaps to that end.
 
 ## Hide an episode
 
-Click an episode in the key to hide its documents, and click it again to show them. All episodes are shown at first, and again when you open another patient.
+Click an episode in the key to hide its documents, and click it again to show them. An episode with no documents can't be clicked. All episodes are shown at first, and again when you open another patient.
 
-While an episode is hidden, its name is crossed out and a note beside the heading says how many documents are hidden, for example "14 of 20 documents hidden". The counts beside the report types and the heading still include them.
+While an episode is hidden, its name is crossed out, an eye with a line through it replaces its marker, and a note at the start of the key says how many documents are hidden, for example "14 of 20 documents hidden", or "14/20 hidden" where there is less room. The counts beside the report types and the heading still include them.
+
+### In a narrow window
+
+The key gets shorter to stay on one line with the heading: first its label, then the episode names, such as "Pre-diag." for Pre-diagnostic. Point at an episode to read its full name. If there is still no room, the key moves to its own line under the heading.
 
 ## Open a document
 
 - **Click a point** to open that document in the [Document Viewer](document-viewer.md).
 - With the keyboard, move focus to a point and press **Enter** or **Space**.
-- The **currently open** document is drawn as a slightly larger point with a darker outline, so you can see where you are. The Document Viewer shows its episode.
+- The **currently open** document is drawn as a slightly larger point with an outline around it, so you can see where you are. The Document Viewer shows its episode.
 
 ## When dates collapse
 
@@ -84,7 +89,7 @@ Sometimes a dataset does not carry usable, distinct timestamps — for example, 
 ![The timeline's episode-dropdown fallback, shown when document dates collapse](../assets/screenshots/end-user/collapsed-date-episode-controls.png)
 */}
 
-- Each episode has a dropdown labeled with the episode and its document count.
+- Each episode that has documents gets a dropdown, in the same order as the key, labeled with the episode and its document count.
 - **Show all documents** keeps every document in that episode visible.
 - **Hide this episode** removes that episode's documents from view; the timeline reports how many documents are hidden.
 - Choose a specific document from the dropdown to open it.

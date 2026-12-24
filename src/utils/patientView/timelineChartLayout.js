@@ -1,25 +1,27 @@
 import { parseDocumentDate } from "./normalizePatientPayload";
 import { formatDisplayDate } from "./displayDate";
 
+// The order of care, with Unknown last. Every list of episodes follows it.
 export const EPISODE_ORDER = [
-  "Medical Decision-making",
   "Pre-diagnostic",
-  "Unknown",
   "Diagnostic",
+  "Medical Decision-making",
   "Treatment",
   "Follow-up",
+  "Unknown",
 ];
 
 // For dark backgrounds; a light theme sets its own (theme.custom.timeline.episodeColors).
-// Chosen so that any two stay apart with every common type of color blindness, and each is at
-// least 3:1 against the chart. Unknown is gray, so it doesn't read as one more episode.
+// All from ColorBrewer. Any two differ in lightness as well as hue, stay apart with every common
+// type of color blindness, and each is at least 3:1 against the chart (episodeColors.test.js).
+// Unknown has no hue, so it doesn't read as one more episode.
 export const EPISODE_COLORS = {
-  "Medical Decision-making": "#40AF73",
-  "Pre-diagnostic": "#2874BD",
-  Unknown: "#C3CBD3",
-  Diagnostic: "#E17601",
-  Treatment: "#B25EF9",
-  "Follow-up": "#D4187D",
+  "Pre-diagnostic": "#2171B5",
+  Diagnostic: "#FFD92F",
+  "Medical Decision-making": "#33A02C",
+  Treatment: "#9E9AC8",
+  "Follow-up": "#FB9A99",
+  Unknown: "#F0F0F0",
 };
 
 const DEFAULT_DIMENSIONS = {
@@ -182,6 +184,10 @@ function resolveReportTypes(reports, reportTypes = []) {
   return ordered;
 }
 
+/**
+ * The key's episodes: always every one in EPISODE_ORDER, with a count of 0 when the patient has no
+ * such documents, then any other episode the documents name.
+ */
 function resolveEpisodeLegend(reports, episodeCounts = {}) {
   const countsFromReports = reports.reduce((accumulator, report) => {
     const episodeLabel = report.episodeLabel;
@@ -189,9 +195,18 @@ function resolveEpisodeLegend(reports, episodeCounts = {}) {
     return accumulator;
   }, {});
 
-  const mergedCounts = { ...countsFromReports };
+  const mergedCounts = {
+    ...Object.fromEntries(EPISODE_ORDER.map((label) => [label, 0])),
+    ...countsFromReports,
+  };
+  // Count keys can arrive in lower case. An episode outside EPISODE_ORDER takes its documents' own
+  // spelling, so it isn't listed twice.
+  const labelByLowerCase = new Map(
+    Object.keys(mergedCounts).map((label) => [label.toLowerCase(), label])
+  );
   Object.entries(episodeCounts || {}).forEach(([episodeName, count]) => {
-    const episodeLabel = normalizeEpisodeLabel(episodeName);
+    const normalizedLabel = normalizeEpisodeLabel(episodeName);
+    const episodeLabel = labelByLowerCase.get(normalizedLabel.toLowerCase()) || normalizedLabel;
     mergedCounts[episodeLabel] = Math.max(
       Number(mergedCounts[episodeLabel] || 0),
       Number(count || 0)
@@ -226,7 +241,7 @@ function resolveEpisodeLegend(reports, episodeCounts = {}) {
       count: Number(mergedCounts[label] || 0),
       color: EPISODE_COLORS[label] || EPISODE_COLORS.Unknown,
     }))
-    .filter((episode) => episode.count > 0);
+    .filter((episode) => episode.count > 0 || EPISODE_ORDER.includes(episode.label));
 }
 
 export function resolveTicks(
@@ -398,7 +413,8 @@ function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
     }
   });
   const depthByType = new Map();
-  stackOverlappingPoints(basePoints, {
+  // Per lane: documents of different types on one date are in different lanes, so they don't stack.
+  stackPointsByLane(basePoints, {
     minDistance: dimensions.stackMinDistance,
     spacing: dimensions.stackSpacing,
   }).forEach((point) => {

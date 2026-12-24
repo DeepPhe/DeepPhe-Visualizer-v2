@@ -110,11 +110,11 @@ describe("PatientDocumentsCard", () => {
     expect(container.querySelectorAll(".patient-timeline-point")).toHaveLength(3);
     expect(container.querySelectorAll("select")).toHaveLength(0);
 
-    // Height is content-sized: plotTop(8) + rows(2) * rowHeight(30) + axis
-    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(11)
+    // Height is content-sized: plotTop(8) + rows(2) * rowHeight(32) + axis
+    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(16)
     // because the two clinical notes overlap and stack in their lane.
     const viewBox = svg.getAttribute("viewBox").split(" ").map(Number);
-    expect(viewBox[3]).toBe(165);
+    expect(viewBox[3]).toBe(174);
 
     const sliderHandle = container.querySelector("[data-testid='document-timeline-slider-end']");
     const handleCoordinates = sliderHandle
@@ -248,9 +248,12 @@ describe("PatientDocumentsCard", () => {
         .querySelector(".MuiCardHeader-content")
         .querySelector("[data-testid='document-timeline-episode-key']")
     ).not.toBeNull();
-    // A relevant dot looks like any other; the open one has a thicker outline.
+    // A relevant dot looks like any other; the open one is larger and has an outline around it.
     expect(point("doc-2").getAttribute("stroke-width")).toBe("1");
-    expect(point("doc-1").getAttribute("stroke-width")).toBe("2");
+    expect(point("doc-1").getAttribute("d")).not.toBe(point("doc-2").getAttribute("d"));
+    const outlines = container.querySelectorAll(".patient-timeline-selected-outline");
+    expect(outlines).toHaveLength(1);
+    expect(outlines[0].getAttribute("d")).toBe(point("doc-1").getAttribute("d"));
     unmount();
   });
 
@@ -743,8 +746,8 @@ describe("PatientDocumentsCard", () => {
     const keyShapes = [...container.querySelectorAll("[data-episode-marker] path")].map((path) =>
       path.getAttribute("d")
     );
-    expect(keyShapes).toHaveLength(2);
-    expect(new Set(keyShapes).size).toBe(2);
+    expect(keyShapes).toHaveLength(EPISODE_ORDER.length);
+    expect(new Set(keyShapes).size).toBe(EPISODE_ORDER.length);
     const allShapes = EPISODE_ORDER.map((episode) => getEpisodeMarkerPath(episode, 4));
     expect(new Set(allShapes).size).toBe(EPISODE_ORDER.length);
     unmount();
@@ -785,10 +788,39 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
-  it("explains stacked markers in the key, only when the timeline has a stack (#42)", () => {
+  it("lists all six episodes in order; one without documents can't be pressed (#87, #88)", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
+    );
+    const toggles = [...container.querySelectorAll("[data-episode-toggle]")];
+    expect(toggles.map((node) => node.dataset.episodeToggle)).toEqual(EPISODE_ORDER);
+
+    const empty = toggles.find((node) => node.dataset.episodeToggle === "Treatment");
+    expect(empty.disabled).toBe(true);
+    // The accessible name is the text: it says why the button is off.
+    expect(empty.textContent).toBe("Treatment (0), no documents");
+    expect(empty.hasAttribute("aria-pressed")).toBe(false);
+    expect(empty.querySelector("path").getAttribute("fill")).toBe("none");
+
+    // Hidden by the reader: still a button, with the crossed-out eye in place of the marker.
+    const hidden = toggles.find((node) => node.dataset.episodeToggle === "Diagnostic");
+    act(() => hidden.click());
+    expect(hidden.disabled).toBe(false);
+    expect(hidden.querySelector("[data-episode-marker]")).toBeNull();
+    expect(hidden.querySelector("[data-testid='VisibilityOffOutlinedIcon']")).not.toBeNull();
+    expect(empty.querySelector("[data-episode-marker]")).not.toBeNull();
+    unmount();
+  });
+
+  it("explains stacked markers in the key, only when the timeline has a stack (#42, #90)", () => {
     const stacked = renderComponent(<PatientDocumentsCard timelineData={buildTimelineData()} />);
     const key = stacked.container.querySelector("[data-testid='document-timeline-stack-key']");
-    expect(key.textContent).toBe("Stacked = separate documents, close in date");
+    expect(key.textContent).toBe("Stacked");
+    // The explanation is a tooltip that the keyboard can reach.
+    expect(key.tabIndex).toBe(0);
+    expect(key.getAttribute("aria-label")).toBe(
+      "Stacked markers are separate documents, close in date. Zoom in to spread them out."
+    );
     stacked.unmount();
 
     const data = buildTimelineData();
