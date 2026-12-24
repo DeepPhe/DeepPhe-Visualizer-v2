@@ -28,7 +28,7 @@ Start unfiltered — **Reset filters** so the toolbar reads **All 500 patients**
 
 ## Step 1 — Define the responders
 
-In the **Clinical Status** section, select **More cards** to unfold the **Clinical Course of Disease** card. On it, select **`Pathologic Complete Response`** — patients whose tumor was gone at surgery after treatment, the best outcome on offer.
+In the **Clinical Status** section, on the **Clinical Course of Disease** card, select **`Pathologic Complete Response`** — patients whose tumor was gone at surgery after treatment, the best outcome on offer.
 
 The cohort settles at **33 patients**. Open the **Stage (Cancer)** card's Details dialog.
 

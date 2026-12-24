@@ -18,7 +18,7 @@ import {
   computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
-  countRowsBelow,
+  countRowsInView,
   createCustomSortIndexMap,
   formatCountLabel,
   getSelectedRowsInPickOrder,
@@ -32,9 +32,11 @@ import {
 } from "./horizontalBarFilter/horizontalBarFilterModel";
 import {
   DISABLED_FILTER_ROW_EXPLANATION,
+  DISABLED_NOT_DOCUMENTED_EXPLANATION,
   describeCardTotal,
   describeFilterRowCount,
 } from "../constants/uiExplanations";
+import { NOT_DOCUMENTED_LABEL } from "../constants/notDocumented";
 
 const SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 const VALUE_SORT_MODES = ["value-desc", "value-asc"];
@@ -67,6 +69,8 @@ const MIN_CHART_WIDTH = 160;
 // The list's 1px border, top and bottom.
 const LIST_BORDER_HEIGHT = 2;
 const MIN_BAR_REGION_SCALE = 0.2;
+// Width of a character of the "Not documented" row's name, in bold, as a share of the font size.
+const NOT_DOCUMENTED_CHARACTER_WIDTH = 0.54;
 
 const visuallyHiddenStyles = {
   position: "absolute",
@@ -227,6 +231,7 @@ function HorizontalBarFilter({
   getPatientSummary,
   onOpenPatientDocumentView,
   barRegionScale = 1,
+  labelColumnMaxShare = undefined,
   density = "standard",
   className = "",
   sectionLabel = "",
@@ -271,7 +276,7 @@ function HorizontalBarFilter({
     open: false,
     anchorEl: null,
     rowLabel: "",
-    displayLabel: "",
+    description: "",
     patientIds: [],
     nearestIndex: 0,
   });
@@ -440,14 +445,13 @@ function HorizontalBarFilter({
   );
 
   const maxValue = useMemo(
-    () => sortedData.reduce((currentMax, row) => Math.max(currentMax, row.value), 0),
+    () => sortedData.reduce((currentMax, row) => (row.isNotDocumented ? currentMax : Math.max(currentMax, row.value)), 0),
     [sortedData]
   );
   // Absolute bars need the dataset total; until it has loaded they stay scaled.
-  const barLengthDenominator =
-    barLengthMode === "absolute" && Number.isFinite(barLengthTotal) && barLengthTotal > 0
-      ? barLengthTotal
-      : maxValue;
+  const isAbsoluteBarLength =
+    barLengthMode === "absolute" && Number.isFinite(barLengthTotal) && barLengthTotal > 0;
+  const barLengthDenominator = isAbsoluteBarLength ? barLengthTotal : maxValue;
   const maxLabelLength = useMemo(
     () => sortedData.reduce((currentMax, row) => Math.max(currentMax, row.displayLabel.length), 0),
     [sortedData]
@@ -456,10 +460,15 @@ function HorizontalBarFilter({
     const sums = sumRowCounts(sortedData);
     return { totalLabel: formatCountLabel(sums.total, sums.included), totalSum: sums.total };
   }, [sortedData]);
+  // Not a row kept from another source of the Cancer card, which is named after that source.
+  const notDocumentedRow = sortedData.find((row) => row.isNotDocumented && row.displayLabel === NOT_DOCUMENTED_LABEL);
   const totalExplanation = describeCardTotal({
     total: totalSum,
     patientCount: patientCount ?? Number.NaN,
     patientsWithValue: patientsWithValue ?? Number.NaN,
+    notDocumentedCount: notDocumentedRow
+      ? formatCountLabel(notDocumentedRow.value, notDocumentedRow.includedValue)
+      : undefined,
   });
   const maxCountLabelLength = useMemo(
     () =>
@@ -499,6 +508,7 @@ function HorizontalBarFilter({
     maxCountLabelLength,
     hasHierarchyRows,
     rowCount: sortedData.length,
+    labelColumnMaxShare,
   });
   const viewportHeight = fillContainer
     ? undefined
@@ -621,15 +631,17 @@ function HorizontalBarFilter({
     shouldVirtualizeRows,
     verticalPaddingTop,
   ]);
-  const rowsBelowAt = (nextScrollTop) =>
-    countRowsBelow({
-      rowCount: listRows.length,
-      scrollTop: nextScrollTop,
-      listHeight: listViewportHeight,
-      rowHeight,
-      verticalPaddingTop,
-    });
-  const rowsBelowCount = hasRowsOutOfView ? rowsBelowAt(scrollTop) : 0;
+  // How many rows the list shows at a time. It does not depend on the scroll position.
+  const shownRowCount = hasRowsOutOfView
+    ? countRowsInView({
+        rowCount: listRows.length,
+        listHeight: listViewportHeight,
+        rowHeight,
+        verticalPaddingTop,
+      })
+    : listRows.length;
+  // The line under the list counts the values, which the patients without one are not.
+  const listedValueCount = listRows.filter((row) => !row.isNotDocumented).length;
   // The row with the focus stays drawn when it is scrolled out of view. Removing it would drop the
   // focus, and the arrow keys and Tab would lose their place (WCAG 2.4.3).
   const [heldRowLabel, setHeldRowLabel] = useState(null);
@@ -751,7 +763,8 @@ function HorizontalBarFilter({
     }
   };
   const handleViewportScroll = (event) => {
-    if (!hasRowsOutOfView) {
+    // Only virtualized rows depend on the scroll position.
+    if (!shouldVirtualizeRows) {
       return;
     }
 
@@ -763,14 +776,9 @@ function HorizontalBarFilter({
     clearScrollFrame();
     scrollFrameRef.current = schedule(() => {
       scrollFrameRef.current = null;
-      setScrollTop((previousScrollTop) => {
-        // Without virtualized rows only the number of values out of view depends on the scroll
-        // position, so the chart is drawn again only when that number changes.
-        const isUnchanged = shouldVirtualizeRows
-          ? Math.abs(previousScrollTop - nextScrollTop) <= 1
-          : rowsBelowAt(previousScrollTop) === rowsBelowAt(nextScrollTop);
-        return isUnchanged ? previousScrollTop : nextScrollTop;
-      });
+      setScrollTop((previousScrollTop) =>
+        Math.abs(previousScrollTop - nextScrollTop) <= 1 ? previousScrollTop : nextScrollTop
+      );
     });
   };
 
@@ -1090,13 +1098,13 @@ function HorizontalBarFilter({
     }
     openPatientSummary(event.currentTarget, patientId, 0, true);
   };
-  const openPatientList = (event, rowLabel, displayLabel, patientIds, nearestIndex = 0) => {
+  const openPatientList = (event, rowLabel, description, patientIds, nearestIndex = 0) => {
     handleSummaryTooltipClose();
     setPatientListState({
       open: true,
       anchorEl: event.currentTarget,
       rowLabel,
-      displayLabel,
+      description,
       patientIds,
       nearestIndex,
     });
@@ -1201,7 +1209,6 @@ function HorizontalBarFilter({
     const barWidth = toBarWidth(drawsSelectedCount ? numericIncludedValue : row.value);
     const totalBarWidth = drawsSelectedCount ? toBarWidth(row.value) : 0;
     const valueLabel = formatCountLabel(row.value, row.includedValue);
-    const shortLabel = truncateLabel(row.displayLabel, maxLabelCharacters);
     const isSelected = selectedSet.has(row.label);
     const isDisabled = isRowDisabled(row);
 
@@ -1212,13 +1219,20 @@ function HorizontalBarFilter({
     const dotTrackRange = Math.max(0, dotTrackEndX - dotTrackStartX);
     const dotStep =
       dotPatientIds.length > 1 ? dotTrackRange / (dotPatientIds.length - 1) : 0;
+    const patientsDescription = row.isNotDocumented
+      ? "patients with no value documented"
+      : `patients with ${row.displayLabel}`;
+    // Scaled bars compare the card's values, and this row is not one: its count can be many times the
+    // largest value. As a share of all patients it can be drawn like the others.
+    const drawsBar = !row.isNotDocumented || isAbsoluteBarLength;
     const canToggleExpand =
       row.isExpandable && !isDisabled && typeof onRowToggleExpand === "function";
     const countExplanation = describeFilterRowCount(
       row.displayLabel,
       row.value,
       row.includedValue,
-      isSelected ? undefined : row.availableValue
+      isSelected ? undefined : row.availableValue,
+      row.isNotDocumented
     );
     // Dots with room around them are targets of their own. Closer than that, a click could open the
     // neighbor's patient, so the strip of dots is one target that lists its patients (WCAG 2.5.8).
@@ -1242,6 +1256,13 @@ function HorizontalBarFilter({
     const hierarchyBaseOffset = hasHierarchyRows ? HIERARCHY_ICON_HIT_WIDTH : 0;
     const labelX =
       LEFT_PADDING + hierarchyBaseOffset + (row.isChild ? HIERARCHY_CHILD_INDENT : 0);
+    // Every card has the "Not documented" row, so its name is not cut off where it fits: up to the bar
+    // or the dots, or up to the count when neither is drawn.
+    const labelEndX = drawsBar || showPatientDots ? barStartX : countColumnStartX;
+    const fitsWholeLabel =
+      row.isNotDocumented &&
+      row.displayLabel.length * textFontSize * NOT_DOCUMENTED_CHARACTER_WIDTH <= labelEndX - labelX;
+    const shortLabel = fitsWholeLabel ? row.displayLabel : truncateLabel(row.displayLabel, maxLabelCharacters);
     const iconCenterX = LEFT_PADDING + HIERARCHY_ICON_HIT_WIDTH / 2;
     const iconHalfWidth = Math.max(2.5, Math.round(3 * safeFontScale));
     const iconHalfHeight = Math.max(2.5, Math.round(3 * safeFontScale));
@@ -1281,7 +1302,8 @@ function HorizontalBarFilter({
           "horizontal-bar-filter-row",
           isSelected ? "is-selected" : "",
           row.isChild ? "is-child" : "",
-          isDisabled ? "is-disabled" : ""
+          isDisabled ? "is-disabled" : "",
+          row.isNotDocumented ? "is-not-documented" : ""
         )}
         key={`${row.label}-${index}`}
         data-row-index={index}
@@ -1348,6 +1370,21 @@ function HorizontalBarFilter({
           />
         ) : null}
 
+        {/* Sets the patients without a value apart from the values above them. */}
+        {row.isNotDocumented && index > 0 ? (
+          <line
+            className="horizontal-bar-filter-row-separator"
+            x1={LEFT_PADDING}
+            x2={chartWidth - RIGHT_PADDING}
+            y1={rowTop + 0.5}
+            y2={rowTop + 0.5}
+            stroke={theme.palette.text.secondary}
+            strokeWidth={1}
+            strokeDasharray="3 3"
+            pointerEvents="none"
+          />
+        ) : null}
+
         <text
           className="horizontal-bar-filter-row-label"
           x={labelX}
@@ -1356,6 +1393,7 @@ function HorizontalBarFilter({
           textAnchor="start"
           fontSize={textFontSize}
           fontWeight={labelWeight}
+          fontStyle={row.isNotDocumented ? "italic" : undefined}
           fill={labelFill}
         >
           {shortLabel}
@@ -1371,22 +1409,24 @@ function HorizontalBarFilter({
         ) : null}
 
         {/* Bar track */}
-        <rect
-          className="horizontal-bar-filter-row-bar-track"
-          x={barStartX}
-          y={barY}
-          width={barMaxWidth}
-          height={barHeight}
-          rx={2}
-          fill={barTrackColor}
-        />
+        {drawsBar ? (
+          <rect
+            className="horizontal-bar-filter-row-bar-track"
+            x={barStartX}
+            y={barY}
+            width={barMaxWidth}
+            height={barHeight}
+            rx={2}
+            fill={barTrackColor}
+          />
+        ) : null}
 
         {/* Bar fill. Normally the full proportional bar. When the
             row renders as patient dots, the bar is hidden unless the
             "bars behind dots" option is on — then the same
             proportional bar is drawn behind the dots at half the
             dots' opacity, so the dots stay the dominant mark. */}
-        {(!showPatientDots || showBarBehindDots) && totalBarWidth > 0 ? (
+        {drawsBar && (!showPatientDots || showBarBehindDots) && totalBarWidth > 0 ? (
           <rect
             className="horizontal-bar-filter-row-total-bar"
             x={barStartX + 0.5}
@@ -1403,7 +1443,7 @@ function HorizontalBarFilter({
           />
         ) : null}
 
-        {!showPatientDots ? (
+        {!drawsBar ? null : !showPatientDots ? (
           <rect
             className="horizontal-bar-filter-row-bar"
             x={barStartX}
@@ -1460,7 +1500,7 @@ function HorizontalBarFilter({
             slow, browser-controlled delay and was skipped entirely
             for patient-dot rows. describeChild keeps the rect's own
             aria-label as the accessible name. */}
-        <RowLabelTooltip label={String(row.displayLabel)}>
+        <RowLabelTooltip label={[row.displayLabel, row.explanation].filter(Boolean).join(". ")}>
         <rect
           className="horizontal-bar-filter-row-overlay"
           x={0}
@@ -1474,7 +1514,9 @@ function HorizontalBarFilter({
           aria-label={
             isInteractive
               ? isDisabled
-                ? `${countExplanation} ${DISABLED_FILTER_ROW_EXPLANATION}`
+                ? `${countExplanation} ${
+                    row.isNotDocumented ? DISABLED_NOT_DOCUMENTED_EXPLANATION : DISABLED_FILTER_ROW_EXPLANATION
+                  }`
                 : `${countExplanation} ${isSelected ? "Selected" : "Not selected"}.`
               : undefined
           }
@@ -1615,7 +1657,7 @@ function HorizontalBarFilter({
             aria-haspopup="menu"
             aria-expanded={patientListState.open && patientListState.rowLabel === row.label}
             aria-disabled={isDisabled ? "true" : undefined}
-            aria-label={`${dotPatientIds.length} patients with ${row.displayLabel}. Choose a patient.`}
+            aria-label={`${dotPatientIds.length} ${patientsDescription}. Choose a patient.`}
             tabIndex={isDisabled ? undefined : 0}
             style={{ cursor: "pointer" }}
             onMouseMove={(event) => {
@@ -1641,7 +1683,7 @@ function HorizontalBarFilter({
               openPatientList(
                 event,
                 row.label,
-                row.displayLabel,
+                patientsDescription,
                 dotPatientIds,
                 getNearestDotIndex(event)
               );
@@ -1650,7 +1692,7 @@ function HorizontalBarFilter({
               if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
                 event.preventDefault();
                 event.stopPropagation();
-                openPatientList(event, row.label, row.displayLabel, dotPatientIds);
+                openPatientList(event, row.label, patientsDescription, dotPatientIds);
               }
             }}
           />
@@ -2105,36 +2147,32 @@ function HorizontalBarFilter({
               color: "text.primary",
             }}
           >
-            {/* One line: how many values are out of view, then the total under the counts. */}
-            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, whiteSpace: "nowrap" }}>
+            {/* How many of the rows the list shows, then the total under the counts. The total goes to a
+                line of its own when a card is too narrow for both, so neither is cut off. */}
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1, whiteSpace: "nowrap" }}>
               {hasRowsOutOfView ? (
                 <Box
                   component="span"
-                  className="horizontal-bar-filter-more-cue"
+                  className="horizontal-bar-filter-rows-shown"
                   sx={{ position: "relative", color: "text.secondary" }}
                 >
-                  {rowsBelowCount > 0 ? (
-                    <>
-                      <span aria-hidden="true">{"\u2193 "}</span>
-                      {`${rowsBelowCount.toLocaleString()} more`}
-                      <Box component="span" sx={visuallyHiddenStyles}>
-                        {" below"}
-                      </Box>
-                    </>
-                  ) : (
-                    "End of list"
-                  )}
+                  <span aria-hidden="true">{"\u2195 "}</span>
+                  {`${Math.min(shownRowCount, listedValueCount).toLocaleString()} of ${listedValueCount.toLocaleString()} rows`}
+                  {shownRowCount < listedValueCount ? null : `, then ${NOT_DOCUMENTED_LABEL}`}
+                  <Box component="span" sx={visuallyHiddenStyles}>
+                    {" shown, scroll for the rest"}
+                  </Box>
                 </Box>
               ) : null}
               <Box component="span" sx={{ ml: "auto", fontWeight: 700 }}>
-                Total
-              </Box>
-              <Box
-                component="span"
-                className="horizontal-bar-filter-total-count"
-                sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
-              >
-                {totalLabel}
+                {"Total "}
+                <Box
+                  component="span"
+                  className="horizontal-bar-filter-total-count"
+                  sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums" }}
+                >
+                  {totalLabel}
+                </Box>
               </Box>
             </Box>
             {totalExplanation ? (
@@ -2164,8 +2202,8 @@ function HorizontalBarFilter({
               lineHeight={cardChipsLayout.lineHeight}
               maxHeight={cardChipsLayout.maxHeight}
               caption={hasHiddenChips ? `Selected (${stripRows.length}), scroll to see all` : "Selected"}
-              showCounts={false}
               fontSize={textFontSize}
+              countFontFamily={countFontFamily}
               accentColor={barActiveColor}
               focusColor={focusRing}
               onRemove={isInteractive ? handleStripChipRemove : undefined}
@@ -2182,7 +2220,7 @@ function HorizontalBarFilter({
         slotProps={{ paper: { sx: { maxHeight: 320 } } }}
         MenuListProps={{
           dense: true,
-          "aria-label": `Patients with ${patientListState.displayLabel}`,
+          "aria-label": patientListState.description.replace(/^p/, "P"),
         }}
       >
         {patientListState.patientIds.map((patientId, index) => (
@@ -2238,6 +2276,10 @@ HorizontalBarFilter.propTypes = {
       _expandable: PropTypes.bool,
       _isChild: PropTypes.bool,
       _isExpandedParent: PropTypes.bool,
+      // The patients who have none of the values: always last, and in no total. See
+      // constants/notDocumented. `explanation` is added to the row's hover text.
+      isNotDocumented: PropTypes.bool,
+      explanation: PropTypes.string,
     })
   ),
   // Limits the list to these labels, e.g. the matches of a search. Selected
@@ -2271,6 +2313,8 @@ HorizontalBarFilter.propTypes = {
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   barRegionScale: PropTypes.number,
+  // The most of the label and bar room the labels may take (0 to 1).
+  labelColumnMaxShare: PropTypes.number,
   density: PropTypes.oneOf(["standard", "compact"]),
   className: PropTypes.string,
   // Section/group label used to disambiguate the chart's region landmark name.

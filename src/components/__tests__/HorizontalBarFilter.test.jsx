@@ -816,6 +816,18 @@ describe("HorizontalBarFilter selected values kept in place", () => {
     unmount();
   });
 
+  it("shows the count of the value's row beside a selected value", () => {
+    const { container, unmount } = render({
+      data: LETTER_ROWS.map((row) => (row.label === "B" ? { ...row, value: 119, includedValue: 40 } : row)),
+      initialSelected: ["B", "Stage IA"],
+    });
+    expect(getChip(container, "B").textContent).toContain("40 of 119");
+    // A value without a row has no count to show, which is not a count of 0.
+    expect(getChip(container, "Stage IA").textContent).not.toMatch(/\d/);
+    expect(getChip(container, "Stage IA").getAttribute("aria-label")).toBe("Stage IA. Selected.");
+    unmount();
+  });
+
   it("has nothing under a list that fits, where every selected row is on screen", () => {
     const { container, unmount } = render({ data: LETTER_ROWS.slice(0, 5), initialSelected: ["C"] });
     expect(getChips(container)).toHaveLength(0);
@@ -1004,16 +1016,18 @@ describe("HorizontalBarFilter bar length mode", () => {
 });
 
 describe("HorizontalBarFilter list end and total", () => {
-  const cueText = (container) => container.querySelector(".horizontal-bar-filter-more-cue")?.textContent;
+  const rowCountText = (container) => container.querySelector(".horizontal-bar-filter-rows-shown")?.textContent;
   const totalText = (container) => container.querySelector(".horizontal-bar-filter-total-count")?.textContent;
   const explanation = (container) =>
     container.querySelector(".horizontal-bar-filter-total-explanation")?.textContent;
 
-  it("counts the values below a scrolling list and says when the end is reached", async () => {
+  it("says how many of its rows a scrolling list shows, and keeps saying it on scroll", async () => {
     const { container, unmount } = renderComponent(<HorizontalBarFilter data={LETTER_ROWS} height={240} />);
-    const below = Number(cueText(container).match(/(\d+) more below/)[1]);
-    expect(below).toBeGreaterThan(0);
-    expect(below).toBeLessThan(LETTER_ROWS.length);
+    const before = rowCountText(container);
+    const [, shown, all] = before.match(/(\d+) of (\d+) rows shown, scroll for the rest/);
+    expect(Number(all)).toBe(LETTER_ROWS.length);
+    expect(Number(shown)).toBeGreaterThan(0);
+    expect(Number(shown)).toBeLessThan(LETTER_ROWS.length);
 
     const viewport = container.querySelector(".horizontal-bar-filter-chart-viewport");
     await act(async () => {
@@ -1021,23 +1035,15 @@ describe("HorizontalBarFilter list end and total", () => {
       viewport.dispatchEvent(new Event("scroll"));
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(cueText(container)).toBe("End of list");
+    expect(rowCountText(container)).toBe(before);
     unmount();
   });
 
-  it("says how many are below on the same line as the total", () => {
-    const { container, unmount } = renderComponent(<HorizontalBarFilter data={LETTER_ROWS} height={240} />);
-    const cue = container.querySelector(".horizontal-bar-filter-more-cue");
-    const total = container.querySelector(".horizontal-bar-filter-total-count");
-    expect(cue.parentElement).toBe(total.parentElement);
-    unmount();
-  });
-
-  it("says nothing about more values when the list shows everything", () => {
+  it("gives no row count when the list shows everything", () => {
     const { container, unmount } = renderComponent(
       <HorizontalBarFilter data={LETTER_ROWS.slice(0, 3)} height={240} />
     );
-    expect(cueText(container)).toBeUndefined();
+    expect(rowCountText(container)).toBeUndefined();
     unmount();
   });
 

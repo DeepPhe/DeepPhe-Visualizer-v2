@@ -170,3 +170,37 @@ describe("indexCoversFilters", () => {
     ).toBe(false);
   });
 });
+
+describe("noneOf filters", () => {
+  const race = (instance, patientIds) => ({ type: "omop", summaryByClass: { Race: [{ value: instance, patientIds }] } });
+  const index = buildPatientIdIndex([
+    race("white", ["p1", "p2", "p3", "p4"]),
+    { type: "attributes", summaryByClass: { Course: [{ value: "Remission", patientIds: ["p1", "sample"] }] } },
+    { type: "concepts", summaryByClass: { Course: [{ value: "Relapse", patientIds: ["p2"] }] } },
+  ]);
+  const inAttributes = { type: "attributes", class: "Course" };
+  const inConcepts = { type: "concepts", class: "Course" };
+  const compute = (...filters) => [...computeFilterPatientSet(filters, index)].sort();
+
+  it("matches the cohort's patients with no value in any of the classes", () => {
+    expect(compute({ noneOf: [inAttributes] })).toEqual(["p2", "p3", "p4"]);
+    expect(compute({ noneOf: [inAttributes, inConcepts] })).toEqual(["p3", "p4"]);
+  });
+
+  it("adds them to a selected value of the same card, and combines with other cards by AND", () => {
+    const either = { anyOf: [{ ...inConcepts, instances: ["Relapse"] }, { noneOf: [inAttributes, inConcepts] }] };
+    expect(compute(either)).toEqual(["p2", "p3", "p4"]);
+    expect(compute(either, { noneOf: [inConcepts] })).toEqual(["p3", "p4"]);
+  });
+
+  it("does not count when a class or the cohort is not loaded", () => {
+    const unknown = { noneOf: [{ type: "attributes", class: "Stage" }] };
+    expect(indexCoversFilters(index, [{ noneOf: [inAttributes] }])).toBe(true);
+    expect(indexCoversFilters(index, [unknown])).toBe(false);
+    expect(computeFilterPatientSet([unknown], index)).toBeNull();
+    const withoutCohort = buildPatientIdIndex([
+      { type: "attributes", summaryByClass: { Course: [{ value: "Remission", patientIds: ["p1"] }] } },
+    ]);
+    expect(computeFilterPatientSet([{ noneOf: [inAttributes] }], withoutCohort)).toBeNull();
+  });
+});

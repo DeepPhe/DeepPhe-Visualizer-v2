@@ -35,6 +35,10 @@ function FilterSectionCard({
   onOpenPatientDocumentView = undefined,
   onOpenFilterModal = undefined,
   filterType = "attributes",
+  // The card's values come from concepts and from attributes, so it is not marked as either.
+  combinesSources = false,
+  headerControl = null,
+  labelColumnMaxShare = undefined,
   measureRef = undefined,
   cardOuterStyle = undefined,
   cardMarginBottom = 0,
@@ -49,6 +53,7 @@ function FilterSectionCard({
   isCompactDensity = false,
 }) {
   countRender("card");
+  const isConceptCard = filterType === "concepts" && !combinesSources;
   const openButtonText = selectedCount > 0 ? `${selectedCount} selected` : "Details";
   // The level says which values the card counts, so it is never cut off; a long name is.
   const levelSuffix = filterType === "attributes" ? getAttributeLevelSuffix(classNameKey) : "";
@@ -84,7 +89,7 @@ function FilterSectionCard({
             variant={selectedCount > 0 ? "contained" : "outlined"}
             onClick={() => onOpenFilterModal?.(filterType, classNameKey, classDisplayName)}
             // Starts with the visible text, so voice control can find the button by it (WCAG 2.5.3).
-            aria-label={`${classDisplayName} ${openButtonText}, open ${filterType === "concepts" ? "concept " : ""}filter`}
+            aria-label={`${classDisplayName} ${openButtonText}, open ${isConceptCard ? "concept " : ""}filter`}
             sx={{
               justifyContent: "space-between",
               textTransform: "none",
@@ -116,11 +121,12 @@ function FilterSectionCard({
                 </Box>
               ) : null}
             </Box>
-            {filterType === "concepts" ? <ConceptMarker sx={{ mr: 1 }} /> : null}
+            {isConceptCard ? <ConceptMarker sx={{ mr: 1 }} /> : null}
             <Box component="span" sx={{ flexShrink: 0 }}>
               {openButtonText}
             </Box>
           </Button>
+          {headerControl}
           {classError ? <Alert severity="error">{classError}</Alert> : null}
           <ProfileBoundary id={`HorizontalBarFilter:${rowCountBucket(data.length)}`}>
           <HorizontalBarFilter
@@ -150,6 +156,7 @@ function FilterSectionCard({
             patientsWithValue={patientsWithValue}
             getPatientSummary={getPatientSummary}
             onOpenPatientDocumentView={onOpenPatientDocumentView}
+            labelColumnMaxShare={labelColumnMaxShare}
           />
           </ProfileBoundary>
         </Box>
@@ -183,6 +190,9 @@ FilterSectionCard.propTypes = {
   onOpenPatientDocumentView: PropTypes.func,
   onOpenFilterModal: PropTypes.func,
   filterType: PropTypes.string,
+  combinesSources: PropTypes.bool,
+  headerControl: PropTypes.node,
+  labelColumnMaxShare: PropTypes.number,
   measureRef: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
   cardOuterStyle: PropTypes.object,
   cardMarginBottom: PropTypes.number,

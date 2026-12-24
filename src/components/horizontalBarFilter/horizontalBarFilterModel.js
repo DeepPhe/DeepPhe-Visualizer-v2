@@ -14,6 +14,7 @@ export const RIGHT_PADDING = 6;
 export const COUNT_COLUMN_MIN_WIDTH = 38;
 export const LABEL_COLUMN_MAX_SHARE = 0.42;
 export const LABEL_COLUMN_SHARE_MULTIPLIER = 1.25;
+const COMPACT_LABEL_COLUMN_MAX_SHARE = 0.6;
 export const HIERARCHY_ICON_HIT_WIDTH = 14;
 export const HIERARCHY_CHILD_INDENT = 14;
 export const PATIENT_DOT_RADIUS = 3;
@@ -131,6 +132,14 @@ function compareWithCustomSortOrder(leftRow, rightRow, sortMode, customSortIndex
 }
 
 export function compareRowsBySortMode(leftRow, rightRow, sortMode, customSortIndexMap = null) {
+  // The patients without a value come last in every sort order.
+  if (Boolean(leftRow.isNotDocumented) !== Boolean(rightRow.isNotDocumented)) {
+    return leftRow.isNotDocumented ? 1 : -1;
+  }
+  // Rows of different sources stay apart in every sort order.
+  if ((leftRow.groupRank || 0) !== (rightRow.groupRank || 0)) {
+    return (leftRow.groupRank || 0) - (rightRow.groupRank || 0);
+  }
   const compareLabel = leftRow.displayLabel.localeCompare(rightRow.displayLabel, undefined, {
     numeric: true,
     sensitivity: "base",
@@ -417,23 +426,24 @@ export function computeListRowLayout({
   return { listHeight: availableHeight, rowHeight: rowRoom > 0 ? rowRoom / wholeRows : rowHeight };
 }
 
-/** Rows of the list that are not fully in view below the current scroll position. */
-export function countRowsBelow({ rowCount, scrollTop, listHeight, rowHeight, verticalPaddingTop }) {
-  const shownThrough = Math.floor((scrollTop + listHeight - verticalPaddingTop + 1) / rowHeight);
-  return Math.max(0, rowCount - Math.max(0, shownThrough));
+/** How many whole rows a scrolling list shows at a time. */
+export function countRowsInView({ rowCount, listHeight, rowHeight, verticalPaddingTop }) {
+  const fittingRows = Math.floor((listHeight - verticalPaddingTop + 1) / rowHeight);
+  return Math.min(rowCount, Math.max(0, fittingRows));
 }
 
 /**
  * The sums of the card's counts: every patient with each value (`total`) and, with a
  * filter on, the selected ones (`included`, undefined until every row's count is in).
- * The values under an expanded group are already part of the group's own count.
+ * The values under an expanded group are already part of the group's own count, and the patients
+ * without a value are not part of any.
  */
 export function sumRowCounts(rows) {
   let total = 0;
   let included = 0;
   let hasIncluded = rows.length > 0;
   rows.forEach((row) => {
-    if (row.isChild) {
+    if (row.isChild || row.isNotDocumented) {
       return;
     }
     total += row.value;
@@ -485,6 +495,9 @@ export function normalizeChartData(data) {
         isExpandable: Boolean(item?._expandable),
         isChild: Boolean(item?._isChild),
         isExpandedParent: Boolean(item?._isExpandedParent),
+        groupRank: Number(item?.groupRank) || 0,
+        isNotDocumented: Boolean(item?.isNotDocumented),
+        explanation: String(item?.explanation || ""),
       };
     })
     .filter((item) => item.label.length > 0);
@@ -509,7 +522,8 @@ export function sortChartData(normalizedData, { sortMode, customSortIndexMap = n
  * Pure SVG layout math for the chart: row/bar/font metrics (density- and
  * font-scale aware), the label/bar/count column geometry pinned to the right
  * edge, and the intrinsic chart height. Returns every derived pixel metric the
- * render needs. No viewport/virtualization state — that stays in the component.
+ * render needs. `labelColumnMaxShare` is the most of the label and bar room the labels may take, for a
+ * card whose names need more of it than the default. No viewport/virtualization state — that stays in the component.
  */
 export function computeChartGeometry({
   isCompactDensity,
@@ -520,6 +534,9 @@ export function computeChartGeometry({
   maxCountLabelLength,
   hasHierarchyRows,
   rowCount,
+  labelColumnMaxShare = isCompactDensity
+    ? COMPACT_LABEL_COLUMN_MAX_SHARE
+    : LABEL_COLUMN_MAX_SHARE * LABEL_COLUMN_SHARE_MULTIPLIER,
 }) {
   const textFontSize = isCompactDensity
     ? Math.max(9, Math.round(10.5 * safeFontScale))
@@ -548,11 +565,7 @@ export function computeChartGeometry({
     : Math.ceil(78 + safeFontScale * 14);
   const maxLabelWidth = Math.max(
     isCompactDensity ? 60 : 82,
-    Math.round(
-      labelBarRegionWidth *
-        (isCompactDensity ? 0.6 : LABEL_COLUMN_MAX_SHARE) *
-        (isCompactDensity ? 1.0 : LABEL_COLUMN_SHARE_MULTIPLIER)
-    )
+    Math.round(labelBarRegionWidth * labelColumnMaxShare)
   );
   // The count is never cut off or drawn over: in a narrow chart the label gives way
   // first, then the bar.

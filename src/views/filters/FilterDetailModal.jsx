@@ -55,6 +55,7 @@ export default function FilterDetailModal({
   barLengthTotal = null,
   patientCount = null,
   patientsWithValue = null,
+  headerControl = null,
 }) {
   const title = activeFilterDetail?.classDisplayName || "Filter details";
   // The chart gets every row and the labels the search matched, so selected
@@ -72,6 +73,7 @@ export default function FilterDetailModal({
       <DialogTitle id="filter-modal-title">{title}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
+          {headerControl}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} alignItems="center">
             <TextField
               label="Search values"
@@ -177,4 +179,5 @@ FilterDetailModal.propTypes = {
   barLengthTotal: PropTypes.number,
   patientCount: PropTypes.number,
   patientsWithValue: PropTypes.number,
+  headerControl: PropTypes.node,
 };
