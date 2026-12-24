@@ -1,6 +1,7 @@
 import { fetchDeepPheFilterCountBatch } from "../clients/deepphe-data-api";
 import { getFilterClassKey, resolveRequestFilters } from "../views/filters/filterRequest";
 import { getMergedSourcesByCardKey } from "../views/filters/mergedCards";
+import { getSourcesKey } from "../views/filters/notDocumented";
 
 /**
  * How many patients have at least one of a filter card's values, for each card. A patient with two of
@@ -58,4 +59,28 @@ export async function getMergedCardCounts(plan) {
     }
   });
   return countsByCardKey;
+}
+
+/**
+ * How many patients have no value in any of the classes, for each set of classes.
+ * @param {Array<Array<{ type: string, className: string }>>} questions from getNotDocumentedQuestions
+ * @returns {Promise<Record<string, number>>} getSourcesKey -> count
+ * @throws when the API cannot count them, or any count is missing: no card may show a wrong count
+ */
+export async function getNotDocumentedCounts(questions) {
+  const results = await fetchDeepPheFilterCountBatch(
+    questions.map((sources) => ({
+      filters: [{ noneOf: sources.map(({ type, className }) => ({ type, class: className })) }],
+      includePatientIds: false,
+    }))
+  );
+  return Object.fromEntries(
+    questions.map((sources, index) => {
+      const result = results[index];
+      if (result?.error || !Number.isInteger(result?.count)) {
+        throw new Error(result?.error || `No count for ${getSourcesKey(sources)}`);
+      }
+      return [getSourcesKey(sources), result.count];
+    })
+  );
 }

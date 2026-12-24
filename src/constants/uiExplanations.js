@@ -28,16 +28,28 @@ export const UNIT_OF_ANALYSIS_DESCRIPTION =
 
 export const DISABLED_FILTER_ROW_EXPLANATION = "Unavailable: no patients with this value match the other filters.";
 
+/** What a card's "Not documented" row counts, by where the card's values come from. */
+export const NOT_DOCUMENTED_EXPLANATIONS = Object.freeze({
+  nlp: "DeepPhe found no value for this in the patient's documents. That does not mean the patient has none.",
+  omop: "The patient's OMOP record has no value for this. That does not mean the patient has none.",
+  both: "The patient's OMOP record has no value for this, and DeepPhe found none in the documents. That does not mean the patient has none.",
+});
+export const DISABLED_NOT_DOCUMENTED_EXPLANATION =
+  "Unavailable: every patient who matches the other filters has a value documented.";
+
 /**
  * Hover text and accessible name for one filter row. `included` is the number
  * of currently selected patients who have this value; it is undefined until a
  * filter is active. `available` is how many patients selecting the row as well
  * would match (other cards' filters applied); pass it only for an unselected
  * row, and the text then says how many patients selecting it would add.
+ * `isNotDocumented` is for the row of the patients who have none of the values.
  */
-export function describeFilterRowCount(label, total, included, available) {
+export function describeFilterRowCount(label, total, included, available, isNotDocumented = false) {
   const safeTotal = Math.max(0, Math.round(Number(total) || 0));
-  const totalText = `${safeTotal.toLocaleString()} patient${safeTotal === 1 ? "" : "s"} with this value`;
+  const totalText = `${safeTotal.toLocaleString()} patient${safeTotal === 1 ? "" : "s"} with ${
+    isNotDocumented ? "no value documented" : "this value"
+  }`;
   const numericIncluded = Number(included);
   if (included === undefined || included === null || !Number.isFinite(numericIncluded)) {
     return `${label}: ${totalText}.`;
@@ -62,14 +74,15 @@ export function describeFilterRowCount(label, total, included, available) {
  * Why the total under a filter card is not the number of patients, or null when nothing needs
  * explaining. `patientsWithValue` is how many patients have at least one of the card's values. Until
  * it is known the total itself decides: a total below the patient count means some have none, and
- * one above it means some have more than one.
+ * one above it means some have more than one. `hasNotDocumented` says the card has a "Not documented" row,
+ * which is the last word on whether some have none.
  */
-export function describeCardTotal({ total, patientCount, patientsWithValue }) {
+export function describeCardTotal({ total, patientCount, patientsWithValue, hasNotDocumented = false }) {
   if (!Number.isFinite(patientCount) || patientCount <= 0) {
     return null;
   }
   const isKnown = Number.isFinite(patientsWithValue);
-  const someHaveNone = (isKnown ? patientsWithValue : total) < patientCount;
+  const someHaveNone = hasNotDocumented || (isKnown ? patientsWithValue : total) < patientCount;
   const someHaveSeveral = total > (isKnown ? patientsWithValue : patientCount);
   if (someHaveNone && someHaveSeveral) {
     return "Some have none, some more than one";

@@ -1442,6 +1442,40 @@ describe("FiltersView", () => {
     unmount();
   }, 20000);
 
+  it("ends a card with its Not documented row, and filters by it with noneOf", async () => {
+    // Only the question about patients without a value is answered; other batches fail as above.
+    fetchDeepPheFilterCountBatch.mockImplementation(async (queries) => {
+      if (!queries.every(({ filters }) => filters[0].noneOf)) {
+        throw new Error("batch endpoint unavailable in tests");
+      }
+      return queries.map(({ filters }) => ({ count: filters[0].noneOf[0].class === "T Stage" ? 9 : 0 }));
+    });
+    const { container, unmount } = renderComponent(<FiltersView />);
+    await waitFor(() => expect(findOpenFilterButton("T Stage")).not.toBeUndefined());
+
+    const lastRows = {};
+    mockHorizontalBarFilter.mock.calls.forEach(([{ title, data }]) => {
+      lastRows[title] = data[data.length - 1];
+    });
+    expect(lastRows["T Stage"]).toMatchObject({ displayLabel: "Not documented", value: 9, isNotDocumented: true });
+    // Nobody lacks a value on the other cards.
+    expect(Object.values(lastRows).filter((row) => row?.isNotDocumented)).toHaveLength(1);
+
+    await selectFilterValue("T Stage", "Not documented");
+    await selectFilterValue("Gender", "Female");
+    await waitFor(() => {
+      expect(
+        hasFilterRequest([
+          { type: "omop", class: "GENDER", instances: ["Female"] },
+          { noneOf: [{ type: "attributes", class: "T Stage" }] },
+        ])
+      ).toBe(true);
+    });
+    await waitFor(() => expect(container.textContent).toContain("T Stage (Not documented)"));
+
+    unmount();
+  }, 20000);
+
   it("expands age decile selections into underlying AGE_AT_DX instances", async () => {
     getOmopSummary.mockResolvedValue({
       classes: ["AGE_AT_DX"],
@@ -1839,11 +1873,12 @@ describe("FiltersView", () => {
       expect(requestedSummaryIds).toEqual(expect.arrayContaining(["p1", "p2", "p3", "p5"]));
     });
 
-    // The client path never falls back to the server included-counts batch. The only batch asks, per
-    // card, for the patients with any of its values.
+    // The client path never falls back to the server included-counts batch. The only batches ask, per
+    // card, for the patients with any of its values and for the patients with none.
     fetchDeepPheFilterCountBatch.mock.calls.flatMap(([queries]) => queries).forEach((query) => {
       expect(query.filters).toHaveLength(1);
-      expect(query.filters[0].instances.length).toBeGreaterThan(1);
+      const [{ noneOf, instances }] = query.filters;
+      expect((noneOf || instances).length).toBeGreaterThan(noneOf ? 0 : 1);
     });
 
     unmount();
