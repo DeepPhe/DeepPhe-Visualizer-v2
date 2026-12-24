@@ -262,11 +262,11 @@ describe("linked document and event timelines", () => {
     global.ResizeObserver = OriginalResizeObserver;
   });
 
-  async function renderLinked() {
+  async function renderLinked(eventProps = {}) {
     const view = renderRoot(
       <TimelineLinkProvider resetKey="fake_patient1">
         <PatientDocumentsCard timelineData={TIMELINE_DATA} />
-        <EventRelationTimelineCard patientId="fake_patient1" concepts={CONCEPTS} />
+        <EventRelationTimelineCard patientId="fake_patient1" concepts={CONCEPTS} {...eventProps} />
       </TimelineLinkProvider>
     );
     for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -306,7 +306,45 @@ describe("linked document and event timelines", () => {
     };
   }
 
-  it("unlinks and relinks both timelines with the button in either header", async () => {
+  it("has the link button beside each date slider, not in the header (#91)", async () => {
+    const { container, unmount } = await renderLinked();
+    try {
+      ["document", "event"].forEach((prefix) => {
+        const button = container.querySelector(`[data-testid='${prefix}-timeline-link']`);
+        const strip = container.querySelector(`[data-testid='${prefix}-timeline-overview']`);
+        expect(button.closest(".MuiCardHeader-root")).toBeNull();
+        // In the box of the slider's own chart.
+        expect(button.parentElement.parentElement).toBe(strip.closest("svg").parentElement);
+      });
+      // Tab goes from the button straight to the document timeline's slider.
+      const stops = [...container.querySelectorAll("button:not([disabled]), [tabindex='0']")];
+      const index = stops.findIndex((node) => node.dataset.testid === "document-timeline-link");
+      expect(stops[index + 1].getAttribute("data-testid")).toBe("document-timeline-slider-selection");
+    } finally {
+      unmount();
+    }
+  });
+
+  it("keeps the Event Timeline's link button when a report without events leaves no slider", async () => {
+    const { container, unmount } = await renderLinked({
+      selectedDocument: { id: "empty-report", mentions: [] },
+    });
+    try {
+      const select = container.querySelector("[data-testid='event-relation-scope']");
+      act(() => {
+        select.value = "current-report";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(container.querySelector("[data-testid='event-timeline-overview']")).toBeNull();
+      const buttons = container.querySelectorAll("[data-testid='event-timeline-link']");
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].closest(".MuiCardHeader-root")).not.toBeNull();
+    } finally {
+      unmount();
+    }
+  });
+
+  it("unlinks and relinks both timelines with either button", async () => {
     const { container, unmount } = await renderLinked();
     const button = (prefix) => container.querySelector(`[data-testid='${prefix}-timeline-link']`);
     const click = (node) =>

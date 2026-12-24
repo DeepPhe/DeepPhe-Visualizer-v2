@@ -133,7 +133,15 @@ describe("patient view transforms", () => {
 
     expect(model.totalReports).toBe(3);
     expect(model.rows.map((row) => row.type)).toEqual(["Clinical note", "Radiology"]);
-    expect(model.episodes.map((episode) => episode.label)).toEqual(["Unknown", "Diagnostic"]);
+    expect(model.episodes.map((episode) => episode.label)).toEqual([
+      "Pre-diagnostic",
+      "Diagnostic",
+      "Medical Decision-making",
+      "Treatment",
+      "Follow-up",
+      "Unknown",
+    ]);
+    expect(model.episodes.map((episode) => episode.count)).toEqual([0, 2, 0, 0, 0, 1]);
     expect(model.points).toHaveLength(3);
 
     const clinicalDots = model.points.filter((point) => point.type === "Clinical note");
