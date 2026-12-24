@@ -57,7 +57,7 @@ describe("the Not documented row of HorizontalBarFilter", () => {
   it("is left out of the total and does not shorten the values' bars", () => {
     const { container, query, row, unmount } = renderFilter();
     expect(query(".horizontal-bar-filter-total-count").textContent).toBe("100");
-    expect(container.textContent).toContain("Some patients have none");
+    expect(container.textContent).toContain("400 not documented");
     expect(row.querySelector(".horizontal-bar-filter-row-bar")).toBeNull();
     const width = (selector, parent) => Number(parent.querySelector(selector).getAttribute("width"));
     const left = query('[data-row-label="Left"]').closest(".horizontal-bar-filter-row");

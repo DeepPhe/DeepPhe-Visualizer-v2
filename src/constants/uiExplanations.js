@@ -76,16 +76,20 @@ export function describeFilterRowCount(label, total, included, available, isNotD
  * Why the total under a filter card is not the number of patients, or null when nothing needs
  * explaining. `patientsWithValue` is how many patients have at least one of the card's values. Until
  * it is known the total itself decides: a total below the patient count means some have none, and
- * one above it means some have more than one. `hasNotDocumented` says the card has a "Not documented" row,
- * which is the last word on whether some have none.
+ * one above it means some have more than one. `notDocumentedCount` is the count of the card's "Not
+ * documented" row as shown, such as "51 of 147". It is the last word on whether some have none, and it
+ * is said here because in a long card that row is out of view.
  */
-export function describeCardTotal({ total, patientCount, patientsWithValue, hasNotDocumented = false }) {
+export function describeCardTotal({ total, patientCount, patientsWithValue, notDocumentedCount = "" }) {
   if (!Number.isFinite(patientCount) || patientCount <= 0) {
     return null;
   }
   const isKnown = Number.isFinite(patientsWithValue);
-  const someHaveNone = hasNotDocumented || (isKnown ? patientsWithValue : total) < patientCount;
+  const someHaveNone = (isKnown ? patientsWithValue : total) < patientCount;
   const someHaveSeveral = total > (isKnown ? patientsWithValue : patientCount);
+  if (notDocumentedCount) {
+    return `${notDocumentedCount} not documented${someHaveSeveral ? ", some have more than one" : ""}`;
+  }
   if (someHaveNone && someHaveSeveral) {
     return "Some have none, some more than one";
   }

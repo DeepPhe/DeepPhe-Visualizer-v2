@@ -460,12 +460,15 @@ function HorizontalBarFilter({
     const sums = sumRowCounts(sortedData);
     return { totalLabel: formatCountLabel(sums.total, sums.included), totalSum: sums.total };
   }, [sortedData]);
+  // Not a row kept from another source of the Cancer card, which is named after that source.
+  const notDocumentedRow = sortedData.find((row) => row.isNotDocumented && row.displayLabel === NOT_DOCUMENTED_LABEL);
   const totalExplanation = describeCardTotal({
     total: totalSum,
     patientCount: patientCount ?? Number.NaN,
     patientsWithValue: patientsWithValue ?? Number.NaN,
-    // Not a row kept from another source of the Cancer card, which is named after that source.
-    hasNotDocumented: sortedData.some((row) => row.isNotDocumented && row.displayLabel === NOT_DOCUMENTED_LABEL),
+    notDocumentedCount: notDocumentedRow
+      ? formatCountLabel(notDocumentedRow.value, notDocumentedRow.includedValue)
+      : undefined,
   });
   const maxCountLabelLength = useMemo(
     () =>

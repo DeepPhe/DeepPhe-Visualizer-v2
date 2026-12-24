@@ -68,7 +68,7 @@ The **Total** at the bottom of a card adds up its counts. It can differ from the
 
 When some patients have none of a card's values, the card ends with a **Not documented** row, in italics under a dashed line. Its number is how many patients have none. DeepPhe found no value for them in their documents, or, on the demographic cards, their OMOP record has none. That does not mean the patient has none: the notes may simply not say.
 
-- The row is always last, however the card is sorted. In a long card, scroll to the end of the list to see it.
+- The row is always last, however the card is sorted. In a long card, scroll to the end of the list to see it; the line under the card gives its number too.
 - It is not one of the values, so it is not in the **Total** or in the number of rows.
 - It has a bar only when [bar length](../customization/display-settings.md#bar-length) is a share of all patients.
 - When every patient has a value, there is no row.
