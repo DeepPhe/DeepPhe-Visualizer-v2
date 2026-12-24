@@ -35,7 +35,7 @@ Click the **Selected Patients** bar to open the drawer. It loads **10 patients p
 
 - **Search** and **sort** apply to the **loaded page** only.
 - Click a row to **expand** it; only one row is expanded at a time.
-- Indicators: **negated**, **historic**, and **uncertain**.
+- In the expanded row, a finding labeled **Negated** is one the record says is absent.
 
 ![The Selected Patients drawer](assets/screenshots/end-user/selected-patients-drawer.png)
 
