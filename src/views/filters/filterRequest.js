@@ -1,4 +1,5 @@
 import { normalizeClassName } from "../../utils/dataProcessing";
+import { NOT_DOCUMENTED_NLP, NOT_DOCUMENTED_OMOP, isNotDocumentedValue } from "../../constants/notDocumented";
 import { resolveRollupSelections } from "../rollup";
 import {
   AGE_AT_DX_CLASS,
@@ -47,6 +48,10 @@ export function getRowInstancesForClass({
   ageDecileInstanceMap,
   rollupInstanceMapByClass,
 }) {
+  if (isNotDocumentedValue(rowLabel)) {
+    return [rowLabel];
+  }
+
   const normalizedType = String(type || "").toLowerCase();
   const isAgeAtDxDecileClass =
     normalizedType === "omop" &&
@@ -111,6 +116,18 @@ function toMergedRequestFilter(filter, sources) {
   return parts.length === 1 ? parts[0] : { anyOf: parts };
 }
 
+/** The classes of a card that a "Not documented" row is about: all of them, or one source of the Cancer card. */
+export function getNotDocumentedSources(value, sources) {
+  if (value === NOT_DOCUMENTED_OMOP) {
+    return sources.filter((source) => !source.valuePrefix);
+  }
+  return value === NOT_DOCUMENTED_NLP ? sources.filter((source) => source.valuePrefix) : sources;
+}
+
+const toNoneOfFilter = (value, sources) => ({
+  noneOf: getNotDocumentedSources(value, sources).map(({ type, className }) => ({ type, class: className })),
+});
+
 /** The filters a request filter matches any of: itself, or the parts of a combined card's filter. */
 export const getFilterParts = (filter) => (Array.isArray(filter?.anyOf) ? filter.anyOf : [filter]);
 
@@ -128,6 +145,24 @@ export function resolveRequestFilters({
   return filters
     .map((filter) => {
       const mergedSources = mergedSourcesByCardKey?.[getFilterClassKey(filter?.type, filter?.class)];
+      const instances = Array.isArray(filter?.instances) ? filter.instances : [];
+      const notDocumentedValues = instances.filter(isNotDocumentedValue);
+      if (notDocumentedValues.length > 0) {
+        // The patients with a selected value, or with none.
+        const valueFilters = resolveRequestFilters({
+          filters: [{ ...filter, instances: instances.filter((value) => !isNotDocumentedValue(value)) }],
+          ageAtDxSelectionMode,
+          ageDecileInstanceMap,
+          rollupInstanceMapByClass,
+          mergedSourcesByCardKey,
+        });
+        const cardSources = mergedSources || [{ type: filter.type, className: filter.class }];
+        const parts = [
+          ...valueFilters.flatMap(getFilterParts),
+          ...notDocumentedValues.map((value) => toNoneOfFilter(value, cardSources)),
+        ];
+        return parts.length === 1 ? parts[0] : { anyOf: parts };
+      }
       if (mergedSources) {
         return toMergedRequestFilter(filter, mergedSources);
       }
@@ -187,7 +222,7 @@ export function resolveRequestFilters({
         instances: expandedInstances,
       };
     })
-    .filter((filter) => getFilterParts(filter).some((part) => part.instances.length > 0));
+    .filter((filter) => getFilterParts(filter).some((part) => (part.noneOf || part.instances).length > 0));
 }
 
 // Shared by every class with nothing selected, so a class whose selection is still empty keeps the same

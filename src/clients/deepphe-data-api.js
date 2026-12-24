@@ -392,11 +392,8 @@ export async function getDeepPheEndpointList() {
   });
 }
 
-const normalizeFilterCountFilter = (filterItem, index) => {
-  // Matches the patients that match any of the filters in it.
-  if (Array.isArray(filterItem?.anyOf)) {
-    return { anyOf: filterItem.anyOf.map((part) => normalizeFilterCountFilter(part, index)) };
-  }
+// A filter's type and class (and level), as the API takes them.
+const normalizeFilterCountClass = (filterItem, index) => {
   const normalizedType = String(filterItem?.type || "")
     .trim()
     .toLowerCase();
@@ -406,12 +403,6 @@ const normalizeFilterCountFilter = (filterItem, index) => {
     normalizedType === "attributes"
       ? parseAttributeClassKey(filterItem?.class)
       : { className: String(filterItem?.class || "").trim(), level: "" };
-  // An attribute instance of "" selects rows whose value is empty, so it is kept.
-  const normalizedInstances = !Array.isArray(filterItem?.instances)
-    ? []
-    : normalizedType === "attributes"
-      ? normalizeFilterInstances(filterItem.instances)
-      : [...new Set(filterItem.instances.map((value) => String(value || "").trim()).filter(Boolean))];
 
   if (!FILTER_COUNT_TYPES.includes(normalizedType)) {
     throw new Error(
@@ -421,16 +412,36 @@ const normalizeFilterCountFilter = (filterItem, index) => {
   if (!normalizedClass) {
     throw new Error(`filters[${index}].class is required`);
   }
-  if (normalizedInstances.length === 0) {
-    throw new Error(`filters[${index}].instances must include at least one value`);
-  }
 
   return {
     type: normalizedType,
     class: normalizedClass,
     ...(level ? { level } : {}),
-    instances: normalizedInstances,
   };
+};
+
+const normalizeFilterCountFilter = (filterItem, index) => {
+  // Matches the patients that match any of the filters in it.
+  if (Array.isArray(filterItem?.anyOf)) {
+    return { anyOf: filterItem.anyOf.map((part) => normalizeFilterCountFilter(part, index)) };
+  }
+  // Matches the patients that have no value in any of the classes in it.
+  if (Array.isArray(filterItem?.noneOf)) {
+    return { noneOf: filterItem.noneOf.map((part) => normalizeFilterCountClass(part, index)) };
+  }
+  const normalizedClass = normalizeFilterCountClass(filterItem, index);
+  // An attribute instance of "" selects rows whose value is empty, so it is kept.
+  const normalizedInstances = !Array.isArray(filterItem?.instances)
+    ? []
+    : normalizedClass.type === "attributes"
+      ? normalizeFilterInstances(filterItem.instances)
+      : [...new Set(filterItem.instances.map((value) => String(value || "").trim()).filter(Boolean))];
+
+  if (normalizedInstances.length === 0) {
+    throw new Error(`filters[${index}].instances must include at least one value`);
+  }
+
+  return { ...normalizedClass, instances: normalizedInstances };
 };
 
 const normalizeFilterCountFilters = (filters) => {

@@ -26,6 +26,8 @@ Use the adjacent direction button to switch between ascending and descending ord
 
 Sorted by label, some cards use a **clinical order** instead — for example, stage values follow their natural stage sequence.
 
+**Not documented** is always last, whatever the order.
+
 ## Selected values come first in a long list
 
 In this dialog, when a filter has more values than fit in the list, the values you have selected move to a **Selected (n)** container above the list. It stays in view while you scroll the list or search it, and both parts follow the sort you chose. With too many selections to show as rows, they appear as chips, each with its value and count; click one to remove it. The container scrolls on its own only when the chips don't fit either. For grouped values, selecting a child brings its whole group up while the selections are rows; as chips, only the selected values move.

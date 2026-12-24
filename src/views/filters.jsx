@@ -30,6 +30,7 @@ import {
 } from "../clients/deepphe-data-api";
 import { useBatchDataLoader } from "../hooks/useBatchDataLoader";
 import { useMergedFilterCards } from "../hooks/useMergedFilterCards";
+import { useNotDocumentedCounts } from "../hooks/useNotDocumentedCounts";
 import { useRollupParentTotals } from "../hooks/useRollupParentTotals";
 import { usePatientsWithValueByCard } from "../hooks/usePatientsWithValueByCard";
 import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
@@ -69,6 +70,8 @@ import FiltersToolbar from "./filters/FiltersToolbar";
 import ExampleCard from "./filters/ExampleCard";
 import CancerSourceToggle from "./filters/CancerSourceToggle";
 import { selectCancerSourceRows } from "./filters/mergedCards";
+import { withNotDocumentedRow } from "./filters/notDocumented";
+import { isNotDocumentedValue } from "../constants/notDocumented";
 import FilterSectionHeader from "./filters/FilterSectionHeader";
 import {
   buildCollapsibleSections,
@@ -482,11 +485,16 @@ function FiltersViewContent() {
     document.getElementById(`${EXAMPLE_CARD_ID}-toggle`)?.focus();
   }, [toggleExampleCard]);
 
-  const { omopData, attributeData, conceptData, mergedSourcesByCardKey } = useMergedFilterCards({
+  const loadedData = {
     omopData: useBatchDataLoader(getOmopSummaryForFilters, "OMOP"),
     attributeData: useBatchDataLoader(getAttributesSummaryForFilters, "Attributes"),
     conceptData: useBatchDataLoader(getConceptsSummaryForFilters, "Concepts"),
-  });
+  };
+  const { omopData, attributeData, conceptData, mergedSourcesByCardKey, mergePlan } = useMergedFilterCards(loadedData);
+  const { countBySources: notDocumentedCounts, isPending: isNotDocumentedPending } = useNotDocumentedCounts(
+    loadedData,
+    mergePlan
+  );
   // Dataset-wide total patient count, resolved once as the distinct union of
   // patient IDs across every OMOP class. The bar summaries are intentionally
   // loaded without patient IDs (for speed), so this is a dedicated one-shot
@@ -810,17 +818,48 @@ function FiltersViewContent() {
     isCancerCardMerged && cancerSource !== CANCER_SOURCE.BOTH && selectedCancerValues
       ? selectedCancerValues
       : EMPTY_SELECTION;
+  // The same for its "Not documented" rows, one for each choice of source. As text, so that selecting
+  // any other value leaves the rows as they are.
+  const selectedCancerNotDocumented = (selectedCancerValues || EMPTY_SELECTION).filter(isNotDocumentedValue).join("|");
+  // A card's rows with its "Not documented" row, if it has one.
+  const addNotDocumentedRow = useCallback(
+    (rows, type, className, cancer) =>
+      withNotDocumentedRow(
+        rows,
+        mergedSourcesByCardKey[getFilterClassKey(type, className)] || [{ type, className }],
+        notDocumentedCounts,
+        cancer
+      ),
+    [mergedSourcesByCardKey, notDocumentedCounts]
+  );
   const chartDataByClass = useMemo(() => {
     const next = {};
     orderedOmopClasses.forEach((className) => {
       const rows = toChartData(omopData.summaryByClass[className], "omop", className);
-      next[className] =
-        isCancerCardMerged && className === CANCER_CLASS
-          ? selectCancerSourceRows(rows, cancerSource, keptCancerValues)
-          : rows;
+      if (isCancerCardMerged && className === CANCER_CLASS) {
+        next[className] = addNotDocumentedRow(
+          selectCancerSourceRows(rows, cancerSource, keptCancerValues),
+          "omop",
+          className,
+          { source: cancerSource, selectedValues: selectedCancerNotDocumented.split("|") }
+        );
+      } else if (normalizeClassName(className) === AGE_AT_DX_CLASS) {
+        // Its row is added to the age groups, below.
+        next[className] = rows;
+      } else {
+        next[className] = addNotDocumentedRow(rows, "omop", className);
+      }
     });
     return next;
-  }, [cancerSource, isCancerCardMerged, keptCancerValues, orderedOmopClasses, omopData.summaryByClass]);
+  }, [
+    addNotDocumentedRow,
+    cancerSource,
+    isCancerCardMerged,
+    keptCancerValues,
+    orderedOmopClasses,
+    omopData.summaryByClass,
+    selectedCancerNotDocumented,
+  ]);
   const cancerSourceControl = useMemo(
     () => (isCancerCardMerged ? <CancerSourceToggle value={cancerSource} onChange={changeCancerSource} /> : null),
     [cancerSource, changeCancerSource, isCancerCardMerged]
@@ -866,7 +905,7 @@ function FiltersViewContent() {
       const classData = attributeChartDataByClass[className] || [];
 
       if (!isAttributeRollupClass(className)) {
-        next[className] = classData;
+        next[className] = addNotDocumentedRow(classData, "attributes", className);
         return;
       }
 
@@ -892,11 +931,17 @@ function FiltersViewContent() {
         displayRows.push(...childRows);
       });
 
-      next[className] = displayRows;
+      next[className] = addNotDocumentedRow(displayRows, "attributes", className);
     });
 
     return next;
-  }, [attributeChartDataByClass, expandedParentsByClass, orderedAttributeFilterClasses, rolledUpChartDataByClass]);
+  }, [
+    addNotDocumentedRow,
+    attributeChartDataByClass,
+    expandedParentsByClass,
+    orderedAttributeFilterClasses,
+    rolledUpChartDataByClass,
+  ]);
   const conceptChartDataByClass = useMemo(() => {
     const next = {};
     orderedConceptClasses.forEach((className) => {
@@ -907,10 +952,10 @@ function FiltersViewContent() {
   const conceptDisplayChartDataByClass = useMemo(() => {
     const next = {};
     orderedConceptClasses.forEach((className) => {
-      next[className] = conceptChartDataByClass[className] || [];
+      next[className] = addNotDocumentedRow(conceptChartDataByClass[className] || [], "concepts", className);
     });
     return next;
-  }, [conceptChartDataByClass, orderedConceptClasses]);
+  }, [addNotDocumentedRow, conceptChartDataByClass, orderedConceptClasses]);
   const ageAtDxClassName = useMemo(
     () => orderedOmopClasses.find((className) => normalizeClassName(className) === AGE_AT_DX_CLASS) || "",
     [orderedOmopClasses]
@@ -921,7 +966,10 @@ function FiltersViewContent() {
     }
     return chartDataByClass[ageAtDxClassName] || [];
   }, [ageAtDxClassName, chartDataByClass]);
-  const ageAtDxDecileChartData = useMemo(() => buildAgeDecileChartData(ageAtDxRawChartData), [ageAtDxRawChartData]);
+  const ageAtDxDecileChartData = useMemo(
+    () => addNotDocumentedRow(buildAgeDecileChartData(ageAtDxRawChartData), "omop", ageAtDxClassName),
+    [addNotDocumentedRow, ageAtDxClassName, ageAtDxRawChartData]
+  );
   const ageDecileInstanceMap = useMemo(() => buildAgeDecileInstanceMap(ageAtDxRawChartData), [ageAtDxRawChartData]);
   const chartClassRows = useMemo(() => {
     const rows = [];
@@ -984,8 +1032,8 @@ function FiltersViewContent() {
             {
               type,
               class: className,
-              // An expanded group's values are covered by the group itself.
-              instances: data.filter((row) => !row?._isChild).map((row) => row.label),
+              // An expanded group's values are covered by the group itself, and "Not documented" is no value.
+              instances: data.filter((row) => !row?._isChild && !row?.isNotDocumented).map((row) => row.label),
             },
           ],
           ageAtDxSelectionMode,
@@ -1001,7 +1049,8 @@ function FiltersViewContent() {
   const patientsWithValueByCard = usePatientsWithValueByCard(cardsWithAllValues, isInitialIncludedCountsReady);
   const isLoading = omopData.isLoading;
   const isAttributeLoading = attributeData.isLoading;
-  const isConceptLoading = conceptData.isLoading;
+  // Also while the "Not documented" counts are on their way, so no card grows by a row after it is shown.
+  const isConceptLoading = conceptData.isLoading || isNotDocumentedPending;
   const rootError = omopData.errorMessage;
   const attributeRootError = attributeData.errorMessage;
   const conceptRootError = conceptData.errorMessage;
