@@ -20,6 +20,8 @@ import {
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
+import { describeCardKind } from "../../constants/uiExplanations";
+import { parseAttributeClassKey } from "../../utils/attributeLevels";
 import {
   DEFAULT_FILTER_VALUE_SORT_MODE,
   FILTER_SORT_DIMENSION,
@@ -56,6 +58,7 @@ export default function FilterDetailModal({
   patientCount = null,
   patientsWithValue = null,
   headerControl = null,
+  combinesSources = false,
 }) {
   const title = activeFilterDetail?.classDisplayName || "Filter details";
   // The chart gets every row and the labels the search matched, so selected
@@ -66,13 +69,32 @@ export default function FilterDetailModal({
     () => (isSearching ? chartData.map((row) => row.label) : null),
     [chartData, isSearching]
   );
+  const kindExplanation = activeFilterDetail
+    ? describeCardKind({
+        filterType: activeFilterDetail.type,
+        level: parseAttributeClassKey(activeFilterDetail.className).level,
+        combinesSources,
+      })
+    : null;
   const isAscending = sortDirection === FILTER_SORT_DIRECTION.ASC;
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="filter-modal-title">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="md"
+      aria-labelledby="filter-modal-title"
+      aria-describedby={kindExplanation ? "filter-modal-kind" : undefined}
+    >
       <DialogTitle id="filter-modal-title">{title}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
+          {kindExplanation ? (
+            <Typography id="filter-modal-kind" variant="body2" color="text.secondary">
+              {kindExplanation}
+            </Typography>
+          ) : null}
           {headerControl}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} alignItems="center">
             <TextField
@@ -180,4 +202,5 @@ FilterDetailModal.propTypes = {
   patientCount: PropTypes.number,
   patientsWithValue: PropTypes.number,
   headerControl: PropTypes.node,
+  combinesSources: PropTypes.bool,
 };

@@ -9,6 +9,8 @@ Select a card's **Details** header to open its **Filter Details** dialog. Use it
 
 ![The Filter Details dialog, showing the value search, sort control, and selectable values](../assets/screenshots/end-user/filter-details-dialog.png)
 
+Under the title, the dialog says whether the values are [attributes or concepts](screen-overview.md#attribute-cards-and-concept-cards).
+
 ## Search values
 
 Type in **Search values** to limit the list to labels containing your text. If nothing matches, the dialog shows **No matching values**.

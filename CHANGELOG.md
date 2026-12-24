@@ -115,6 +115,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Filter page**: an example card above the others explains each part of a card. Close it, and bring
   it back with the **?** button in the toolbar (#83)
+- **Filter page**: each card says whether its values are DeepPhe **attributes** or **concepts**, on
+  hover, on keyboard focus, to screen readers and in its Filter Details dialog. The example card names
+  the marks of both, and the user guide defines them (#9)
 - **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
   View: text size (filter cards only), high contrast and reduced motion, the WCAG
   conformance status, and links to the Accessibility Statement and to report a problem
