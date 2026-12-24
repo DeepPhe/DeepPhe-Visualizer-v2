@@ -25,17 +25,19 @@ Use the collapse/expand control in the card header to fold the card to a slim st
 
 ## Filter by confidence
 
-Each finding carries an **extraction confidence** — how sure the natural-language processing was about it. A **Confidence** slider in the card header greys out findings below a chosen threshold so you can focus on the most certain results.
+Each finding carries an **extraction confidence** — how sure the natural-language processing was about it. A **Confidence** slider in the card header hides findings below a chosen level so you can focus on the most certain results.
 
-![The Patient Summary confidence slider, with a message noting how many findings are below the threshold](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
+![The Patient Summary confidence slider, with a message noting how many findings are below the level](../assets/screenshots/end-user/patient-summary-confidence-slider.png)
 
 - Drag the slider between **0%** and **100%** (in 5% steps) to set the minimum confidence.
-- Findings below the threshold turn grey with a **dashed outline**, but stay in place and still open their notes. A live message reports how many — for example, *"3 findings below 85% confidence greyed out."*
-- Findings with **no confidence score** are never greyed out.
+- Findings below the level are hidden; one exactly at the level stays. A line under the header says how many, for example *"81 of 245 findings are below 85% confidence and hidden."* Each section with hidden findings says how many of its own are hidden, also when that is all of them.
+- **Show findings below 85%**, beside that line, lists them at the end of their section, under a *"Below 85% confidence"* heading and with their confidence. They still open their notes. The same button hides them again.
+- Findings with **no confidence score** are never hidden.
+- A finding's confidence here is the highest confidence of its mentions in the notes. The Document Viewer goes by the concept's own confidence, which is often lower, and it has its own slider. The two can treat the same finding differently.
 
 :::note
 
-The threshold starts at **0%**, so the card opens with nothing greyed out. Raise the slider to make the more certain findings stand out.
+The slider starts at **0%**, so the card opens with nothing hidden. It changes only this card, never the filter page or its patient counts.
 
 :::
 

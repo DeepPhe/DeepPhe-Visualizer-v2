@@ -132,11 +132,11 @@ In the Selected Patients drawer, expand the row for **`fake_patient460`** and ch
 
 **Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly. It does not decide whether an affirmed finding and a negated one contradict each other; that judgment is yours.
 
-### 4c. The confidence threshold changes what stands out
+### 4c. The confidence level changes what is listed
 
-**What you see.** The summary opens at 0%, with nothing greyed out. Drag the **Confidence** slider up to 75% and a message appears just below the Patient Summary header: *"38 findings below 75% confidence greyed out."* Those findings turn grey with a dashed outline, and stay where they are.
+**What you see.** The summary opens at 0%, with nothing hidden. Drag the **Confidence** slider up to 75% and a message appears just below the Patient Summary header: *"38 of 245 findings are below 75% confidence and hidden."* Each section says how many of its own are hidden. Choose **Show findings below 75%** to list them at the end of their sections, with their confidence.
 
-**Why this matters.** Raising the threshold separates the findings DeepPhe is sure of from the ones it is not, without taking any away. A grey finding can still be true, and a clear one can still be wrong. If you are asking "does this patient have any documented X?", read the grey ones too. See [Patient Summary](../explore-patient/patient-summary.md) for how the threshold interacts with findings that carry no confidence score at all.
+**Why this matters.** Raising the level separates the findings DeepPhe is sure of from the ones it is not, and says how many it took away. A hidden finding can still be true, and a listed one can still be wrong. If you are asking "does this patient have any documented X?", show the hidden ones and read them too. See [Patient Summary](../explore-patient/patient-summary.md) for how the level interacts with findings that carry no confidence score at all.
 
 ### 4d. The contradiction is inside a single document
 
@@ -175,7 +175,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 | 4 | A cohort of two is easy to reach | Rare intersections hold both unusual cases and extraction errors |
 | 4a | Conflicting extractions both shown | A resolved conflict is an invisible conflict |
 | 4b | Negation rendered distinctly | A documented rule-out is not the same as missing information |
-| 4c | Confidence threshold greys out findings | You see which findings are less certain, and none disappear |
+| 4c | Confidence level hides findings, counts them and shows them again | You see which findings are less certain, and none disappear without a word |
 | 4d | Affirmed and negated mentions in one note | Uncertainty in the source survives into the display instead of being flattened |
 
 ---

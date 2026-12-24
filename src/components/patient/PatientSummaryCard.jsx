@@ -18,9 +18,11 @@ import {
 import CheckIcon from "@mui/icons-material/Check";
 import { visuallyHidden } from "@mui/utils";
 import { alpha, useTheme } from "@mui/material/styles";
+import BelowLevelNotice from "./BelowLevelNotice";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
 import { formatDisplayDate } from "../../utils/patientView/displayDate";
+import { describeBelowLevel, describeBelowLevelHeading } from "../../constants/uiExplanations";
 
 // Normalized 0–1 confidence → rounded percentage for display; "—" when absent.
 function formatConfidencePercent(value) {
@@ -58,7 +60,7 @@ function SummaryItem({
   onSelectItem = undefined,
   onOpenMenu = undefined,
   selectedFactId = "",
-  isGreyed = false,
+  isBelowLevel = false,
 }) {
   const theme = useTheme();
 
@@ -82,39 +84,30 @@ function SummaryItem({
 
   const confidence = getItemConfidence(item);
   const confidencePercent = formatConfidencePercent(confidence);
-  const confidenceTitle = `Confidence: ${confidencePercent}${isGreyed ? " (below the confidence setting)" : ""}`;
+  const confidenceTitle = `Confidence: ${confidencePercent}${isBelowLevel ? " (below the confidence level)" : ""}`;
 
-  const textColor = isGreyed
-    ? "text.secondary"
-    : isNegated
-    ? "text.disabled"
-    : "text.primary";
-
-  // Below the confidence level: a grey fill and a dashed outline that nothing else has, as in the
-  // Document Viewer, so it does not depend on color alone. The margins cancel the outline and
-  // padding, so nothing moves when the slider does.
-  const lowConfidenceSx = isGreyed
-    ? {
-        bgcolor: alpha(theme.palette.text.primary, 0.1),
-        border: `1px dashed ${theme.palette.text.secondary}`,
-        borderRadius: 0.5,
-        pl: "3px",
-        ml: "-4px",
-        pr: "1px",
-        mr: "-2px",
-      }
-    : {};
+  const textColor = isNegated ? "text.disabled" : "text.primary";
+  const showsDocumentCount = isClickable && documentCount > 1;
+  // Below the level, a finding always shows its confidence: that is why it is listed apart.
+  const visibleDetail = [
+    confidence != null && (showsDocumentCount || isBelowLevel) ? confidencePercent : "",
+    showsDocumentCount ? `(${documentCount})` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const spokenConfidence =
+    confidence != null && (documentCount > 1 || isBelowLevel) ? `${confidencePercent} confidence, ` : "";
 
   const nameContent = (
     <>
       {name}
-      {isClickable && documentCount > 1 ? (
+      {visibleDetail ? (
         <Box
           component="span"
-          aria-hidden="true"
-          sx={{ ml: 0.4, fontSize: "0.6rem", fontWeight: 700, color: isGreyed ? "inherit" : "text.secondary" }}
+          aria-hidden={isClickable ? "true" : undefined}
+          sx={{ ml: 0.4, fontSize: "0.6rem", fontWeight: 700, color: "text.secondary" }}
         >
-          {confidence != null ? `${confidencePercent} ` : ""}({documentCount})
+          {visibleDetail}
         </Box>
       ) : null}
     </>
@@ -149,15 +142,14 @@ function SummaryItem({
           aria-haspopup={canShowMenu ? "menu" : undefined}
           aria-label={`${name}${isNegated ? ", negated" : ""}: ${
             documentCount > 1
-              ? `${confidence != null ? `${confidencePercent} confidence, ` : ""}choose from ${documentCount} source documents`
-              : "open source document"
-          }${isGreyed ? ". Below the confidence setting" : ""}`}
+              ? `${spokenConfidence}choose from ${documentCount} source documents`
+              : `${spokenConfidence}open source document`
+          }${isBelowLevel ? ". Below the confidence level" : ""}`}
           sx={{
             appearance: "none",
-            // Holds the room for the low-confidence outline, so the slider never moves a row.
-            border: "1px solid transparent",
+            border: 0,
             m: 0,
-            mx: isSelected ? "-4.2px" : "-1px",
+            mx: isSelected ? "-3.2px" : 0,
             px: isSelected ? 0.4 : 0,
             py: 0,
             // Targets need to be at least 24 by 24 px (WCAG 2.5.8).
@@ -169,9 +161,9 @@ function SummaryItem({
             lineHeight: 1.25,
             textAlign: "left",
             cursor: "pointer",
-            color: isNegated || isGreyed ? textColor : "primary.main",
+            color: isNegated ? textColor : "primary.main",
             bgcolor: isSelected ? alpha(theme.palette.primary.main, 0.14) : "transparent",
-            textDecoration: isGreyed ? "none" : "underline",
+            textDecoration: "underline",
             textDecorationStyle: "dotted",
             textUnderlineOffset: "2px",
             "&:hover": {
@@ -183,10 +175,6 @@ function SummaryItem({
               outline: `2px solid ${theme.palette.primary.main}`,
               outlineOffset: "1px",
             },
-            ...lowConfidenceSx,
-            ...(isGreyed && isSelected
-              ? { bgcolor: alpha(theme.palette.primary.main, 0.14) }
-              : {}),
           }}
         >
           {nameContent}
@@ -198,27 +186,20 @@ function SummaryItem({
           sx={{
             color: textColor,
             lineHeight: 1.25,
-            ...lowConfidenceSx,
-            // Unlike the button, this has no border to hold the outline's room.
-            ...(isGreyed ? { my: "-1px" } : {}),
           }}
         >
           {nameContent}
-          {isGreyed ? (
+          {isBelowLevel ? (
             <Box component="span" sx={visuallyHidden}>
-              , below the confidence setting
+              , below the confidence level
             </Box>
           ) : null}
         </Typography>
       );
 
-  const greyedChipSx = isGreyed
-    ? { bgcolor: "transparent", color: "text.secondary", borderColor: "divider" }
-    : {};
-
   return (
     <Box
-      data-greyed={isGreyed ? "true" : undefined}
+      data-below-confidence={isBelowLevel ? "true" : undefined}
       sx={{
         display: "flex",
         alignItems: "baseline",
@@ -244,7 +225,6 @@ function SummaryItem({
             color: getTintedTextColor(theme, theme.palette.error.main, 0.08),
             border: `1px solid ${alpha(theme.palette.error.main, 0.35)}`,
             "& .MuiChip-label": { px: 0.75 },
-            ...greyedChipSx,
           }}
         />
       ) : null}
@@ -267,7 +247,7 @@ SummaryItem.propTypes = {
   onSelectItem: PropTypes.func,
   onOpenMenu: PropTypes.func,
   selectedFactId: PropTypes.string,
-  isGreyed: PropTypes.bool,
+  isBelowLevel: PropTypes.bool,
 };
 
 /**
@@ -296,9 +276,8 @@ export default function PatientSummaryCard({
   // the item's rect when opened via keyboard).
   const [contextMenu, setContextMenu] = useState(null);
 
-  // Minimum confidence (percent). Findings below it are greyed out in place, as in the Document
-  // Viewer, and still open their documents. Findings with no traceable confidence never are,
-  // because we can't score them.
+  // Minimum confidence (percent). Findings below it are hidden, and counted, until the reader shows
+  // them. Findings with no traceable confidence never are, because we can't score them.
   const [internalConfidenceThreshold, setInternalConfidenceThreshold] = useState(0);
   const hasControlledConfidenceThreshold = Number.isFinite(
     Number(controlledConfidenceThreshold)
@@ -315,14 +294,26 @@ export default function PatientSummaryCard({
   };
   const thresholdFraction = confidenceThreshold / 100;
 
-  const isBelowThreshold = (item) => {
+  const isBelowLevel = (item) => {
     const confidence = getItemConfidence(item);
     return confidence != null && confidence < thresholdFraction - 1e-9;
   };
-  const greyedItemCount = sections.reduce(
-    (count, section) => count + (section.items || []).filter(isBelowThreshold).length,
-    0
-  );
+  const [showsBelowLevel, setShowsBelowLevel] = useState(false);
+  // At 0% nothing is hidden. Starting over there also covers the next patient, who starts at 0%.
+  if (showsBelowLevel && confidenceThreshold === 0) {
+    setShowsBelowLevel(false);
+  }
+  const displaySections = sections.map((section) => {
+    const entries = (section.items || []).map((item, index) => ({ item, key: `${section.key}-${index}` }));
+    return {
+      ...section,
+      total: entries.length,
+      entries: entries.filter(({ item }) => !isBelowLevel(item)),
+      belowEntries: entries.filter(({ item }) => isBelowLevel(item)),
+    };
+  });
+  const totalItemCount = displaySections.reduce((count, section) => count + section.total, 0);
+  const belowItemCount = displaySections.reduce((count, section) => count + section.belowEntries.length, 0);
 
   const handleOpenItemMenu = (selection, position) => {
     if (!selection || !Array.isArray(selection.documentRanking) || selection.documentRanking.length <= 1) {
@@ -352,8 +343,9 @@ export default function PatientSummaryCard({
   const columnCount = Math.max(1, Math.min(maxColumns, sections.length || 1));
   const balancedColumns = (() => {
     const columns = Array.from({ length: columnCount }, () => ({ items: [], height: 0 }));
-    const estimateHeight = (section) => 30 + (section.items?.length || 0) * 22;
-    sections.forEach((section) => {
+    // By all of a section's findings, so that no section changes column when the slider moves.
+    const estimateHeight = (section) => 30 + section.total * 22;
+    displaySections.forEach((section) => {
       const target = columns.reduce(
         (shortest, column) => (column.height < shortest.height ? column : shortest),
         columns[0]
@@ -363,6 +355,17 @@ export default function PatientSummaryCard({
     });
     return columns;
   })();
+
+  const renderEntry = ({ item, key }, isBelow) => (
+    <SummaryItem
+      key={key}
+      item={item}
+      isBelowLevel={isBelow}
+      onSelectItem={onSelectItem}
+      onOpenMenu={handleOpenItemMenu}
+      selectedFactId={selectedFactId}
+    />
+  );
 
   return (
     <Card
@@ -392,7 +395,12 @@ export default function PatientSummaryCard({
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
             {sections.length > 0 && expanded ? (
-              <Tooltip title="Grey out findings below this extraction confidence">
+              // Beside the slider, so that it never covers the line below that counts the hidden findings.
+              <Tooltip
+                title="Hide findings below this extraction confidence"
+                placement="left"
+                disableInteractive
+              >
                 <Stack
                   direction="row"
                   spacing={0.75}
@@ -464,6 +472,16 @@ export default function PatientSummaryCard({
           </Typography>
         </Box>
       ) : (
+        <>
+        <BelowLevelNotice
+          count={belowItemCount}
+          total={totalItemCount}
+          level={confidenceThreshold}
+          noun="finding"
+          isShown={showsBelowLevel}
+          onToggle={() => setShowsBelowLevel((previous) => !previous)}
+          sx={{ px: 1.25, pt: 0.5 }}
+        />
         <Box
           data-testid="patient-summary-card-scroll"
           id={collapsiblePanelId}
@@ -477,17 +495,6 @@ export default function PatientSummaryCard({
             py: 0.75,
           }}
         >
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            aria-live="polite"
-            sx={{ display: "block", px: 0.25, pb: greyedItemCount > 0 ? 0.6 : 0 }}
-          >
-            {greyedItemCount > 0
-              ? `${greyedItemCount} finding${greyedItemCount === 1 ? "" : "s"} below ${confidenceThreshold}% confidence greyed out.`
-              : ""}
-          </Typography>
-
           <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
             {balancedColumns.map((column, columnIndex) => (
               <Box
@@ -524,22 +531,42 @@ export default function PatientSummaryCard({
                         {section.label}
                       </Typography>
                     </Box>
-                    {section.items.map((item, itemIndex) => (
-                      <SummaryItem
-                        key={`${section.key}-${itemIndex}`}
-                        item={item}
-                        isGreyed={isBelowThreshold(item)}
-                        onSelectItem={onSelectItem}
-                        onOpenMenu={handleOpenItemMenu}
-                        selectedFactId={selectedFactId}
-                      />
-                    ))}
+                    {section.entries.map((entry) => renderEntry(entry, false))}
+                    {section.belowEntries.length > 0 && showsBelowLevel ? (
+                      <>
+                        <Typography
+                          component="h4"
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: "block", fontWeight: 700, mt: section.entries.length > 0 ? 0.5 : 0 }}
+                        >
+                          {describeBelowLevelHeading(section.belowEntries.length, confidenceThreshold)}
+                        </Typography>
+                        {section.belowEntries.map((entry) => renderEntry(entry, true))}
+                      </>
+                    ) : null}
+                    {section.belowEntries.length > 0 && !showsBelowLevel ? (
+                      <Typography
+                        component="p"
+                        variant="caption"
+                        color="text.secondary"
+                        data-testid="section-below-level"
+                      >
+                        {describeBelowLevel({
+                          count: section.belowEntries.length,
+                          total: section.total,
+                          level: confidenceThreshold,
+                          noun: "finding",
+                        })}
+                      </Typography>
+                    ) : null}
                   </Box>
                 ))}
               </Box>
             ))}
           </Box>
         </Box>
+        </>
       )}
 
       <Menu
