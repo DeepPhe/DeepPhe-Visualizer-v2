@@ -432,3 +432,28 @@ describe("sumRowCounts", () => {
     expect(sumRowCounts([])).toEqual({ total: 0, included: undefined });
   });
 });
+
+describe("the Not documented row", () => {
+  const rows = [
+    row("none", 50, { displayLabel: "Not documented", includedValue: 20, isNotDocumented: true }),
+    row("Zeta", 5, { includedValue: 3 }),
+    row("Alpha", 90, { includedValue: 1 }),
+  ];
+
+  it.each(["value-desc", "value-asc", "alpha-asc", "alpha-desc"])("is last when sorted by %s", (sortMode) => {
+    const sorted = sortChartData(normalizeChartData(rows), sortMode).map((item) => item.label);
+    expect(sorted).toHaveLength(3);
+    expect(sorted[2]).toBe("none");
+  });
+
+  it("is last in a custom order and below grouped values", () => {
+    const customOrder = createCustomSortIndexMap(["Not documented", "Zeta", "Alpha"]);
+    expect(sortChartData(normalizeChartData(rows), "alpha-asc", customOrder).at(-1).label).toBe("none");
+    const grouped = [rows[0], { ...rows[1], _isRolledUp: true, _expandable: true }, { ...rows[2], _isChild: true }];
+    expect(sortChartData(normalizeChartData(grouped), "value-desc").at(-1).label).toBe("none");
+  });
+
+  it("is not part of the total", () => {
+    expect(sumRowCounts(rows)).toEqual({ total: 95, included: 4 });
+  });
+});

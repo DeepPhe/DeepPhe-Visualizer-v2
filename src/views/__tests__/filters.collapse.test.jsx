@@ -89,7 +89,9 @@ const latestChartProps = (title) =>
 const queriedClasses = (queries) => queries.map((query) => query.filters[query.filters.length - 1].class);
 // Asks for the patients with at least one of a card's values, not for one row.
 const isAnyValueQuery = (query) => query.filters.length === 1 && query.filters[0].instances.length > 1;
-const batchCalls = () => fetchDeepPheFilterCountBatch.mock.calls.map(([queries]) => queries);
+// Every batch call but the first-load question about the patients without a value, which is for all cards.
+const batchCalls = () =>
+  fetchDeepPheFilterCountBatch.mock.calls.map(([queries]) => queries).filter((queries) => !queries[0].filters[0].noneOf);
 const makeResults = (count) => Array.from({ length: count }, () => ({ count: 1, patient_ids: [] }));
 
 describe("FiltersView collapsible sections", () => {
@@ -136,7 +138,10 @@ describe("FiltersView collapsible sections", () => {
       },
     });
     fetchDeepPheFilterCount.mockResolvedValue({ count: 1, patient_ids: [] });
-    fetchDeepPheFilterCountBatch.mockImplementation(async (queries) => makeResults(queries.length));
+    // No card has patients without a value, so none has a "Not documented" row.
+    fetchDeepPheFilterCountBatch.mockImplementation(async (queries) =>
+      queries[0].filters[0].noneOf ? queries.map(() => ({ count: 0 })) : makeResults(queries.length)
+    );
   });
 
   it("starts with every section open except the concept types no section names", async () => {

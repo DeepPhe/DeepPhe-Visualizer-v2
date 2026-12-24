@@ -26,7 +26,7 @@ The **%** button changes what a full-length bar stands for:
 - **Scaled to largest value** (at first) — the longest bar on each card is its most common value. Use it to compare values within a card.
 - **Absolute (share of all patients)** — a full-length bar is every patient in the dataset. Use it to compare bars across cards.
 
-The counts are the same either way.
+The counts are the same either way. The [Not documented](../cohort-explorer/screen-overview.md#not-documented) row has a bar only with **Absolute**.
 
 ## Sort
 
