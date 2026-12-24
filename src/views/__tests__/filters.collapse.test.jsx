@@ -73,9 +73,8 @@ const click = async (node) => {
 const findSection = (container, sectionId) => container.querySelector(`[data-filter-set-id="${sectionId}"]`);
 const findToggle = (container, sectionId) =>
   findSection(container, sectionId).querySelector(".filter-set-header button");
-// The section's concept cards fold separately, from a button below its other cards.
-const findConceptToggle = (container, sectionId) =>
-  findSection(container, sectionId).querySelector(".filter-concept-group-toggle");
+// The only section that starts folded: concept types that no section names.
+const EXTRA_CONCEPTS = "uncategorized-concepts";
 const cardTitles = (container) =>
   Array.from(container.querySelectorAll(".filter-card"))
     .map((card) => card.querySelector('button[aria-label$="filter"]')?.getAttribute("aria-label"))
@@ -122,39 +121,43 @@ describe("FiltersView collapsible sections", () => {
         ],
       },
     });
-    // "Lymph Node" shares the staging set with "T Stage"; "Zeta Concept" is in no configured set, so it
-    // lands in the concepts-only "Uncategorized Concepts" set.
+    // "Severity" shares the staging set with "T Stage"; "Zeta Concept" is in no configured set, so it
+    // lands in "Uncategorized Concepts"; "Body Part" is taken off the page.
     getConceptsSummary.mockResolvedValue({
-      classes: ["Lymph Node", "Zeta Concept"],
+      classes: ["Severity", "Zeta Concept", "Body Part"],
       instancesByClass: {
-        "Lymph Node": [
-          { value: "Node A", count: 5 },
-          { value: "Node B", count: 3 },
-          { value: "Node C", count: 2 },
-        ],
+        Severity: [{ value: "Mild", count: 2 }],
         "Zeta Concept": [
           { value: "Zeta 1", count: 6 },
-          { value: "Zeta 2", count: 1 },
+          { value: "Zeta 2", count: 4 },
+          { value: "Zeta 3", count: 1 },
         ],
+        "Body Part": [{ value: "Breast", count: 9 }],
       },
     });
     fetchDeepPheFilterCount.mockResolvedValue({ count: 1, patient_ids: [] });
     fetchDeepPheFilterCountBatch.mockImplementation(async (queries) => makeResults(queries.length));
   });
 
-  it("starts with concept cards collapsed and every other section open", async () => {
+  it("starts with every section open except the concept types no section names", async () => {
     const { container, unmount } = renderComponent(<FiltersView />);
-    await waitFor(() => expect(cardTitles(container)).toContain("T Stage"));
+    await waitFor(() => expect(cardTitles(container)).toContain("Severity"));
 
-    expect(cardTitles(container).sort()).toEqual(["Gender", "Race", "T Stage"]);
-    expect(findSection(container, "uncategorized-concepts").dataset.collapsed ?? findSection(container, "uncategorized-concepts").querySelector(".filter-set").dataset.collapsed).toBe("true");
-
-    // Open sections' label buttons.
+    expect(cardTitles(container).sort()).toEqual(["Gender", "Race", "Severity", "T Stage"]);
     expect(findToggle(container, "demographics").getAttribute("aria-expanded")).toBe("true");
     expect(findToggle(container, "staging").getAttribute("aria-expanded")).toBe("true");
-    // The staging concept group and the concepts-only set are collapsed.
-    expect(findConceptToggle(container, "staging").getAttribute("aria-expanded")).toBe("false");
-    expect(findToggle(container, "uncategorized-concepts").getAttribute("aria-expanded")).toBe("false");
+    expect(findToggle(container, EXTRA_CONCEPTS).getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("More cards");
+    unmount();
+  });
+
+  it("has no card for a concept type taken off the page, not even among the uncategorized ones", async () => {
+    const { container, unmount } = renderComponent(<FiltersView />);
+    await waitFor(() => expect(cardTitles(container)).toContain("T Stage"));
+    await click(findToggle(container, EXTRA_CONCEPTS));
+    await waitFor(() => expect(cardTitles(container)).toContain("Zeta Concept"));
+    expect(cardTitles(container)).not.toContain("Body Part");
+    expect(batchCalls().flatMap(queriedClasses)).not.toContain("Body Part");
     unmount();
   });
 
@@ -164,31 +167,29 @@ describe("FiltersView collapsible sections", () => {
     await waitFor(() => expect(batchCalls().flat().some(isAnyValueQuery)).toBe(true));
 
     const asked = new Set(batchCalls().flatMap(queriedClasses));
-    expect(asked.has("Lymph Node")).toBe(false);
     expect(asked.has("Zeta Concept")).toBe(false);
     expect(asked.has("T Stage")).toBe(true);
-    expect(latestChartProps("Lymph Node")).toBeUndefined();
     expect(latestChartProps("Zeta Concept")).toBeUndefined();
     unmount();
   });
 
-  it("opening a concept group mounts its cards and asks only for their rows", async () => {
+  it("opening a section mounts its cards and asks only for their rows", async () => {
     const { container, unmount } = renderComponent(<FiltersView />);
     await waitFor(() => expect(cardTitles(container)).toContain("T Stage"));
     // The row counts of the open cards, and the patients with any value of each.
     await waitFor(() => expect(batchCalls().flat().some(isAnyValueQuery)).toBe(true));
     const callsBefore = batchCalls().length;
 
-    await click(findConceptToggle(container, "staging"));
+    await click(findToggle(container, EXTRA_CONCEPTS));
 
-    await waitFor(() => expect(cardTitles(container)).toContain("Lymph Node"));
+    await waitFor(() => expect(cardTitles(container)).toContain("Zeta Concept"));
     await waitFor(() => expect(batchCalls().length).toBeGreaterThan(callsBefore));
-    // Three Lymph Node rows and the patients with any of them; nothing for the cards that were already
+    // Three Zeta Concept rows and the patients with any of them; nothing for the cards that were already
     // open (their answers are cached).
     await waitFor(() =>
-      expect(batchCalls().slice(callsBefore).flatMap(queriedClasses)).toEqual(Array(4).fill("Lymph Node"))
+      expect(batchCalls().slice(callsBefore).flatMap(queriedClasses)).toEqual(Array(4).fill("Zeta Concept"))
     );
-    expect(findConceptToggle(container, "staging").getAttribute("aria-expanded")).toBe("true");
+    expect(findToggle(container, EXTRA_CONCEPTS).getAttribute("aria-expanded")).toBe("true");
     unmount();
   });
 
@@ -242,17 +243,16 @@ describe("FiltersView collapsible sections", () => {
     it("saves a choice under the versioned key and restores it on the next visit", async () => {
       const first = renderComponent(<FiltersView />);
       await waitFor(() => expect(cardTitles(first.container)).toContain("T Stage"));
-      await click(findConceptToggle(first.container, "staging"));
-      await waitFor(() => expect(cardTitles(first.container)).toContain("Lymph Node"));
+      await click(findToggle(first.container, EXTRA_CONCEPTS));
+      await waitFor(() => expect(cardTitles(first.container)).toContain("Zeta Concept"));
       expect(JSON.parse(window.localStorage.getItem(COLLAPSED_SECTIONS_STORAGE_KEY))).toEqual({
-        "staging#concepts": false,
+        [EXTRA_CONCEPTS]: false,
       });
       first.unmount();
 
       const second = renderComponent(<FiltersView />);
       await waitFor(() => expect(cardTitles(second.container)).toContain("T Stage"));
-      expect(cardTitles(second.container)).toContain("Lymph Node");
-      expect(cardTitles(second.container)).not.toContain("Zeta Concept");
+      expect(cardTitles(second.container)).toContain("Zeta Concept");
       second.unmount();
     });
 
@@ -265,15 +265,15 @@ describe("FiltersView collapsible sections", () => {
       await waitFor(() => expect(cardTitles(container)).toContain("T Stage"));
       // The saved choice for a real section applies; the stale ones change nothing.
       expect(cardTitles(container)).not.toContain("Gender");
-      expect(cardTitles(container)).not.toContain("Lymph Node");
-      expect(findConceptToggle(container, "staging").getAttribute("aria-expanded")).toBe("false");
+      expect(cardTitles(container)).not.toContain("Zeta Concept");
+      expect(findToggle(container, EXTRA_CONCEPTS).getAttribute("aria-expanded")).toBe("false");
       unmount();
     });
 
     it("starts from the defaults when the saved value is damaged", async () => {
       window.localStorage.setItem(COLLAPSED_SECTIONS_STORAGE_KEY, "{broken");
       const { container, unmount } = renderComponent(<FiltersView />);
-      await waitFor(() => expect(cardTitles(container).sort()).toEqual(["Gender", "Race", "T Stage"]));
+      await waitFor(() => expect(cardTitles(container).sort()).toEqual(["Gender", "Race", "Severity", "T Stage"]));
       unmount();
     });
 
@@ -292,9 +292,9 @@ describe("FiltersView collapsible sections", () => {
       try {
         const { container, unmount } = renderComponent(<FiltersView />);
         await waitFor(() => expect(cardTitles(container)).toContain("T Stage"));
-        expect(cardTitles(container)).not.toContain("Lymph Node");
-        await click(findConceptToggle(container, "staging"));
-        await waitFor(() => expect(cardTitles(container)).toContain("Lymph Node"));
+        expect(cardTitles(container)).not.toContain("Zeta Concept");
+        await click(findToggle(container, EXTRA_CONCEPTS));
+        await waitFor(() => expect(cardTitles(container)).toContain("Zeta Concept"));
         unmount();
       } finally {
         getItem.mockRestore();
@@ -305,12 +305,12 @@ describe("FiltersView collapsible sections", () => {
 
   describe("selections in a collapsed section", () => {
     it("keep filtering the other cards and are counted in the header", async () => {
-      window.localStorage.setItem(COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify({ "staging#concepts": false }));
+      window.localStorage.setItem(COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify({ [EXTRA_CONCEPTS]: false }));
       const { container, unmount } = renderComponent(<FiltersView />);
-      await waitFor(() => expect(cardTitles(container)).toContain("Lymph Node"));
+      await waitFor(() => expect(cardTitles(container)).toContain("Zeta Concept"));
 
       await act(async () => {
-        latestChartProps("Lymph Node").onSelectionChange(["Node A", "Node B"]);
+        latestChartProps("Zeta Concept").onSelectionChange(["Zeta 1", "Zeta 2"]);
         await Promise.resolve();
       });
       await waitFor(() => {
@@ -321,15 +321,15 @@ describe("FiltersView collapsible sections", () => {
         expect(
           last.some((query) =>
             query.filters.some(
-              (filter) => filter.class === "Lymph Node" && filter.instances.join() === "Node A,Node B"
+              (filter) => filter.class === "Zeta Concept" && filter.instances.join() === "Zeta 1,Zeta 2"
             )
           )
         ).toBe(true);
       });
 
-      await click(findConceptToggle(container, "staging"));
-      await waitFor(() => expect(cardTitles(container)).not.toContain("Lymph Node"));
-      expect(findConceptToggle(container, "staging").textContent).toBe("More cards: Lymph Node 2 selected");
+      await click(findToggle(container, EXTRA_CONCEPTS));
+      await waitFor(() => expect(cardTitles(container)).not.toContain("Zeta Concept"));
+      expect(findSection(container, EXTRA_CONCEPTS).textContent).toContain("1 card, 2 selected");
 
       // A change elsewhere is still counted with the hidden selection applied.
       fetchDeepPheFilterCountBatch.mockClear();
@@ -342,14 +342,14 @@ describe("FiltersView collapsible sections", () => {
       expect(queries.length).toBeGreaterThan(0);
       expect(
         queries.every((query) =>
-          query.filters.some((filter) => filter.class === "Lymph Node" && filter.instances.join() === "Node A,Node B")
+          query.filters.some((filter) => filter.class === "Zeta Concept" && filter.instances.join() === "Zeta 1,Zeta 2")
         )
       ).toBe(true);
 
       // Open again: the selection is still there.
-      await click(findConceptToggle(container, "staging"));
-      await waitFor(() => expect(cardTitles(container)).toContain("Lymph Node"));
-      expect(latestChartProps("Lymph Node").selectedValues).toEqual(["Node A", "Node B"]);
+      await click(findToggle(container, EXTRA_CONCEPTS));
+      await waitFor(() => expect(cardTitles(container)).toContain("Zeta Concept"));
+      expect(latestChartProps("Zeta Concept").selectedValues).toEqual(["Zeta 1", "Zeta 2"]);
       unmount();
     });
   });
@@ -380,8 +380,8 @@ describe("FiltersView collapsible sections", () => {
       await waitFor(() => expect(passes.length).toBe(1));
       const firstPass = passes[0];
 
-      // Opening the concept group replaces that pass.
-      await click(findConceptToggle(container, "staging"));
+      // Opening the section replaces that pass.
+      await click(findToggle(container, EXTRA_CONCEPTS));
       await waitFor(() => expect(passes.length).toBe(2));
       expect(firstPass.shouldContinue()).toBe(false);
 
@@ -393,12 +393,12 @@ describe("FiltersView collapsible sections", () => {
         await Promise.resolve();
       });
 
-      // The page now asks for the rows of the old pass again (the group is folded back). All of them
+      // The page now asks for the rows of the old pass again (the section is folded back). All of them
       // are in the cache, so no request goes out.
       const secondPass = passes[1];
-      expect(new Set(queriedClasses(secondPass.queries)).has("Lymph Node")).toBe(true);
-      await click(findConceptToggle(container, "staging"));
-      await waitFor(() => expect(cardTitles(container)).not.toContain("Lymph Node"));
+      expect(new Set(queriedClasses(secondPass.queries)).has("Zeta Concept")).toBe(true);
+      await click(findToggle(container, EXTRA_CONCEPTS));
+      await waitFor(() => expect(cardTitles(container)).not.toContain("Zeta Concept"));
       expect(secondPass.shouldContinue()).toBe(false);
       expect(passes.length).toBe(2);
       unmount();

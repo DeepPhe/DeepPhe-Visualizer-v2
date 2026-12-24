@@ -18,7 +18,7 @@ import {
   computeListRowLayout,
   computeSelectedChipsLayout,
   computeSelectedSectionLayout,
-  countRowsBelow,
+  countRowsInView,
   createCustomSortIndexMap,
   formatCountLabel,
   getSelectedRowsInPickOrder,
@@ -227,6 +227,7 @@ function HorizontalBarFilter({
   getPatientSummary,
   onOpenPatientDocumentView,
   barRegionScale = 1,
+  labelColumnMaxShare = undefined,
   density = "standard",
   className = "",
   sectionLabel = "",
@@ -499,6 +500,7 @@ function HorizontalBarFilter({
     maxCountLabelLength,
     hasHierarchyRows,
     rowCount: sortedData.length,
+    labelColumnMaxShare,
   });
   const viewportHeight = fillContainer
     ? undefined
@@ -621,15 +623,15 @@ function HorizontalBarFilter({
     shouldVirtualizeRows,
     verticalPaddingTop,
   ]);
-  const rowsBelowAt = (nextScrollTop) =>
-    countRowsBelow({
-      rowCount: listRows.length,
-      scrollTop: nextScrollTop,
-      listHeight: listViewportHeight,
-      rowHeight,
-      verticalPaddingTop,
-    });
-  const rowsBelowCount = hasRowsOutOfView ? rowsBelowAt(scrollTop) : 0;
+  // How many rows the list shows at a time. It does not depend on the scroll position.
+  const shownRowCount = hasRowsOutOfView
+    ? countRowsInView({
+        rowCount: listRows.length,
+        listHeight: listViewportHeight,
+        rowHeight,
+        verticalPaddingTop,
+      })
+    : listRows.length;
   // The row with the focus stays drawn when it is scrolled out of view. Removing it would drop the
   // focus, and the arrow keys and Tab would lose their place (WCAG 2.4.3).
   const [heldRowLabel, setHeldRowLabel] = useState(null);
@@ -751,7 +753,8 @@ function HorizontalBarFilter({
     }
   };
   const handleViewportScroll = (event) => {
-    if (!hasRowsOutOfView) {
+    // Only virtualized rows depend on the scroll position.
+    if (!shouldVirtualizeRows) {
       return;
     }
 
@@ -763,14 +766,9 @@ function HorizontalBarFilter({
     clearScrollFrame();
     scrollFrameRef.current = schedule(() => {
       scrollFrameRef.current = null;
-      setScrollTop((previousScrollTop) => {
-        // Without virtualized rows only the number of values out of view depends on the scroll
-        // position, so the chart is drawn again only when that number changes.
-        const isUnchanged = shouldVirtualizeRows
-          ? Math.abs(previousScrollTop - nextScrollTop) <= 1
-          : rowsBelowAt(previousScrollTop) === rowsBelowAt(nextScrollTop);
-        return isUnchanged ? previousScrollTop : nextScrollTop;
-      });
+      setScrollTop((previousScrollTop) =>
+        Math.abs(previousScrollTop - nextScrollTop) <= 1 ? previousScrollTop : nextScrollTop
+      );
     });
   };
 
@@ -2105,36 +2103,31 @@ function HorizontalBarFilter({
               color: "text.primary",
             }}
           >
-            {/* One line: how many values are out of view, then the total under the counts. */}
-            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, whiteSpace: "nowrap" }}>
+            {/* How many of the rows the list shows, then the total under the counts. The total goes to a
+                line of its own when a card is too narrow for both, so neither is cut off. */}
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1, whiteSpace: "nowrap" }}>
               {hasRowsOutOfView ? (
                 <Box
                   component="span"
-                  className="horizontal-bar-filter-more-cue"
+                  className="horizontal-bar-filter-rows-shown"
                   sx={{ position: "relative", color: "text.secondary" }}
                 >
-                  {rowsBelowCount > 0 ? (
-                    <>
-                      <span aria-hidden="true">{"\u2193 "}</span>
-                      {`${rowsBelowCount.toLocaleString()} more`}
-                      <Box component="span" sx={visuallyHiddenStyles}>
-                        {" below"}
-                      </Box>
-                    </>
-                  ) : (
-                    "End of list"
-                  )}
+                  <span aria-hidden="true">{"\u2195 "}</span>
+                  {`${shownRowCount.toLocaleString()} of ${listRows.length.toLocaleString()} rows`}
+                  <Box component="span" sx={visuallyHiddenStyles}>
+                    {" shown, scroll for the rest"}
+                  </Box>
                 </Box>
               ) : null}
               <Box component="span" sx={{ ml: "auto", fontWeight: 700 }}>
-                Total
-              </Box>
-              <Box
-                component="span"
-                className="horizontal-bar-filter-total-count"
-                sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
-              >
-                {totalLabel}
+                {"Total "}
+                <Box
+                  component="span"
+                  className="horizontal-bar-filter-total-count"
+                  sx={{ fontFamily: countFontFamily, fontVariantNumeric: "tabular-nums" }}
+                >
+                  {totalLabel}
+                </Box>
               </Box>
             </Box>
             {totalExplanation ? (
@@ -2164,8 +2157,8 @@ function HorizontalBarFilter({
               lineHeight={cardChipsLayout.lineHeight}
               maxHeight={cardChipsLayout.maxHeight}
               caption={hasHiddenChips ? `Selected (${stripRows.length}), scroll to see all` : "Selected"}
-              showCounts={false}
               fontSize={textFontSize}
+              countFontFamily={countFontFamily}
               accentColor={barActiveColor}
               focusColor={focusRing}
               onRemove={isInteractive ? handleStripChipRemove : undefined}
@@ -2271,6 +2264,8 @@ HorizontalBarFilter.propTypes = {
   getPatientSummary: PropTypes.func,
   onOpenPatientDocumentView: PropTypes.func,
   barRegionScale: PropTypes.number,
+  // The most of the label and bar room the labels may take (0 to 1).
+  labelColumnMaxShare: PropTypes.number,
   density: PropTypes.oneOf(["standard", "compact"]),
   className: PropTypes.string,
   // Section/group label used to disambiguate the chart's region landmark name.

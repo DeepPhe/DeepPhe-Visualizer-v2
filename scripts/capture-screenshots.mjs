@@ -865,14 +865,6 @@ async function captureStandaloneSeries(page) {
 // rather than clicking — the same approach as activateFilterSelection.
 async function selectFilterValue(page, filterName, value) {
   const card = filterCardLocator(page, filterName);
-  // Some cards start folded under their section's "More cards" button, which names them.
-  if ((await card.count()) === 0) {
-    const moreCards = page.getByRole("button", { name: /More cards/ }).filter({ hasText: filterName }).first();
-    if (await waitForLocator(moreCards, 5000)) {
-      await moreCards.click();
-      await sleep(600);
-    }
-  }
   if (!(await waitForLocator(card, 10000))) {
     throw new Error(`${filterName} filter card not found`);
   }

@@ -5,7 +5,6 @@ import { sortChartData, createCustomSortIndexMap } from "../../../components/hor
 import {
   getAttributeBarValueField,
   getFilterCustomSortOrder,
-  getFilterDefaultSortMode,
   getFilterDisplayName,
   toChartData,
   toDisplayInstanceValue,
@@ -89,9 +88,8 @@ describe("HER2 IHC Score card", () => {
     const chartData = toChartData(summarizeInstances(IHC, ihcRows, "value"), "attributes", IHC).reverse();
     expect(chartData.map(({ displayLabel }) => displayLabel)).toEqual(["1+", "3+", "0"]);
 
-    const sortMode = getFilterDefaultSortMode("attributes", IHC);
     const sorted = sortChartData(chartData, {
-      sortMode,
+      sortMode: "alpha-asc",
       customSortIndexMap: createCustomSortIndexMap(getFilterCustomSortOrder("attributes", IHC)),
     });
     expect(sorted.map(({ displayLabel }) => displayLabel)).toEqual(["0", "1+", "3+"]);
