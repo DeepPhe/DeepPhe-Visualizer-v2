@@ -77,6 +77,25 @@ describe("getSummary", () => {
     expect(instancesByClass["Grade@cancer"]).toEqual([{ level: "cancer", classUri: "Grade1", num_patients: 5 }]);
   });
 
+  it("leaves out the HER2 IHC Score class of an older API, and nothing else", async () => {
+    const her2Row = { level: "tumor", classUri: "HER2_sl_NeuStatus", value: "3+;positive", num_patients: 33 };
+    fetchAttributesSummary.mockResolvedValue({
+      classes: ["HER2 IHC Score", "HER2/Neu Status", "Test Results"],
+      instancesByClass: {
+        "HER2 IHC Score": [{ ...her2Row, value: "3+" }],
+        "HER2/Neu Status": [{ ...her2Row, value: "Positive" }],
+        "Test Results": [her2Row],
+      },
+    });
+    await expect(getSummary()).resolves.toEqual({
+      classes: ["HER2/Neu Status@tumor", "Test Results@tumor"],
+      instancesByClass: {
+        "HER2/Neu Status@tumor": [{ ...her2Row, value: "Positive" }],
+        "Test Results@tumor": [her2Row],
+      },
+    });
+  });
+
   it("leaves an API without levels as it was", async () => {
     const summary = {
       classes: ["Grade", "Empty"],
