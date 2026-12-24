@@ -49,7 +49,7 @@ const OUTCOME_PROGRESSOR_VALUE =
 const OUTCOME_COURSE_CARD = process.env.OUTCOME_COURSE_CARD || "Clinical Course of Disease";
 // The age band that, combined with the staging value, narrows the cohort far
 // enough for the conflicted patient to appear as a clickable patient dot.
-const EXERCISE_AGE_BAND = process.env.EXERCISE_AGE_BAND || "30-39";
+const EXERCISE_M_STAGE_VALUE = process.env.EXERCISE_M_STAGE_VALUE || "M0";
 
 // Feature-documentation capture set. `REQUIRED_SCREENSHOTS` back pages that
 // always show the image and must capture cleanly. `OPTIONAL_SCREENSHOTS` back
@@ -875,6 +875,19 @@ async function selectFilterValue(page, filterName, value) {
   const bar = card
     .locator(`.horizontal-bar-filter-row-overlay[role='button'][aria-label^="${value}:"]`)
     .first();
+  // A long card draws only the rows in view, so scroll its list until the value is there.
+  const list = card.locator(".horizontal-bar-filter-chart-viewport").first();
+  while ((await bar.count()) === 0) {
+    const hasMoved = await list
+      .evaluate((element) => {
+        const before = element.scrollTop;
+        element.scrollTop = before + element.clientHeight / 2;
+        return element.scrollTop > before;
+      })
+      .catch(() => false);
+    if (!hasMoved) break;
+    await sleep(150);
+  }
   if ((await bar.count()) === 0) {
     throw new Error(`Value "${value}" not found on the ${filterName} card`);
   }
@@ -1073,7 +1086,7 @@ async function captureGuidedExerciseSecondPatient(page) {
     run: async () => {
       await gotoRoute(page, "/");
       await selectFilterValue(page, "Stage", EXERCISE_STAGE_VALUE);
-      await selectFilterValue(page, "Age at Dx", EXERCISE_AGE_BAND);
+      await selectFilterValue(page, "M Stage", EXERCISE_M_STAGE_VALUE);
 
       // Only this patient's dot will do. Dots are drawn per filter value from
       // that value's own patient list, so the page is full of dots belonging to
@@ -1086,7 +1099,7 @@ async function captureGuidedExerciseSecondPatient(page) {
       if (!(await waitForLocator(dot, 15000))) {
         throw new Error(
           `No patient dot for ${EXERCISE_CONFLICTED_PATIENT_ID} under ` +
-            `${EXERCISE_STAGE_VALUE} + ${EXERCISE_AGE_BAND}`
+            `${EXERCISE_STAGE_VALUE} + ${EXERCISE_M_STAGE_VALUE}`
         );
       }
 

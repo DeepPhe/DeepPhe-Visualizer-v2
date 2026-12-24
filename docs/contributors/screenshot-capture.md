@@ -43,7 +43,7 @@ The [Stage IV metastatic evidence workflow](../guided-workflows/validate-stage-i
 - `EXERCISE_CORROBORATED_PATIENT_ID` — the patient with a metastatic second cancer confirmed by a later pathology report (default `fake_patient125`).
 - `EXERCISE_CONFLICTED_PATIENT_ID` — the patient whose TNM value disagrees with their stage, and whose radiology report both asserts and negates metastatic disease (default `fake_patient460`).
 - `EXERCISE_STAGE_VALUE` — the Stage card value the exercise filters on (default `Stage IV`).
-- `EXERCISE_AGE_BAND` — the Age at Dx band that, combined with the stage value, narrows the cohort far enough for the conflicted patient to render as a clickable [patient dot](../cohort-explorer/patient-dots.md) (default `30-39`).
+- `EXERCISE_M_STAGE_VALUE` — the M Stage (Cancer) value that, combined with the stage value, narrows the cohort far enough for the conflicted patient to render as a clickable [patient dot](../cohort-explorer/patient-dots.md) (default `M0`).
 
 If you change any of these, re-read the exercise page: it quotes cohort counts and findings that come from these specific records.
 
