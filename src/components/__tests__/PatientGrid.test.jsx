@@ -97,6 +97,35 @@ describe("PatientGrid accessibility", () => {
     unmount();
   });
 
+  it("names the column width buttons in a tooltip", async () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    click(container.querySelector('button[aria-haspopup="dialog"]'));
+    const wider = document.querySelector('button[aria-label="Wider Patient ID column"]');
+    act(() => wider.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Wider Patient ID column")
+    );
+    unmount();
+  });
+
+  it("names the row chevron in a tooltip, and a click on it toggles the row only once", async () => {
+    const { container, unmount } = renderComponent(
+      <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
+    );
+    const chevron = container.querySelector('button[aria-label="Expand row details"]');
+    act(() => chevron.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    await waitFor(() =>
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Expand row details")
+    );
+    // If the row's own click ran too, the row would close again.
+    click(chevron);
+    expect(chevron.getAttribute("aria-label")).toBe("Collapse row details");
+    expect(document.querySelector('[role="tooltip"]').textContent).toBe("Collapse row details");
+    unmount();
+  });
+
   it("gives the resize handles a real upper limit", () => {
     const { container, unmount } = renderComponent(
       <PatientGrid embedded data={[baseRow]} totalCohortCount={1} cohortSize={1} />
