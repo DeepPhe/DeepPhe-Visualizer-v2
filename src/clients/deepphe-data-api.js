@@ -276,11 +276,13 @@ const requestFromOpenApi = async (openApiSpec, path, method, options = {}) => {
         ? payload
         : payload?.message || payload?.detail || payload?.error || "";
     endSpan(span, "error", { httpStatus: response.status, errorMessage: payloadMessage });
-    throw new Error(
+    const error = new Error(
       `DeepPhe API request failed: ${normalizedMethod} ${url} -> ${
         payloadMessage || `${response.status} ${response.statusText}`
       }`
     );
+    error.status = response.status;
+    throw error;
   }
 
   endSpan(span, "ok", { httpStatus: response.status });

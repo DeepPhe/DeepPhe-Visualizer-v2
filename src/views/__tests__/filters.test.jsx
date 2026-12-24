@@ -1442,6 +1442,12 @@ describe("FiltersView", () => {
     unmount();
   }, 20000);
 
+  it("says so when the patients without a value could not be counted", async () => {
+    const { container, unmount } = renderComponent(<FiltersView />);
+    await waitFor(() => expect(container.textContent).toContain('the cards have no "Not documented" row'));
+    unmount();
+  }, 20000);
+
   it("ends a card with its Not documented row, and filters by it with noneOf", async () => {
     // Only the question about patients without a value is answered; other batches fail as above.
     fetchDeepPheFilterCountBatch.mockImplementation(async (queries) => {

@@ -72,6 +72,7 @@ import CancerSourceToggle from "./filters/CancerSourceToggle";
 import { selectCancerSourceRows } from "./filters/mergedCards";
 import { withNotDocumentedRow } from "./filters/notDocumented";
 import { isNotDocumentedValue } from "../constants/notDocumented";
+import { NOT_DOCUMENTED_FAILED_MESSAGE } from "../constants/uiExplanations";
 import FilterSectionHeader from "./filters/FilterSectionHeader";
 import {
   buildCollapsibleSections,
@@ -491,10 +492,11 @@ function FiltersViewContent() {
     conceptData: useBatchDataLoader(getConceptsSummaryForFilters, "Concepts"),
   };
   const { omopData, attributeData, conceptData, mergedSourcesByCardKey, mergePlan } = useMergedFilterCards(loadedData);
-  const { countBySources: notDocumentedCounts, isPending: isNotDocumentedPending } = useNotDocumentedCounts(
-    loadedData,
-    mergePlan
-  );
+  const {
+    countBySources: notDocumentedCounts,
+    isPending: isNotDocumentedPending,
+    hasFailed: hasNotDocumentedFailed,
+  } = useNotDocumentedCounts(loadedData, mergePlan);
   // Dataset-wide total patient count, resolved once as the distinct union of
   // patient IDs across every OMOP class. The bar summaries are intentionally
   // loaded without patient IDs (for speed), so this is a dedicated one-shot
@@ -4414,6 +4416,7 @@ function FiltersViewContent() {
             {rootError ? <Alert severity="error">{rootError}</Alert> : null}
             {attributeRootError ? <Alert severity="error">{attributeRootError}</Alert> : null}
             {conceptRootError ? <Alert severity="error">{conceptRootError}</Alert> : null}
+            {hasNotDocumentedFailed ? <Alert severity="warning">{NOT_DOCUMENTED_FAILED_MESSAGE}</Alert> : null}
 
             {isExampleCardOpen && hasRevealedFilterSections ? (
               <ExampleCard id={EXAMPLE_CARD_ID} onClose={closeExampleCard} fontScale={fontScale} />
