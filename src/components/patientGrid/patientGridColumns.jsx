@@ -118,30 +118,34 @@ export function createColumns({ onToggleRow }) {
           return null;
         }
 
+        const actionLabel = row.getIsExpanded() ? "Collapse row details" : "Expand row details";
         return (
-          <IconButton
-            size="small"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleRow(row.id);
-            }}
-            aria-label={row.getIsExpanded() ? "Collapse row details" : "Expand row details"}
-            sx={{
-              p: 0.25,
-              "&:focus-visible": {
-                outline: (theme) => `2px solid ${theme.palette.primary.main}`,
-                outlineOffset: 2,
-              },
-            }}
-          >
-            <ChevronRightIcon
-              fontSize="small"
-              sx={{
-                transform: row.getIsExpanded() ? "rotate(90deg)" : "rotate(0deg)",
-                transition: "transform 0.18s ease",
+          // To the right: above or below, it would cover the next row's chevron.
+          <Tooltip title={actionLabel} placement="right">
+            <IconButton
+              size="small"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleRow(row.id);
               }}
-            />
-          </IconButton>
+              aria-label={actionLabel}
+              sx={{
+                p: 0.25,
+                "&:focus-visible": {
+                  outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+                  outlineOffset: 2,
+                },
+              }}
+            >
+              <ChevronRightIcon
+                fontSize="small"
+                sx={{
+                  transform: row.getIsExpanded() ? "rotate(90deg)" : "rotate(0deg)",
+                  transition: "transform 0.18s ease",
+                }}
+              />
+            </IconButton>
+          </Tooltip>
         );
       },
     },

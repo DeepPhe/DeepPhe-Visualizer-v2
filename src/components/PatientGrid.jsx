@@ -459,20 +459,20 @@ function PatientGrid({
                 {/* Resizing without dragging (WCAG 2.5.7). */}
                 {column.getCanResize() && column.getIsVisible() ? (
                   <>
-                    <IconButton
-                      size="small"
-                      aria-label={`Narrower ${label} column`}
-                      onClick={() => resizeColumn(column, -COLUMN_BUTTON_STEP_PX)}
-                    >
-                      <RemoveIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      aria-label={`Wider ${label} column`}
-                      onClick={() => resizeColumn(column, COLUMN_BUTTON_STEP_PX)}
-                    >
-                      <AddIcon fontSize="small" />
-                    </IconButton>
+                    {[
+                      { name: `Narrower ${label} column`, step: -COLUMN_BUTTON_STEP_PX, Icon: RemoveIcon },
+                      { name: `Wider ${label} column`, step: COLUMN_BUTTON_STEP_PX, Icon: AddIcon },
+                    ].map(({ name, step, Icon }) => (
+                      <Tooltip key={name} title={name}>
+                        <IconButton
+                          size="small"
+                          aria-label={name}
+                          onClick={() => resizeColumn(column, step)}
+                        >
+                          <Icon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    ))}
                   </>
                 ) : null}
               </Box>
