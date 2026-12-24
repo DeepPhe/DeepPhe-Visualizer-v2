@@ -37,7 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     of the key says how many documents are hidden
   - The title, the key and the controls fit on one line at 1440 pixels. In a narrower window the key
     gets shorter before it moves to its own line (#90)
-  - A symbol in the key explains, in a tooltip, that stacked markers are separate documents (#90)
+  - A symbol in the key explains, in a tooltip, that stacked markers are separate documents (#90).
+    It is also a button that collapses the stacks: documents of one type and episode that overlap
+    become one marker with their number, and the rows get shorter. Click that marker to list its
+    documents and open one (#43)
   - Rows are only as tall as their own stacks. Documents of different types on one date used to make
     every row taller
   - The date range line under the chart is gone; the date axes already show the range (#65)

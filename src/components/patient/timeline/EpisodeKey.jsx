@@ -6,6 +6,8 @@ import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined
 import EpisodeMarkerIcon from "./EpisodeMarker";
 import { KEY_SIZE } from "../../../hooks/useTimelineKeyFit";
 import {
+  COLLAPSE_STACKS_EXPLANATION,
+  COLLAPSE_STACKS_LABEL,
   describeHiddenDocuments,
   describeHiddenDocumentsShort,
   EPISODE_EMPTY_EXPLANATION,
@@ -13,6 +15,7 @@ import {
   EPISODE_KEY_LABEL,
   EPISODE_KEY_SHORT_LABEL,
   EPISODE_SHOW_EXPLANATION,
+  EXPAND_STACKS_EXPLANATION,
   STACKED_DOCUMENTS_EXPLANATION,
   STACKED_DOCUMENTS_KEY_LABEL,
 } from "../../../constants/uiExplanations";
@@ -111,7 +114,7 @@ EpisodeKeyLabel.propTypes = {
 /** Two outlined dots, one above the other. Not filled, so they don't suggest an episode. */
 function StackedDocumentsIcon({ color }) {
   return (
-    <svg width={12} height={20} viewBox="0 0 12 20" aria-hidden="true" focusable="false">
+    <svg width={18} height={20} viewBox="-3 0 18 20" aria-hidden="true" focusable="false">
       <circle cx={6} cy={5} r={3.75} fill="none" stroke={color} strokeWidth={1.5} />
       <circle cx={6} cy={15} r={3.75} fill="none" stroke={color} strokeWidth={1.5} />
     </svg>
@@ -119,6 +122,21 @@ function StackedDocumentsIcon({ color }) {
 }
 
 StackedDocumentsIcon.propTypes = { color: PropTypes.string.isRequired };
+
+/** One outlined dot with "n" on it, where a collapsed stack has its number of documents. As wide
+ *  as StackedDocumentsIcon, so pressing the button moves nothing. */
+function CollapsedStackIcon({ color }) {
+  return (
+    <svg width={18} height={20} viewBox="0 0 18 20" aria-hidden="true" focusable="false">
+      <circle cx={9} cy={10} r={7.75} fill="none" stroke={color} strokeWidth={1.5} />
+      <text x={9} y={13} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={color}>
+        n
+      </text>
+    </svg>
+  );
+}
+
+CollapsedStackIcon.propTypes = { color: PropTypes.string.isRequired };
 
 const ITEM_SX = { gap: 0.375, minHeight: 24, px: 0.25, borderRadius: 0.75, flexShrink: 0 };
 
@@ -203,6 +221,82 @@ function EpisodeKeyItem({ episode, size, isHidden, onToggle, strokeColor, emptyC
   );
 }
 
+/**
+ * What a stack of markers means and, when the patient has a stack that can be collapsed, the
+ * button that collapses them all and expands them again. Its symbol shows the current state.
+ */
+function StackKeyItem({ size, isCollapsed, onToggle, color }) {
+  const isButton = Boolean(onToggle);
+  const explanation = !isButton
+    ? STACKED_DOCUMENTS_EXPLANATION
+    : isCollapsed
+      ? EXPAND_STACKS_EXPLANATION
+      : COLLAPSE_STACKS_EXPLANATION;
+  const label = isButton ? COLLAPSE_STACKS_LABEL : STACKED_DOCUMENTS_KEY_LABEL;
+  const content = (
+    <>
+      {isButton && isCollapsed ? (
+        <CollapsedStackIcon color={color} />
+      ) : (
+        <StackedDocumentsIcon color={color} />
+      )}
+      {size === KEY_SIZE.FULL ? (
+        <Typography component="span" variant="caption" sx={{ color, whiteSpace: "nowrap" }}>
+          {label}
+        </Typography>
+      ) : null}
+    </>
+  );
+  const sx = {
+    ...ITEM_SX,
+    justifyContent: "center",
+    "&:focus-visible": { outline: focusRing },
+  };
+
+  return (
+    <Tooltip title={explanation} placement="top" describeChild={isButton}>
+      {isButton ? (
+        <ButtonBase
+          onClick={onToggle}
+          aria-pressed={isCollapsed}
+          aria-label={label}
+          data-testid="document-timeline-stack-toggle"
+          sx={{
+            ...sx,
+            minWidth: 26,
+            // The border says it is a button; the other symbols have a name beside them.
+            border: 1,
+            borderColor: color,
+            bgcolor: isCollapsed ? "action.selected" : "transparent",
+            "&:hover": { bgcolor: "action.hover" },
+          }}
+        >
+          {content}
+        </ButtonBase>
+      ) : (
+        <Stack
+          direction="row"
+          alignItems="center"
+          tabIndex={0}
+          role="note"
+          aria-label={explanation}
+          data-testid="document-timeline-stack-key"
+          sx={{ ...sx, minWidth: 24, cursor: "help" }}
+        >
+          {content}
+        </Stack>
+      )}
+    </Tooltip>
+  );
+}
+
+StackKeyItem.propTypes = {
+  size: PropTypes.string.isRequired,
+  isCollapsed: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func,
+  color: PropTypes.string.isRequired,
+};
+
 const episodeShape = PropTypes.shape({
   key: PropTypes.string.isRequired,
   label: PropTypes.string.isRequired,
@@ -222,7 +316,8 @@ EpisodeKeyItem.propTypes = {
 /**
  * The document timeline's key: each episode's marker, which is also the button that hides or shows
  * that episode's documents, and what a stack of markers means. `size` (KEY_SIZE) shortens its
- * words, never its episodes or their counts. `labelAlign` is the side of its space the label keeps
+ * words, never its episodes or their counts. Without `onToggleStacks`, the symbol for stacks only
+ * explains them. `labelAlign` is the side of its space the label keeps
  * to: "end", next to the episodes, or "start", under the title.
  */
 export default function EpisodeKey({
@@ -234,6 +329,8 @@ export default function EpisodeKey({
   size = KEY_SIZE.FULL,
   labelAlign = "end",
   hasStacks = false,
+  areStacksCollapsed = false,
+  onToggleStacks = undefined,
   strokeColor,
   textColor,
 }) {
@@ -267,30 +364,12 @@ export default function EpisodeKey({
         />
       ))}
       {hasStacks ? (
-        <Tooltip title={STACKED_DOCUMENTS_EXPLANATION} placement="top">
-          <Stack
-            direction="row"
-            alignItems="center"
-            tabIndex={0}
-            role="note"
-            aria-label={STACKED_DOCUMENTS_EXPLANATION}
-            data-testid="document-timeline-stack-key"
-            sx={{
-              ...ITEM_SX,
-              minWidth: 24,
-              justifyContent: "center",
-              cursor: "help",
-              "&:focus-visible": { outline: focusRing },
-            }}
-          >
-            <StackedDocumentsIcon color={textColor} />
-            {size === KEY_SIZE.FULL ? (
-              <Typography variant="caption" color="text.secondary">
-                {STACKED_DOCUMENTS_KEY_LABEL}
-              </Typography>
-            ) : null}
-          </Stack>
-        </Tooltip>
+        <StackKeyItem
+          size={size}
+          isCollapsed={areStacksCollapsed}
+          onToggle={onToggleStacks}
+          color={textColor}
+        />
       ) : null}
     </Stack>
   );
@@ -305,6 +384,8 @@ EpisodeKey.propTypes = {
   size: PropTypes.oneOf(Object.values(KEY_SIZE)),
   labelAlign: PropTypes.oneOf(["start", "end"]),
   hasStacks: PropTypes.bool,
+  areStacksCollapsed: PropTypes.bool,
+  onToggleStacks: PropTypes.func,
   strokeColor: PropTypes.string.isRequired,
   textColor: PropTypes.string.isRequired,
 };

@@ -1,7 +1,10 @@
 import {
   buildTimelineChartModel,
+  collapseStacks,
+  resolveCollapsedX,
   resolveTimelineDateDomain,
   stackOverlappingPoints,
+  stackPointsByLane,
 } from "../timelineChartLayout";
 
 function timelineData(dates) {
@@ -131,6 +134,135 @@ describe("stacked lanes in the chart model", () => {
     ]);
     expect(m.rows.map((r) => r.height)).toEqual([m.dimensions.rowHeight, m.dimensions.rowHeight]);
     expect(m.points.every((point) => point.stackCount === 1)).toBe(true);
+  });
+});
+
+describe("collapsed stacks (#43)", () => {
+  const opts = { minDistance: 10 };
+  const pt = (id, x, { type = "Note", episodeLabel = "Treatment", dateObject = new Date(2020, 0, 1) } = {}) => ({
+    id,
+    x,
+    type,
+    episodeLabel,
+    dateObject,
+  });
+  const ids = (markers) =>
+    markers.map((marker) => (marker.documents || [marker]).map(({ id }) => id).join("+")).sort();
+
+  it("joins documents of one type and episode that overlap, in date order", () => {
+    const [marker, ...others] = collapseStacks([pt("c", 14), pt("a", 0), pt("b", 8)], opts);
+    expect(others).toEqual([]);
+    expect(marker.documents.map(({ id }) => id)).toEqual(["a", "b", "c"]);
+    expect(marker).toMatchObject({ id: "a", firstX: 0, lastX: 14, x: 7 });
+  });
+
+  it("keeps episodes, types and undated documents apart, and single documents as they are", () => {
+    const alone = pt("alone", 50);
+    const markers = collapseStacks(
+      [
+        pt("a", 0),
+        pt("b", 1, { episodeLabel: "Diagnostic" }),
+        pt("c", 2),
+        pt("d", 2, { type: "Report" }),
+        pt("e", 2, { dateObject: null }),
+        alone,
+      ],
+      opts
+    );
+    expect(ids(markers)).toEqual(["a+c", "alone", "b", "d", "e"]);
+    expect(markers).toContain(alone);
+  });
+
+  it("splits them again at a zoom where they no longer overlap", () => {
+    const points = [pt("a", 0), pt("b", 3), pt("c", 9)];
+    expect(ids(collapseStacks(points, { ...opts, getX: ({ x }) => x * 2 }))).toEqual(["a+b", "c"]);
+    expect(ids(collapseStacks(points, { ...opts, getX: ({ x }) => x * 4 }))).toEqual(["a", "b", "c"]);
+  });
+
+  it("makes several markers of a long run, so that one doesn't stand for years", () => {
+    const points = Array.from({ length: 100 }, (_, index) => pt(`d${index}`, index * 5));
+    const markers = collapseStacks(points, opts);
+    expect(markers.reduce((sum, { documents }) => sum + documents.length, 0)).toBe(100);
+    expect(markers).toHaveLength(12);
+    markers.forEach(({ firstX, lastX }) => expect(lastX - firstX).toBeLessThan(80));
+  });
+
+  it("draws a marker at the edge while only some of its documents are in view", () => {
+    const at = (shift) =>
+      resolveCollapsedX(
+        { x: 20, firstX: 0, lastX: 40 },
+        { toScreenX: (x) => x + shift, viewStart: 100, viewEnd: 200 }
+      );
+    expect(at(120)).toBe(140);
+    expect(at(70)).toBe(100);
+    expect(at(190)).toBe(200);
+    // None of them in view: neither is the marker.
+    expect(at(0)).toBe(40);
+  });
+
+  it("only needs a lane as tall as its episodes", () => {
+    const reportData = ["01", "02", "03", "04"].map((day) => ({
+      id: day,
+      type: "Note",
+      date: `2020-01-${day}`,
+      episode: "Treatment",
+    }));
+    reportData.push({ id: "z", type: "Note", date: "2024-01-01", episode: "Treatment" });
+    const height = (reports, areStacksCollapsed) =>
+      buildTimelineChartModel({ reportData: reports }, { areStacksCollapsed }).rows[0].height;
+    const { rowHeight, stackSpacing } = buildTimelineChartModel({ reportData }).dimensions;
+
+    expect(height(reportData, false)).toBe(rowHeight + 3 * stackSpacing);
+    expect(height(reportData, true)).toBe(rowHeight);
+    const mixed = [...reportData, { ...reportData[0], id: "x", episode: "Diagnostic" }];
+    expect(height(mixed, true)).toBeGreaterThan(rowHeight);
+    expect(height(mixed, true)).toBeLessThan(height(mixed, false));
+  });
+
+  it("counts every document once, and fits its lane, at any zoom and position", () => {
+    let seed = 43;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let round = 0; round < 60; round += 1) {
+      const count = 2 + Math.floor(random() * 60);
+      const reportData = Array.from({ length: count }, (_, index) => ({
+        id: `d${index}`,
+        type: "Note",
+        date: new Date(2020, 0, 1 + Math.floor(random() ** 2 * 900)).toISOString().slice(0, 10),
+        episode: ["Treatment", "Diagnostic", "Unknown"][Math.floor(random() * 3)],
+      }));
+      const { points, rows, dimensions } = buildTimelineChartModel(
+        { reportData },
+        { areStacksCollapsed: true }
+      );
+      const { plotLeft, plotWidth, stackMinDistance: minDistance } = dimensions;
+      const slots = (rows[0].height - dimensions.rowHeight) / dimensions.stackSpacing + 1;
+      for (let zoom = 1; zoom <= 16; zoom *= 1.3) {
+        const start = random() * plotWidth * (zoom - 1);
+        const toScreenX = (x) => plotLeft + zoom * (x - plotLeft) - start;
+        const markers = collapseStacks(points, { getX: ({ x }) => zoom * x, minDistance }).map(
+          (marker) => ({
+            ...marker,
+            screenX: marker.documents
+              ? resolveCollapsedX(marker, {
+                  toScreenX,
+                  viewStart: plotLeft,
+                  viewEnd: plotLeft + plotWidth,
+                })
+              : toScreenX(marker.x),
+          })
+        );
+        const documentIds = markers.flatMap(({ documents, id }) =>
+          documents ? documents.map((document) => document.id) : [id]
+        );
+        expect(documentIds).toHaveLength(points.length);
+        expect(new Set(documentIds).size).toBe(points.length);
+        const stacked = stackPointsByLane(markers, { getX: ({ screenX }) => screenX, minDistance });
+        expect(Math.max(...stacked.map(({ stackCount }) => stackCount))).toBeLessThanOrEqual(slots);
+      }
+    }
   });
 });
 

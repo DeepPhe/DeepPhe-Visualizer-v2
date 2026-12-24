@@ -1,4 +1,12 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import PropTypes from "prop-types";
 import {
   Box,
@@ -18,6 +26,8 @@ import { useTheme } from "@mui/material/styles";
 import {
   buildDocumentOverviewRows,
   buildTimelineChartModel,
+  collapseStacks,
+  resolveCollapsedX,
   resolveResponsiveTickCount,
   resolveTicks,
   resolveTimelineDateDomain,
@@ -48,10 +58,13 @@ import {
   TIMELINE_HEADER_WRAP_SX,
 } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
+import DocumentStackMenu from "./timeline/DocumentStackMenu";
 import EpisodeKey, { HiddenDocumentsNote } from "./timeline/EpisodeKey";
 import EpisodeMarkerIcon, {
+  COLLAPSED_STACK_RADIUS,
   EPISODE_MARKER_RADIUS,
   EPISODE_MARKER_REACH,
+  getEpisodeCountOffset,
   getEpisodeMarkerPath,
 } from "./timeline/EpisodeMarker";
 import TimelineAxis from "./timeline/TimelineAxis";
@@ -65,6 +78,8 @@ import {
   SHOW_DOCUMENT_RINGS,
   RESET_SELECTION_EXPLANATION,
   RESET_SELECTION_NOTHING_SELECTED,
+  STACKS_COLLAPSED_STATUS,
+  STACKS_EXPANDED_STATUS,
 } from "../../constants/uiExplanations";
 
 export { resolveResponsiveTickCount };
@@ -97,6 +112,8 @@ const OVERVIEW_STRIP_LABELS = {
   end: "End of document timeline date range",
 };
 
+const NO_STACK = { open: false, documents: [], position: null };
+
 const visuallyHiddenSx = {
   position: "absolute",
   width: "1px",
@@ -119,6 +136,9 @@ export function getTimelineSvgColors(theme) {
   const episodeOverrides = tuning.episodeColors || {};
   // An episode's marker color: the theme's tone for that episode, if it sets one.
   const episodeColor = (label, fallback) => episodeOverrides[label] || fallback;
+  // For the number on a collapsed stack. Pure black, because no softer dark reads on every tone.
+  const episodeTextColor = (markerColor) =>
+    getReadableTextColor(markerColor, { darkText: "#000000" });
   // The background's own color: a thin gap around each marker, so stacked ones stay apart and the
   // episode color fills the whole shape.
   const pointStrokeColor =
@@ -137,6 +157,7 @@ export function getTimelineSvgColors(theme) {
     docCountBadgeBackground,
     docCountBadgeText,
     episodeColor,
+    episodeTextColor,
     eventRelatedStrokeColor,
     pointStrokeColor,
     selectedMarkerColor,
@@ -166,6 +187,7 @@ function computeChartLayout({ width }) {
   const pointRadius = compact ? 7.5 : EPISODE_MARKER_RADIUS;
   // The widest marker, tip to tip.
   const pointExtent = 2 * EPISODE_MARKER_REACH * pointRadius;
+  const stackRadius = compact ? 9.5 : COLLAPSED_STACK_RADIUS;
 
   const dimensions = {
     // Keep the viewBox at the rendered width so preserveAspectRatio never
@@ -180,6 +202,7 @@ function computeChartLayout({ width }) {
     stackSpacing: Math.round(pointExtent),
     // Two markers closer than this (the widest marker plus a small gap) stack.
     stackMinDistance: Math.ceil(pointExtent) + 1,
+    collapsedStackSpacing: Math.round(2 * EPISODE_MARKER_REACH * stackRadius),
   };
   const plotWidth = dimensions.svgWidth - plotLeft - plotRight;
   const maxTickCount = compact ? 4 : 7;
@@ -192,6 +215,8 @@ function computeChartLayout({ width }) {
     tickLabelOffset,
     tickCount: resolveResponsiveTickCount(plotWidth, maxTickCount),
     pointRadius,
+    stackRadius,
+    stackFont: compact ? 12 : 11,
     selectedRadius: compact ? 8.75 : 7.5,
     selectedRingRadius: compact ? 14.5 : 12.5,
     eventRelatedRingRadius: compact ? 12.5 : 11,
@@ -211,6 +236,28 @@ function getPointAriaLabel(point, { isRelevant = false } = {}) {
     `Date ${point.dateLabel}`,
     ...states,
   ].join(". ");
+}
+
+function getStackAriaLabel({ documents }, { selectedDocumentId = "", relevantCount = 0 } = {}) {
+  const [first] = documents;
+  const last = documents[documents.length - 1];
+  const openDocument = documents.find((document) => document.id === selectedDocumentId);
+
+  return [
+    `${documents.length} documents`,
+    `Type ${first.type}`,
+    `Episode ${first.episodeLabel}`,
+    first.dateLabel === last.dateLabel
+      ? `Date ${first.dateLabel}`
+      : `Dates ${first.dateLabel} to ${last.dateLabel}`,
+    openDocument ? `Includes the open document, ${openDocument.name}` : "",
+    relevantCount > 0
+      ? `Includes ${relevantCount} relevant document${relevantCount === 1 ? "" : "s"}`
+      : "",
+    "Select to list them",
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
 function formatEpisodeDocumentOption(point) {
@@ -398,6 +445,10 @@ export default function PatientDocumentsCard({
   const selectedMarkerColor = timelineColors.selectedMarkerColor;
   const [hiddenEpisodes, setHiddenEpisodes] = useState(() => new Set());
   const [episodeSelections, setEpisodeSelections] = useState({});
+  const [areStacksCollapsed, setAreStacksCollapsed] = useState(false);
+  const [stackStatus, setStackStatus] = useState("");
+  // The collapsed stack whose documents are listed. Its content stays while the menu fades out.
+  const [stackMenu, setStackMenu] = useState(NO_STACK);
   const svgRef = useRef(null);
   // Rendered width of the chart container, tracked so labels and ticks can
   // respond without coupling the chart to an arbitrary panel height.
@@ -482,6 +533,9 @@ export default function PatientDocumentsCard({
   useEffect(() => {
     setHiddenEpisodes(new Set());
     setEpisodeSelections({});
+    setAreStacksCollapsed(false);
+    setStackStatus("");
+    setStackMenu(NO_STACK);
   }, [timelineSignature]);
 
   // Horizontal (time-axis) zoom and pan. Under a TimelineLinkProvider this is
@@ -529,8 +583,9 @@ export default function PatientDocumentsCard({
       buildTimelineChartModel(timelineData || {}, {
         ...layoutDimensions,
         dateDomain: sharedDateDomain,
+        areStacksCollapsed,
       }),
-    [timelineData, layoutDimensions, sharedDateDomain]
+    [timelineData, layoutDimensions, sharedDateDomain, areStacksCollapsed]
   );
   const { dateDomain } = chartModel;
 
@@ -545,6 +600,18 @@ export default function PatientDocumentsCard({
     () => chartModel.points.some((point) => point.stackCount > 1),
     [chartModel.points]
   );
+  // Documents of different episodes keep their own markers, so a stack may have nothing to collapse.
+  const canCollapseStacks = useMemo(
+    () =>
+      collapseStacks(chartModel.points, { minDistance: chartModel.dimensions.stackMinDistance })
+        .length < chartModel.points.length,
+    [chartModel.points, chartModel.dimensions.stackMinDistance]
+  );
+
+  const handleToggleStacks = () => {
+    setAreStacksCollapsed(!areStacksCollapsed);
+    setStackStatus(areStacksCollapsed ? STACKS_EXPANDED_STATUS : STACKS_COLLAPSED_STATUS);
+  };
 
   const handleToggleEpisode = useCallback((episodeLabel) => {
     setHiddenEpisodes((previousSet) => {
@@ -643,14 +710,28 @@ export default function PatientDocumentsCard({
     [plotLeft, plotWidth, viewport.zoom, viewport.panRatio]
   );
 
-  // Dots that overlap on screen at the current zoom stack within their lane. The
-  // lane heights already hold the deepest stack (at zoom 1).
+  // Dots that overlap on screen at the current zoom stack within their lane, or, collapsed, become
+  // one marker for each episode. The lane heights already hold the deepest stack at any zoom.
   const visiblePoints = useMemo(() => {
-    const stacked = stackPointsByLane(shownPoints, {
-      getX: (point) => transformX(point.x),
-      minDistance: dimensions.stackMinDistance,
-      spacing: dimensions.stackSpacing,
-    });
+    const markers = areStacksCollapsed
+      ? collapseStacks(shownPoints, {
+          // Not transformX: panning must not change which documents a marker stands for.
+          getX: (point) => viewport.zoom * point.x,
+          minDistance: dimensions.stackMinDistance,
+        })
+      : shownPoints;
+    const view = { toScreenX: transformX, viewStart: plotLeft, viewEnd: plotLeft + plotWidth };
+    const stacked = stackPointsByLane(
+      markers.map((marker) => ({
+        ...marker,
+        screenX: marker.documents ? resolveCollapsedX(marker, view) : transformX(marker.x),
+      })),
+      {
+        getX: (marker) => marker.screenX,
+        minDistance: dimensions.stackMinDistance,
+        spacing: areStacksCollapsed ? dimensions.collapsedStackSpacing : dimensions.stackSpacing,
+      }
+    );
     // Tab order follows the date; dots tied on date go top to bottom.
     const order = new Map(stacked.map((point, index) => [point.id, index]));
     return [...stacked].sort((left, right) => {
@@ -664,7 +745,28 @@ export default function PatientDocumentsCard({
       }
       return order.get(left.id) - order.get(right.id);
     });
-  }, [shownPoints, transformX, dimensions.stackMinDistance, dimensions.stackSpacing]);
+  }, [shownPoints, areStacksCollapsed, viewport.zoom, transformX, plotLeft, plotWidth, dimensions]);
+
+  // Zooming can collapse the marker that has the keyboard focus into another one. The focus then
+  // moves to the marker that holds its document, rather than to the top of the page.
+  const focusedDocumentRef = useRef("");
+  const findMarkerNode = useCallback(
+    (id) =>
+      [...(svgRef.current?.querySelectorAll(".patient-timeline-point") || [])].find(
+        (node) => node.dataset.documentId === id
+      ),
+    []
+  );
+  useLayoutEffect(() => {
+    const documentId = focusedDocumentRef.current;
+    if (!documentId || document.activeElement !== document.body) {
+      return;
+    }
+    const marker = visiblePoints.find((point) =>
+      (point.documents || [point]).some(({ id }) => id === documentId)
+    );
+    findMarkerNode(marker?.id)?.focus({ preventScroll: true });
+  }, [visiblePoints, findMarkerNode]);
 
   // The detail axis covers exactly the visible window, so its first and last
   // labels are the selection's edges.
@@ -692,11 +794,27 @@ export default function PatientDocumentsCard({
       plotGeometryFromSvg(svgRef.current, clientX, { plotLeft, plotWidth }),
   });
 
-  const handleSelectPoint = (documentId) => {
+  const openStackMenu = (documents, markerNode) => {
+    // A mouse click can leave the focus elsewhere; the menu gives it back to where it was.
+    markerNode.focus({ preventScroll: true });
+    const rect = markerNode.getBoundingClientRect();
+    setStackMenu({
+      open: true,
+      documents,
+      position: { top: Math.round(rect.bottom), left: Math.round(rect.left) },
+    });
+  };
+  const closeStackMenu = () => setStackMenu((previous) => ({ ...previous, open: false }));
+
+  const handleActivateMarker = ({ id, documents }, markerNode) => {
     if (consumeDragClick()) {
       return;
     }
-    onSelectDocument?.(documentId);
+    if (documents) {
+      openStackMenu(documents, markerNode || findMarkerNode(id));
+    } else {
+      onSelectDocument?.(id);
+    }
   };
 
   // Zoom/pan controls live in the card header, on the same line as the title.
@@ -738,6 +856,7 @@ export default function PatientDocumentsCard({
     JSON.stringify([
       showZoomControls,
       hasStacks,
+      canCollapseStacks,
       chartModel.totalReports,
       chartModel.episodes.map(({ label, count }) => [label, count]),
     ])
@@ -769,6 +888,8 @@ export default function PatientDocumentsCard({
         size={keySize}
         labelAlign={isKeyBelow ? "start" : "end"}
         hasStacks={hasStacks}
+        areStacksCollapsed={areStacksCollapsed}
+        onToggleStacks={canCollapseStacks ? handleToggleStacks : undefined}
         strokeColor={timelineColors.pointStrokeColor}
         textColor={timelineColors.textColor}
       />
@@ -895,6 +1016,14 @@ export default function PatientDocumentsCard({
         }
       />
       {isKeyBelow ? legends : null}
+      <Typography
+        variant="caption"
+        role="status"
+        data-testid="document-timeline-stack-status"
+        sx={visuallyHiddenSx}
+      >
+        {stackStatus}
+      </Typography>
       {/* Outside the collapsible body, so linked range changes are still
           announced while this section is collapsed. One linked timeline owns it. */}
       {isAnnouncer ? (
@@ -1128,27 +1257,70 @@ export default function PatientDocumentsCard({
                           key={`hitbox:${point.id}`}
                           clipPath={`url(#${clipPathId})`}
                           className="patient-timeline-point-hitbox"
-                          cx={transformX(point.x)}
+                          cx={point.screenX}
                           cy={point.y}
                           r={Math.max(12, typeScale.selectedRingRadius + 2)}
                           fill="transparent"
                           pointerEvents="all"
                           aria-hidden="true"
                           style={{ cursor: "pointer" }}
-                          onClick={() => handleSelectPoint(point.id)}
+                          onClick={() => handleActivateMarker(point)}
                         />
                       ))}
+                      {/* From a collapsed stack's first document to its last: its marker is only in
+                          the middle of them. Left out where the marker covers them all. Under every
+                          marker, so that it crosses no number. */}
+                      {visiblePoints
+                        .filter(
+                          ({ documents, firstX, lastX }) =>
+                            documents &&
+                            viewport.zoom * (lastX - firstX) > dimensions.collapsedStackSpacing
+                        )
+                        .map((point) => (
+                          <line
+                            key={`span:${point.id}`}
+                            className="patient-timeline-stack-span"
+                            clipPath={`url(#${clipPathId})`}
+                            x1={transformX(point.firstX)}
+                            x2={transformX(point.lastX)}
+                            y1={point.y}
+                            y2={point.y}
+                            stroke={timelineColors.episodeColor(
+                              point.episodeLabel,
+                              point.episodeColor
+                            )}
+                            strokeWidth={3}
+                            pointerEvents="none"
+                            aria-hidden="true"
+                          />
+                        ))}
                       {visiblePoints.map((point) => {
-                        const isSelected = point.id === selectedDocumentId;
-                        const isRelevant =
-                          SHOW_DOCUMENT_RINGS &&
-                          (relatedIdSet.has(point.id) || eventRelatedIdSet.has(point.id));
-                        const pointX = transformX(point.x);
+                        const { documents } = point;
+                        const isSelected = (documents || [point]).some(
+                          ({ id }) => id === selectedDocumentId
+                        );
+                        const relevantCount = SHOW_DOCUMENT_RINGS
+                          ? (documents || [point]).filter(
+                              ({ id }) => relatedIdSet.has(id) || eventRelatedIdSet.has(id)
+                            ).length
+                          : 0;
+                        const isRelevant = relevantCount > 0;
+                        const pointX = point.screenX;
                         const isInRange = pointX >= plotLeft && pointX <= plotLeft + plotWidth;
-                        const pointLabel = getPointAriaLabel(point, { isRelevant });
+                        const pointLabel = documents
+                          ? getStackAriaLabel(point, { selectedDocumentId, relevantCount })
+                          : getPointAriaLabel(point, { isRelevant });
+                        const singleRadius = isSelected
+                          ? typeScale.selectedRadius
+                          : typeScale.pointRadius;
                         const markerPath = getEpisodeMarkerPath(
                           point.episodeLabel,
-                          isSelected ? typeScale.selectedRadius : typeScale.pointRadius
+                          documents ? typeScale.stackRadius : singleRadius,
+                          { forNumber: Boolean(documents) }
+                        );
+                        const markerColor = timelineColors.episodeColor(
+                          point.episodeLabel,
+                          point.episodeColor
                         );
 
                         return (
@@ -1209,13 +1381,14 @@ export default function PatientDocumentsCard({
                             <path
                               className="patient-timeline-point"
                               data-document-id={point.id}
+                              data-document-count={documents?.length || 1}
                               data-episode={point.episodeLabel}
                               data-relevant={isRelevant ? "true" : "false"}
                               data-selected={isSelected ? "true" : "false"}
                               data-x={pointX}
                               d={markerPath}
                               transform={`translate(${pointX} ${point.y})`}
-                              fill={timelineColors.episodeColor(point.episodeLabel, point.episodeColor)}
+                              fill={markerColor}
                               stroke={
                                 isRelevant
                                   ? timelineColors.eventRelatedStrokeColor
@@ -1226,17 +1399,58 @@ export default function PatientDocumentsCard({
                               tabIndex={0}
                               role="button"
                               aria-label={pointLabel}
+                              aria-haspopup={documents ? "menu" : undefined}
                               style={{ cursor: "pointer" }}
-                              onClick={() => handleSelectPoint(point.id)}
+                              onFocus={() => {
+                                focusedDocumentRef.current = point.id;
+                              }}
+                              onBlur={() => {
+                                focusedDocumentRef.current = "";
+                              }}
+                              onClick={(event) => handleActivateMarker(point, event.currentTarget)}
                               onKeyDown={(event) => {
                                 if (event.key === "Enter" || event.key === " ") {
                                   event.preventDefault();
-                                  onSelectDocument?.(point.id);
+                                  if (!documents) {
+                                    onSelectDocument?.(point.id);
+                                  } else if (event.key === "Enter") {
+                                    openStackMenu(documents, event.currentTarget);
+                                  }
+                                }
+                              }}
+                              onKeyUp={(event) => {
+                                // Not on the way down: letting go of Space would then choose the
+                                // list's first document.
+                                if (documents && event.key === " ") {
+                                  openStackMenu(documents, event.currentTarget);
                                 }
                               }}
                             >
                               <title>{pointLabel}</title>
                             </path>
+
+                            {documents ? (
+                              // The outline, in the marker's own color, keeps the number readable
+                              // where a shape is narrower than it.
+                              <text
+                                className="patient-timeline-stack-count"
+                                x={pointX}
+                                y={point.y}
+                                dy={typeScale.stackFont * getEpisodeCountOffset(point.episodeLabel)}
+                                textAnchor="middle"
+                                fontSize={typeScale.stackFont}
+                                fontWeight="700"
+                                fill={timelineColors.episodeTextColor(markerColor)}
+                                stroke={markerColor}
+                                strokeWidth={3}
+                                strokeLinejoin="round"
+                                paintOrder="stroke"
+                                pointerEvents="none"
+                                aria-hidden="true"
+                              >
+                                {documents.length}
+                              </text>
+                            ) : null}
                           </g>
                         );
                       })}
@@ -1245,8 +1459,22 @@ export default function PatientDocumentsCard({
                 </Box>
                 {typeScale.compact ? sliderLink : null}
 
+                {/* Outside the chart, whose own keys would act on the menu's. */}
+                <DocumentStackMenu
+                  open={stackMenu.open}
+                  documents={stackMenu.documents}
+                  position={stackMenu.position}
+                  selectedDocumentId={selectedDocumentId}
+                  onClose={closeStackMenu}
+                  onSelect={(documentId) => {
+                    closeStackMenu();
+                    onSelectDocument?.(documentId);
+                  }}
+                />
+
                 <Typography variant="caption" color="text.secondary" sx={visuallyHiddenSx}>
                   Click a point to load that document (Tab + Enter/Space for keyboard selection).
+                  A point with a number stands for that many documents and lists them.
                   Use the zoom buttons, the + and − keys, or the handles on the overview strip below
                   the chart to choose the date range; drag the chart or press ←/→ to pan. The
                   overview strip always shows the full date range, and its handles respond to ←/→,
