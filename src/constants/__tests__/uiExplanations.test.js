@@ -46,9 +46,10 @@ describe("uiExplanations", () => {
       "Not documented: 50 of the 107 patients with no value documented are in the current selection."
     );
     // The row decides, even if every patient seems to have a value.
-    expect(describeCardTotal({ total: 9, patientCount: 5, patientsWithValue: 5, hasNotDocumented: true })).toBe(
-      "Some have none, some more than one"
-    );
+    const explain = (total) =>
+      describeCardTotal({ total, patientCount: 5, patientsWithValue: 5, notDocumentedCount: "1 of 2" });
+    expect(explain(9)).toBe("1 of 2 not documented, some have more than one");
+    expect(explain(5)).toBe("1 of 2 not documented");
   });
 
   it("explains a card's total only when it is not the number of patients", () => {
