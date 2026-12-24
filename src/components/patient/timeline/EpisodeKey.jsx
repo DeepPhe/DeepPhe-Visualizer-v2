@@ -185,7 +185,12 @@ function EpisodeKeyItem({ episode, size, isHidden, onToggle, strokeColor, emptyC
   );
 
   return (
-    <Tooltip title={abbreviation ? `${episode.label}: ${action}` : action} describeChild>
+    // Above the key, because below it is the chart's first row of markers.
+    <Tooltip
+      title={abbreviation ? `${episode.label}: ${action}` : action}
+      placement="top"
+      describeChild
+    >
       {/* A disabled button fires no events, so the tooltip needs a wrapper. */}
       {isEmpty ? (
         <Box component="span" sx={{ display: "inline-flex", flexShrink: 0 }}>
@@ -262,7 +267,7 @@ export default function EpisodeKey({
         />
       ))}
       {hasStacks ? (
-        <Tooltip title={STACKED_DOCUMENTS_EXPLANATION}>
+        <Tooltip title={STACKED_DOCUMENTS_EXPLANATION} placement="top">
           <Stack
             direction="row"
             alignItems="center"
