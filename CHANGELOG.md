@@ -22,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Document Viewer**: each family of concept groups has one color that is easy to tell from the others,
   also for color-blind readers. It is the same in the text, the concept list, the Group Filter and the
   chart. The legend shows each color once with the names of its groups, and a thin line separates
-  touching mentions of two groups that share a color (#19)
+  touching mentions of two groups that share a color. The red ⊘ on negated text is on a white disc, so
+  it shows on every color and theme, and stays beside the last word of a mention that wraps (#19)
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
   same color as others. Every finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
