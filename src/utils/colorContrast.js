@@ -94,6 +94,17 @@ export function getMarkEdgeColor(theme, fill) {
   return theme.palette.text.primary;
 }
 
+/** Line between two touching marks of the same fill: a darker shade that stands out from it. */
+export function getSeamColor(fill) {
+  for (let step = 1; step <= 20; step += 1) {
+    const candidate = darken(fill, step * 0.05);
+    if (getSafeContrastRatio(candidate, fill) >= MARK_EDGE_CONTRAST) {
+      return candidate;
+    }
+  }
+  return DEFAULT_DARK_TEXT;
+}
+
 export function getReadableTextColor(
   backgroundColor,
   {
