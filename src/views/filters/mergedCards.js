@@ -1,6 +1,6 @@
 import { CANCER_SOURCE } from "../../hooks/useFilterPagePreferences";
 import { parseAttributeClassKey } from "../../utils/attributeLevels";
-import { NLP_VALUE_PREFIX } from "./filterDefinitions";
+import { NLP_LABEL_PREFIX, NLP_VALUE_PREFIX } from "./filterDefinitions";
 import { getFilterClassKey } from "./filterRequest";
 
 // Filter cards that combine two classes DeepPhe or OMOP list apart.
@@ -119,7 +119,8 @@ export function mergeCardData(dataByType, plan, countsByCardKey) {
 const isNlpRow = (row) => row.label.startsWith(NLP_VALUE_PREFIX);
 
 /**
- * The Cancer card's rows for the chosen source, OMOP's first. A selected value of the other source stays
+ * The Cancer card's rows for the chosen source, OMOP's first. With one source chosen its rows do not
+ * repeat it: the switch above them names it, and the names need the room. A selected value of the other source stays
  * listed: it still filters the patients, so it must stay in view and removable.
  */
 export function selectCancerSourceRows(rows, source, selectedValues = []) {
@@ -132,7 +133,12 @@ export function selectCancerSourceRows(rows, source, selectedValues = []) {
     )
     .map((row) =>
       isNlpRow(row)
-        ? { ...row, groupRank: 1 }
+        ? {
+            ...row,
+            groupRank: 1,
+            displayLabel:
+              source === CANCER_SOURCE.NLP ? row.displayLabel.slice(NLP_LABEL_PREFIX.length) : row.displayLabel,
+          }
         : {
             ...row,
             groupRank: 0,

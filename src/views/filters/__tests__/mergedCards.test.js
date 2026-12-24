@@ -127,13 +127,13 @@ describe("selectCancerSourceRows", () => {
     expect(selectCancerSourceRows(cancerRows, "both").map((row) => row.groupRank)).toEqual([0, 1]);
   });
 
-  it("lists one source when it is chosen", () => {
+  it("lists one source when it is chosen, without repeating it on every row", () => {
     expect(labels("omop")).toEqual(["Breast"]);
-    expect(labels("nlp")).toEqual(["NLP: Ductal Carcinoma"]);
+    expect(labels("nlp")).toEqual(["Ductal Carcinoma"]);
   });
 
   it("keeps listing a selected value of the other source, which still filters the patients", () => {
     expect(labels("omop", ["nlp:DuctalCarcinoma"])).toEqual(["Breast", "NLP: Ductal Carcinoma"]);
-    expect(labels("nlp", ["B"])).toEqual(["OMOP: Breast", "NLP: Ductal Carcinoma"]);
+    expect(labels("nlp", ["B"])).toEqual(["OMOP: Breast", "Ductal Carcinoma"]);
   });
 });
