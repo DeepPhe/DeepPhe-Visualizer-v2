@@ -110,11 +110,11 @@ describe("PatientDocumentsCard", () => {
     expect(container.querySelectorAll(".patient-timeline-point")).toHaveLength(3);
     expect(container.querySelectorAll("select")).toHaveLength(0);
 
-    // Height is content-sized: plotTop(8) + rows(2) * rowHeight(30) + axis
-    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(11)
+    // Height is content-sized: plotTop(8) + rows(2) * rowHeight(32) + axis
+    // footer(28) + gap(6) + overview strip for 2 rows(52), plus one stackSpacing(16)
     // because the two clinical notes overlap and stack in their lane.
     const viewBox = svg.getAttribute("viewBox").split(" ").map(Number);
-    expect(viewBox[3]).toBe(165);
+    expect(viewBox[3]).toBe(174);
 
     const sliderHandle = container.querySelector("[data-testid='document-timeline-slider-end']");
     const handleCoordinates = sliderHandle
@@ -248,9 +248,12 @@ describe("PatientDocumentsCard", () => {
         .querySelector(".MuiCardHeader-content")
         .querySelector("[data-testid='document-timeline-episode-key']")
     ).not.toBeNull();
-    // A relevant dot looks like any other; the open one has a thicker outline.
+    // A relevant dot looks like any other; the open one is larger and has an outline around it.
     expect(point("doc-2").getAttribute("stroke-width")).toBe("1");
-    expect(point("doc-1").getAttribute("stroke-width")).toBe("2");
+    expect(point("doc-1").getAttribute("d")).not.toBe(point("doc-2").getAttribute("d"));
+    const outlines = container.querySelectorAll(".patient-timeline-selected-outline");
+    expect(outlines).toHaveLength(1);
+    expect(outlines[0].getAttribute("d")).toBe(point("doc-1").getAttribute("d"));
     unmount();
   });
 
@@ -743,8 +746,8 @@ describe("PatientDocumentsCard", () => {
     const keyShapes = [...container.querySelectorAll("[data-episode-marker] path")].map((path) =>
       path.getAttribute("d")
     );
-    expect(keyShapes).toHaveLength(2);
-    expect(new Set(keyShapes).size).toBe(2);
+    expect(keyShapes).toHaveLength(EPISODE_ORDER.length);
+    expect(new Set(keyShapes).size).toBe(EPISODE_ORDER.length);
     const allShapes = EPISODE_ORDER.map((episode) => getEpisodeMarkerPath(episode, 4));
     expect(new Set(allShapes).size).toBe(EPISODE_ORDER.length);
     unmount();
@@ -785,20 +788,226 @@ describe("PatientDocumentsCard", () => {
     unmount();
   });
 
-  it("explains stacked markers in the key, only when the timeline has a stack (#42)", () => {
-    const stacked = renderComponent(<PatientDocumentsCard timelineData={buildTimelineData()} />);
-    const key = stacked.container.querySelector("[data-testid='document-timeline-stack-key']");
-    expect(key.textContent).toBe("Stacked = separate documents, close in date");
-    stacked.unmount();
-
-    const data = buildTimelineData();
-    const flat = renderComponent(
-      <PatientDocumentsCard
-        timelineData={{ ...data, reportData: data.reportData.filter(({ id }) => id !== "doc-2") }}
-      />
+  it("lists all six episodes in order; one without documents can't be pressed (#87, #88)", () => {
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={buildTimelineData()} />
     );
-    expect(flat.container.querySelector("[data-testid='document-timeline-stack-key']")).toBeNull();
-    flat.unmount();
+    const toggles = [...container.querySelectorAll("[data-episode-toggle]")];
+    expect(toggles.map((node) => node.dataset.episodeToggle)).toEqual(EPISODE_ORDER);
+
+    const empty = toggles.find((node) => node.dataset.episodeToggle === "Treatment");
+    expect(empty.disabled).toBe(true);
+    // The accessible name is the text: it says why the button is off.
+    expect(empty.textContent).toBe("Treatment (0), no documents");
+    expect(empty.hasAttribute("aria-pressed")).toBe(false);
+    expect(empty.querySelector("path").getAttribute("fill")).toBe("none");
+
+    // Hidden by the reader: still a button, with the crossed-out eye in place of the marker.
+    const hidden = toggles.find((node) => node.dataset.episodeToggle === "Diagnostic");
+    act(() => hidden.click());
+    expect(hidden.disabled).toBe(false);
+    expect(hidden.querySelector("[data-episode-marker]")).toBeNull();
+    expect(hidden.querySelector("[data-testid='VisibilityOffOutlinedIcon']")).not.toBeNull();
+    expect(empty.querySelector("[data-episode-marker]")).not.toBeNull();
+    unmount();
+  });
+
+  // Two diagnostic notes and a treatment note a day apart, and one two years later.
+  const buildStackedData = () =>
+    transformDocumentTimeline({
+      patientId: "patient-stacks",
+      patientName: "Stacks",
+      documents: [
+        ["s-1", "20200101", "Diagnostic"],
+        ["s-2", "20200103", "Diagnostic"],
+        ["s-3", "20200102", "Treatment"],
+        ["s-4", "20220101", "Diagnostic"],
+      ].map(([id, day, episode]) => ({
+        id,
+        name: `Name ${id}`,
+        date: `${day}1030`,
+        type: "Clinical note",
+        episode,
+      })),
+    });
+
+  it("explains stacked markers in the key, only when the timeline has a stack (#42, #90)", () => {
+    // Two episodes: each keeps its own marker, so there is nothing to collapse.
+    const data = buildStackedData();
+    const without = (...ids) => ({
+      ...data,
+      reportData: data.reportData.filter(({ id }) => !ids.includes(id)),
+    });
+    const view = renderComponent(<PatientDocumentsCard timelineData={without("s-2")} />);
+    const key = view.container.querySelector("[data-testid='document-timeline-stack-key']");
+    expect(key.textContent).toBe("Stacked");
+    // The explanation is a tooltip that the keyboard can reach.
+    expect(key.tabIndex).toBe(0);
+    expect(key.getAttribute("aria-label")).toBe(
+      "Stacked markers are separate documents, close in date. Zoom in to spread them out."
+    );
+    expect(
+      view.container.querySelector("[data-testid='document-timeline-stack-toggle']")
+    ).toBeNull();
+    view.unmount();
+
+    const { container, unmount } = renderComponent(
+      <PatientDocumentsCard timelineData={without("s-2", "s-3")} />
+    );
+    expect(container.querySelector("[data-testid='document-timeline-stack-key']")).toBeNull();
+    expect(container.querySelector("[data-testid='document-timeline-stack-toggle']")).toBeNull();
+    unmount();
+  });
+
+  describe("collapsed stacks (#43)", () => {
+    const setup = (props = {}) => {
+      const onSelectDocument = jest.fn();
+      const view = renderComponent(
+        <PatientDocumentsCard
+          timelineData={buildStackedData()}
+          onSelectDocument={onSelectDocument}
+          {...props}
+        />
+      );
+      const { container } = view;
+      const toggle = () =>
+        container.querySelector("[data-testid='document-timeline-stack-toggle']");
+      const markers = () =>
+        [...container.querySelectorAll(".patient-timeline-point")].map(
+          (node) => `${node.dataset.documentId}:${node.dataset.documentCount}`
+        );
+      const stack = () => container.querySelector(".patient-timeline-point[aria-haspopup='menu']");
+      const items = () => [...document.querySelectorAll("[role='menuitem']")];
+      const key = (node, type, name) =>
+        act(() => {
+          node.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true }));
+        });
+      return { ...view, onSelectDocument, toggle, markers, stack, items, key };
+    };
+
+    it("collapses each episode's stack into one marker with a number, and expands it again", () => {
+      const { container, unmount, toggle, markers } = setup();
+      const height = () =>
+        Number(
+          container
+            .querySelector('svg[aria-label="Patient document timeline chart"]')
+            .getAttribute("viewBox")
+            .split(" ")[3]
+        );
+      const status = () =>
+        container.querySelector("[data-testid='document-timeline-stack-status']").textContent;
+      const expandedHeight = height();
+      expect(markers()).toEqual(["s-1:1", "s-3:1", "s-2:1", "s-4:1"]);
+      expect(toggle().getAttribute("aria-label")).toBe("Collapse stacks");
+      expect(toggle().getAttribute("aria-pressed")).toBe("false");
+      expect(status()).toBe("");
+
+      act(() => toggle().click());
+      expect(markers()).toEqual(["s-1:2", "s-3:1", "s-4:1"]);
+      expect(toggle().getAttribute("aria-pressed")).toBe("true");
+      expect(
+        [...container.querySelectorAll(".patient-timeline-stack-count")].map((n) => n.textContent)
+      ).toEqual(["2"]);
+      expect(status()).toContain("Stacks collapsed");
+      expect(height()).toBeLessThan(expandedHeight);
+      // Collapsing hides nothing.
+      expect(container.textContent).toContain("4 docs");
+      expect(
+        container.querySelector("[data-testid='document-timeline-hidden-note']").textContent
+      ).toBe("");
+
+      const hide = container.querySelector("[data-episode-toggle='Diagnostic']");
+      act(() => hide.click());
+      expect(markers()).toEqual(["s-3:1"]);
+      expect(
+        container.querySelector("[data-testid='document-timeline-hidden-note']").textContent
+      ).toBe("3 of 4 documents hidden");
+      act(() => hide.click());
+
+      act(() => toggle().click());
+      expect(markers()).toEqual(["s-1:1", "s-3:1", "s-2:1", "s-4:1"]);
+      expect(height()).toBe(expandedHeight);
+      unmount();
+    });
+
+    it("lists a stack's documents in date order and opens the chosen one", () => {
+      const { unmount, toggle, stack, items, onSelectDocument } = setup({
+        selectedDocumentId: "s-2",
+      });
+      act(() => toggle().click());
+      expect(stack().dataset.selected).toBe("true");
+      expect(stack().getAttribute("aria-label")).toBe(
+        "2 documents. Type Clinical note. Episode Diagnostic. Dates Jan 1, 2020 to Jan 3, 2020. Includes the open document, Name s-2. Select to list them"
+      );
+
+      act(() => stack().dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      expect(onSelectDocument).not.toHaveBeenCalled();
+      expect(items().map((item) => item.getAttribute("aria-label"))).toEqual([
+        "Jan 1, 2020 · Clinical note, Name s-1",
+        "Jan 3, 2020 · Clinical note, Name s-2, currently open",
+      ]);
+      act(() => items()[0].click());
+      expect(onSelectDocument.mock.calls).toEqual([["s-1"]]);
+      expect(document.activeElement).toBe(stack());
+      unmount();
+    });
+
+    it("opens the list with Enter, and with Space only when the key is let go", () => {
+      const { unmount, toggle, stack, items, key, onSelectDocument } = setup();
+      act(() => toggle().click());
+      act(() => stack().focus());
+      key(stack(), "keydown", " ");
+      // Letting go of Space on a list that is already open would open its first document.
+      expect(items()).toHaveLength(0);
+      key(stack(), "keyup", " ");
+      expect(items()).toHaveLength(2);
+      expect(onSelectDocument).not.toHaveBeenCalled();
+      unmount();
+
+      const other = setup();
+      act(() => other.toggle().click());
+      act(() => other.stack().focus());
+      other.key(other.stack(), "keydown", "Enter");
+      expect(other.items()).toHaveLength(2);
+      other.unmount();
+    });
+
+    it("stays collapsed from document to document, and starts expanded for another patient", () => {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      const pressed = () =>
+        container
+          .querySelector("[data-testid='document-timeline-stack-toggle']")
+          .getAttribute("aria-pressed");
+      const data = buildStackedData();
+      act(() => root.render(<PatientDocumentsCard timelineData={data} />));
+      act(() =>
+        container.querySelector("[data-testid='document-timeline-stack-toggle']").click()
+      );
+      act(() => root.render(<PatientDocumentsCard timelineData={data} selectedDocumentId="s-4" />));
+      expect(pressed()).toBe("true");
+      const next = {
+        ...data,
+        reportData: data.reportData.map((report) => ({ ...report, id: `next-${report.id}` })),
+      };
+      act(() => root.render(<PatientDocumentsCard timelineData={next} />));
+      expect(pressed()).toBe("false");
+      act(() => root.unmount());
+      container.remove();
+    });
+
+    it("keeps the number readable on every episode's color in every theme", () => {
+      THEME_OPTIONS.forEach(({ key }) => {
+        const colors = getTimelineSvgColors(getThemeByKey(key));
+        EPISODE_ORDER.forEach((episode) => {
+          const color = colors.episodeColor(episode, EPISODE_COLORS[episode]);
+          expect(getContrastRatio(colors.episodeTextColor(color), color)).toBeGreaterThanOrEqual(
+            WCAG_AA_TEXT_CONTRAST
+          );
+        });
+      });
+    });
   });
 
   it("gives every episode its own color, readable on every theme's chart (#41)", () => {

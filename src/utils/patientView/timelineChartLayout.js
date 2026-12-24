@@ -1,25 +1,27 @@
 import { parseDocumentDate } from "./normalizePatientPayload";
 import { formatDisplayDate } from "./displayDate";
 
+// The order of care, with Unknown last. Every list of episodes follows it.
 export const EPISODE_ORDER = [
-  "Medical Decision-making",
   "Pre-diagnostic",
-  "Unknown",
   "Diagnostic",
+  "Medical Decision-making",
   "Treatment",
   "Follow-up",
+  "Unknown",
 ];
 
 // For dark backgrounds; a light theme sets its own (theme.custom.timeline.episodeColors).
-// Chosen so that any two stay apart with every common type of color blindness, and each is at
-// least 3:1 against the chart. Unknown is gray, so it doesn't read as one more episode.
+// All from ColorBrewer. Any two differ in lightness as well as hue, stay apart with every common
+// type of color blindness, and each is at least 3:1 against the chart (episodeColors.test.js).
+// Unknown has no hue, so it doesn't read as one more episode.
 export const EPISODE_COLORS = {
-  "Medical Decision-making": "#40AF73",
-  "Pre-diagnostic": "#2874BD",
-  Unknown: "#C3CBD3",
-  Diagnostic: "#E17601",
-  Treatment: "#B25EF9",
-  "Follow-up": "#D4187D",
+  "Pre-diagnostic": "#2171B5",
+  Diagnostic: "#FFD92F",
+  "Medical Decision-making": "#33A02C",
+  Treatment: "#9E9AC8",
+  "Follow-up": "#FB9A99",
+  Unknown: "#F0F0F0",
 };
 
 const DEFAULT_DIMENSIONS = {
@@ -31,6 +33,8 @@ const DEFAULT_DIMENSIONS = {
   stackSpacing: 8,
   // Closest two dot centres may sit before they count as overlapping.
   stackMinDistance: 10,
+  // The same as stackSpacing, while stacks are collapsed: their markers are larger.
+  collapsedStackSpacing: 10,
   footerHeight: 44,
   datePaddingDays: 21,
 };
@@ -182,6 +186,10 @@ function resolveReportTypes(reports, reportTypes = []) {
   return ordered;
 }
 
+/**
+ * The key's episodes: always every one in EPISODE_ORDER, with a count of 0 when the patient has no
+ * such documents, then any other episode the documents name.
+ */
 function resolveEpisodeLegend(reports, episodeCounts = {}) {
   const countsFromReports = reports.reduce((accumulator, report) => {
     const episodeLabel = report.episodeLabel;
@@ -189,9 +197,18 @@ function resolveEpisodeLegend(reports, episodeCounts = {}) {
     return accumulator;
   }, {});
 
-  const mergedCounts = { ...countsFromReports };
+  const mergedCounts = {
+    ...Object.fromEntries(EPISODE_ORDER.map((label) => [label, 0])),
+    ...countsFromReports,
+  };
+  // Count keys can arrive in lower case. An episode outside EPISODE_ORDER takes its documents' own
+  // spelling, so it isn't listed twice.
+  const labelByLowerCase = new Map(
+    Object.keys(mergedCounts).map((label) => [label.toLowerCase(), label])
+  );
   Object.entries(episodeCounts || {}).forEach(([episodeName, count]) => {
-    const episodeLabel = normalizeEpisodeLabel(episodeName);
+    const normalizedLabel = normalizeEpisodeLabel(episodeName);
+    const episodeLabel = labelByLowerCase.get(normalizedLabel.toLowerCase()) || normalizedLabel;
     mergedCounts[episodeLabel] = Math.max(
       Number(mergedCounts[episodeLabel] || 0),
       Number(count || 0)
@@ -226,7 +243,7 @@ function resolveEpisodeLegend(reports, episodeCounts = {}) {
       count: Number(mergedCounts[label] || 0),
       color: EPISODE_COLORS[label] || EPISODE_COLORS.Unknown,
     }))
-    .filter((episode) => episode.count > 0);
+    .filter((episode) => episode.count > 0 || EPISODE_ORDER.includes(episode.label));
 }
 
 export function resolveTicks(
@@ -362,12 +379,108 @@ export function stackPointsByLane(points = [], options = {}) {
   return stacked.filter(Boolean);
 }
 
+const isValidDate = (date) => date instanceof Date && !Number.isNaN(date.getTime());
+
+// Documents without a date sit at the start of the chart, so they never join dated ones.
+const getStackKey = (point) => `${point.episodeLabel}|${isValidDate(point.dateObject)}`;
+
+function groupBy(items, getKey) {
+  const groups = new Map();
+  items.forEach((item) => {
+    const key = getKey(item);
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key).push(item);
+  });
+  return [...groups.values()];
+}
+
+/** Splits `points`, sorted by x, wherever two neighbors are at least `minDistance` apart. */
+function splitIntoRuns(points, { getX, minDistance }) {
+  const runs = [];
+  [...points]
+    .sort((left, right) => getX(left) - getX(right) || compareIds(left.id, right.id))
+    .forEach((point, index, sorted) => {
+      if (index > 0 && getX(point) - getX(sorted[index - 1]) < minDistance) {
+        runs[runs.length - 1].push(point);
+      } else {
+        runs.push([point]);
+      }
+    });
+  return runs;
+}
+
+/**
+ * A run can go on for years when documents are frequent, and one marker in the middle of it would
+ * say little about their dates. So a long run becomes several markers, each for a part at least
+ * four `minDistance` wide: enough that they never overlap, even where one is moved to stay in view
+ * (resolveCollapsedX).
+ */
+function splitLongRun(run, { getX, minDistance }) {
+  const start = getX(run[0]);
+  const width = getX(run[run.length - 1]) - start;
+  const partCount = Math.max(1, Math.floor(width / (4 * minDistance)));
+  if (!(partCount > 1)) {
+    return [run];
+  }
+  return groupBy(run, (point) =>
+    Math.min(partCount - 1, Math.floor(((getX(point) - start) / width) * partCount))
+  );
+}
+
+/**
+ * Collapses stacks: documents of one lane AND one episode that overlap become one marker, with
+ * those documents, in date order, as its `documents`. It sits in the middle of them; `firstX` and
+ * `lastX` are the ends. A document that overlaps none of its own episode is returned as it is.
+ *
+ * Markers of one lane and episode never overlap each other, so a lane never stacks more markers
+ * than it has episodes there (see countCollapsedDepth).
+ */
+export function collapseStacks(points = [], { getX = (point) => point.x, minDistance = 0 } = {}) {
+  const options = { getX, minDistance };
+  return groupBy(points || [], (point) => `${point.type}|${getStackKey(point)}`)
+    .flatMap((group) => splitIntoRuns(group, options))
+    .flatMap((run) => splitLongRun(run, options))
+    .map((documents) => {
+      if (documents.length === 1) {
+        return documents[0];
+      }
+      const firstX = documents[0].x;
+      const lastX = documents[documents.length - 1].x;
+      // The first document's id and date: the marker keeps its identity, and so the keyboard
+      // focus, when zooming adds or removes later documents.
+      return { ...documents[0], documents, firstX, lastX, x: (firstX + lastX) / 2 };
+    });
+}
+
+/**
+ * Where a collapsed marker is drawn: in the middle of its documents or, when that is out of view
+ * while some of them are in view, at the edge. `toScreenX` places an x at the current zoom.
+ */
+export function resolveCollapsedX(marker, { toScreenX, viewStart, viewEnd }) {
+  const inView = Math.min(Math.max(toScreenX(marker.x), viewStart), viewEnd);
+  return Math.min(Math.max(inView, toScreenX(marker.firstX)), toScreenX(marker.lastX));
+}
+
+/**
+ * The most markers that one lane's collapsed stacks can put on top of each other, at any zoom.
+ * Zooming in splits stacks, which can bring two episodes' markers closer together than they were,
+ * so this counts the episodes in each run of overlapping documents, not the markers at one zoom.
+ */
+function countCollapsedDepth(points, minDistance) {
+  return splitIntoRuns(points, { getX: (point) => point.x, minDistance }).reduce(
+    (depth, run) => Math.max(depth, new Set(run.map(getStackKey)).size),
+    1
+  );
+}
+
 /** Lane height that holds `depth` stacked dots without touching the next lane. */
 export function resolveLaneHeight(depth, rowHeight, spacing) {
   return Math.max(rowHeight, Math.max(1, depth) * spacing + rowHeight - spacing);
 }
 
-function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
+function buildPointLayout({ reports, reportTypes, dimensions, dateDomain, areStacksCollapsed }) {
   const domainStartMs = dateDomain.startDate.getTime();
   const domainEndMs = dateDomain.endDate.getTime();
   const domainSpan = Math.max(1, domainEndMs - domainStartMs);
@@ -393,12 +506,14 @@ function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
         id: report.id,
         type: report.type,
         x: scaleX(report.dateObject),
-        report,
+        episodeLabel: report.episodeLabel,
+        dateObject: report.dateObject,
       });
     }
   });
   const depthByType = new Map();
-  stackOverlappingPoints(basePoints, {
+  // Per lane: documents of different types on one date are in different lanes, so they don't stack.
+  stackPointsByLane(basePoints, {
     minDistance: dimensions.stackMinDistance,
     spacing: dimensions.stackSpacing,
   }).forEach((point) => {
@@ -406,13 +521,26 @@ function buildPointLayout({ reports, reportTypes, dimensions, dateDomain }) {
     depthByType.set(point.type, Math.max(depthByType.get(point.type) || 1, point.stackCount));
   });
 
+  const resolveHeight = (reportType) => {
+    const { rowHeight, stackSpacing, collapsedStackSpacing } = dimensions;
+    const depth = depthByType.get(reportType) || 1;
+    if (!areStacksCollapsed) {
+      return resolveLaneHeight(depth, rowHeight, stackSpacing);
+    }
+    const collapsedDepth = countCollapsedDepth(
+      basePoints.filter((point) => point.type === reportType),
+      dimensions.stackMinDistance
+    );
+    // The markers are larger, but where nothing collapses that must not make the lane taller.
+    return Math.min(
+      resolveLaneHeight(collapsedDepth, rowHeight, collapsedStackSpacing),
+      resolveLaneHeight(Math.max(depth, collapsedDepth), rowHeight, stackSpacing)
+    );
+  };
+
   let laneTop = dimensions.plotTop;
   const rows = reportTypes.map((reportType, index) => {
-    const height = resolveLaneHeight(
-      depthByType.get(reportType) || 1,
-      dimensions.rowHeight,
-      dimensions.stackSpacing
-    );
+    const height = resolveHeight(reportType);
     const row = {
       type: reportType,
       rowIndex: index,
@@ -494,10 +622,15 @@ export function resolveTimelineDateDomain(
 /**
  * `options` holds the layout dimensions, plus an optional `dateDomain` that
  * replaces the documents' own domain (used when the timeline is linked to the
- * Event Timeline and both share one).
+ * Event Timeline and both share one), and `areStacksCollapsed`, which makes the
+ * lanes only as tall as collapsed stacks need (see collapseStacks).
  */
 export function buildTimelineChartModel(timelineData = {}, options = {}) {
-  const { dateDomain: dateDomainOverride, ...layoutOptions } = options || {};
+  const {
+    dateDomain: dateDomainOverride,
+    areStacksCollapsed = false,
+    ...layoutOptions
+  } = options || {};
   const reportData = Array.isArray(timelineData?.reportData) ? timelineData.reportData : [];
 
   const reports = reportData
@@ -575,6 +708,7 @@ export function buildTimelineChartModel(timelineData = {}, options = {}) {
     reportTypes,
     dimensions,
     dateDomain,
+    areStacksCollapsed,
   });
 
   const chartHeight = dimensions.plotTop + plotHeight + dimensions.footerHeight;

@@ -81,9 +81,22 @@ export function describeCardTotal({ total, patientCount, patientsWithValue }) {
 }
 
 export const EPISODE_KEY_LABEL = "Episode (click to hide):";
+/** Used where the header has no room for the full label. */
+export const EPISODE_KEY_SHORT_LABEL = "Episode:";
 export const EPISODE_HIDE_EXPLANATION = "Hide this episode's documents on the timeline";
 export const EPISODE_SHOW_EXPLANATION = "Show this episode's documents on the timeline";
-export const STACKED_DOCUMENTS_KEY_LABEL = "Stacked = separate documents, close in date";
+export const EPISODE_EMPTY_EXPLANATION = "This patient has no documents in this episode";
+export const STACKED_DOCUMENTS_KEY_LABEL = "Stacked";
+export const STACKED_DOCUMENTS_EXPLANATION =
+  "Stacked markers are separate documents, close in date. Zoom in to spread them out.";
+/** The button that takes the place of that symbol when a stack can be collapsed. */
+export const COLLAPSE_STACKS_LABEL = "Collapse stacks";
+export const COLLAPSE_STACKS_EXPLANATION = `${STACKED_DOCUMENTS_EXPLANATION} Click to show each stack as one marker with its number of documents. Each episode keeps its own marker.`;
+export const EXPAND_STACKS_EXPLANATION =
+  "A marker with a number stands for that many documents of one type and episode, close in date. A thick line through it runs from the first to the last of them. Click the marker to list them. Click here to show a marker for every document again.";
+export const STACKS_COLLAPSED_STATUS =
+  "Stacks collapsed. Markers with a number stand for that many documents.";
+export const STACKS_EXPANDED_STATUS = "Stacks expanded. Every document has its own marker.";
 
 /** The button that unlinks the document and event timelines, and links them again. */
 export const TIMELINES_LINKED_EXPLANATION =
@@ -94,6 +107,11 @@ export const TIMELINES_UNLINKED_EXPLANATION =
 /** Shown while any episode is hidden on the Patient Document Timeline. */
 export function describeHiddenDocuments(hiddenCount, totalCount) {
   return `${hiddenCount} of ${plural(totalCount, "document")} hidden`;
+}
+
+/** The same, where the header has no room for it. The badge in that header says "20 docs". */
+export function describeHiddenDocumentsShort(hiddenCount, totalCount) {
+  return `${hiddenCount}/${totalCount} hidden`;
 }
 
 /**
