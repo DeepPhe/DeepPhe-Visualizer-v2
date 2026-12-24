@@ -2,6 +2,8 @@ import {
   DEMOGRAPHIC_FIELD_EXPLANATIONS,
   DISABLED_FILTER_ROW_EXPLANATION,
   UNIT_OF_ANALYSIS_DESCRIPTION,
+  describeBelowLevel,
+  describeBelowLevelHeading,
   describeCancerCount,
   describeCardKind,
   describeCardTotal,
@@ -102,5 +104,24 @@ describe("describeRelationBars", () => {
 
   it("gives the patient's total when the list is narrowed", () => {
     expect(describeRelationBars(1, 1, 3)).toBe("1 of 3 relations, one bar each");
+  });
+});
+
+describe("describeBelowLevel", () => {
+  const describeFindings = (count, total, extra) =>
+    describeBelowLevel({ count, total, level: 85, noun: "finding", ...extra });
+
+  it("gives the count, the total and whether they are on the page", () => {
+    expect(describeFindings(3, 12)).toBe("3 of 12 findings are below 85% confidence and hidden.");
+    expect(describeFindings(1, 12, { isShown: true })).toBe("1 of 12 findings is below 85% confidence and shown.");
+  });
+
+  it("says when every one is below", () => {
+    expect(describeFindings(12, 12)).toBe("All 12 findings are below 85% confidence and hidden.");
+    expect(describeFindings(1, 1)).toBe("The only finding is below 85% confidence and hidden.");
+  });
+
+  it("heads the list of shown ones", () => {
+    expect(describeBelowLevelHeading(4, 85)).toBe("Below 85% confidence (4)");
   });
 });
