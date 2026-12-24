@@ -21,11 +21,7 @@ Use the collapse/expand control in the card header to fold the card to a slim st
 
 ## Reading the indicators
 
-Items are styled to convey clinical meaning:
-
-- **Negated** items (findings recorded as absent) keep their DeepPhe name, are dimmed, and carry a **`negated`** chip.
-- **Historic** items appear muted and carry a small labeled chip.
-- **Uncertain** items carry a small labeled chip.
+**Negated** items (findings recorded as absent) keep their DeepPhe name, are dimmed, and carry a **`negated`** chip. Nothing else is labeled.
 
 ## Filter by confidence
 

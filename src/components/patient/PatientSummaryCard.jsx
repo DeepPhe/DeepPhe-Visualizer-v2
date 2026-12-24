@@ -46,8 +46,8 @@ function getItemConfidence(item) {
 
 /**
  * A single concept item within a section, under DeepPhe's own name. Negated items
- * are dimmed; historic items are secondary. Negated, historic and uncertain items
- * each get a small text chip, so no tag is conveyed by color alone.
+ * are dimmed and get a small text chip, so the tag is not conveyed by color alone.
+ * DeepPhe's historic and uncertain flags are not shown here (#49).
  *
  * When the item resolves to source documents (item.documentIds) and an
  * onSelectItem handler is provided, the name renders as a keyboard-operable
@@ -64,8 +64,6 @@ function SummaryItem({
 
   const name = String(item?.name ?? item?.value ?? "").trim() || "Unnamed";
   const isNegated = Boolean(item?.negated);
-  const isHistoric = Boolean(item?.historic);
-  const isUncertain = Boolean(item?.uncertain);
 
   const selection = item?.selection || null;
   const documentIds = Array.isArray(item?.documentIds)
@@ -90,8 +88,6 @@ function SummaryItem({
     ? "text.secondary"
     : isNegated
     ? "text.disabled"
-    : isHistoric
-    ? "text.secondary"
     : "text.primary";
 
   // Below the confidence level: a grey fill and a dashed outline that nothing else has, as in the
@@ -173,7 +169,7 @@ function SummaryItem({
             lineHeight: 1.25,
             textAlign: "left",
             cursor: "pointer",
-            color: isNegated || isHistoric || isGreyed ? textColor : "primary.main",
+            color: isNegated || isGreyed ? textColor : "primary.main",
             bgcolor: isSelected ? alpha(theme.palette.primary.main, 0.14) : "transparent",
             textDecoration: isGreyed ? "none" : "underline",
             textDecorationStyle: "dotted",
@@ -252,41 +248,6 @@ function SummaryItem({
           }}
         />
       ) : null}
-
-      {isHistoric ? (
-        <Chip
-          label="historic"
-          size="small"
-          sx={{
-            height: 16,
-            fontSize: "0.6rem",
-            fontWeight: 600,
-            bgcolor: alpha(theme.palette.text.secondary, 0.08),
-            color: theme.palette.text.secondary,
-            border: `1px solid ${alpha(theme.palette.text.secondary, 0.35)}`,
-            "& .MuiChip-label": { px: 0.75 },
-            ...greyedChipSx,
-          }}
-        />
-      ) : null}
-
-      {isUncertain ? (
-        <Chip
-          label="uncertain"
-          size="small"
-          sx={{
-            height: 16,
-            fontSize: "0.6rem",
-            fontWeight: 600,
-            bgcolor: alpha(theme.palette.warning.main, 0.12),
-            color: getTintedTextColor(theme, theme.palette.warning.main, 0.12),
-            border: `1px solid ${alpha(theme.palette.warning.main, 0.35)}`,
-            "& .MuiChip-label": { px: 0.75 },
-            ...greyedChipSx,
-          }}
-        />
-      ) : null}
-
     </Box>
   );
 }
@@ -296,8 +257,6 @@ SummaryItem.propTypes = {
     name: PropTypes.string,
     value: PropTypes.string,
     negated: PropTypes.bool,
-    historic: PropTypes.bool,
-    uncertain: PropTypes.bool,
     documentIds: PropTypes.arrayOf(PropTypes.string),
     selection: PropTypes.shape({
       factId: PropTypes.string,
@@ -733,8 +692,6 @@ PatientSummaryCard.propTypes = {
           name: PropTypes.string,
           value: PropTypes.string,
           negated: PropTypes.bool,
-          historic: PropTypes.bool,
-          uncertain: PropTypes.bool,
           documentIds: PropTypes.arrayOf(PropTypes.string),
           selection: PropTypes.object,
         })

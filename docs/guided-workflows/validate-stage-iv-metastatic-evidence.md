@@ -120,19 +120,17 @@ In the Selected Patients drawer, expand the row for **`fake_patient460`** and ch
 
 ### 4a. The staging contradicts itself
 
-**What you see.** In **Cancer and Tumor Detail**, one row reads Stage **IV** and TNM **T3 M0**. The **Patient Summary** has the same values, `Stage: IV` and `M Stage: 0`, with a **`historic`** chip on the M Stage.
+**What you see.** In **Cancer and Tumor Detail**, one row reads Stage **IV** and TNM **T3 M0**. The **Patient Summary** has the same values, `Stage: IV` and `M Stage: 0`.
 
-**Why this matters.** M0 means no distant metastasis; stage IV means distant metastasis. Both were extracted from this patient's notes, and they cannot both describe the disease at the same time. The `historic` chip is a clue that the M0 comes from an earlier point, and the notes are where you check. Notice what the Visualizer does *not* do: it does not silently pick a winner, and it does not hide the loser. If the interface resolved this for you, the disagreement would vanish from the record and no one would ever review it. Surfacing the conflict is what makes adjudication possible.
+**Why this matters.** M0 means no distant metastasis; stage IV means distant metastasis. Both were extracted from this patient's notes, and they cannot both describe the disease at the same time. The M0 may come from an earlier point, and the notes are where you check. Notice what the Visualizer does *not* do: it does not silently pick a winner, and it does not hide the loser. If the interface resolved this for you, the disagreement would vanish from the record and no one would ever review it. Surfacing the conflict is what makes adjudication possible.
 
 ### 4b. Assertions and their negations, side by side
 
-**What you see.** In the Patient Summary, the **Neoplasm** section carries `Metastatic Carcinoma` at 100% confidence **and** `Metastatic Lesion` with a **`negated`** chip. Negated items keep their DeepPhe name and are dimmed. Items that DeepPhe marked as uncertain carry an **`uncertain`** chip.
+**What you see.** In the Patient Summary, the **Neoplasm** section carries `Metastatic Carcinoma` at 100% confidence **and** `Metastatic Lesion` with a **`negated`** chip. Negated items keep their DeepPhe name and are dimmed.
 
-![The Patient Summary for the second patient, with negated findings and uncertain chips](../assets/screenshots/end-user/exercise-negated-summary.png)
+![The Patient Summary for the second patient, with negated findings](../assets/screenshots/end-user/exercise-negated-summary.png)
 
 **Why this matters.** "No metastatic lesion" is not the same as "no information about metastatic lesions." The first is a positive clinical assertion someone wrote in a note; the second is silence. Collapsing those two into one state is among the most consequential errors you can make with NLP-derived data, because it turns a documented rule-out into an apparent absence of evidence — or worse, treats an absence as a rule-out. The Visualizer renders negated items distinctly. It does not decide whether an affirmed finding and a negated one contradict each other; that judgment is yours.
-
-Treat an `uncertain` chip as an instruction to open the source, not as a defect in the data.
 
 ### 4c. The confidence threshold changes what stands out
 
@@ -187,7 +185,7 @@ Had this been flattened into a single `metastatic: true/false` field, this patie
 The click path matters more than the specific patients. To reproduce the exercise on a different dataset:
 
 1. **For Discovery 1**, look for a patient with more than one cancer entry where the locations are anatomically inconsistent with a single primary, and whose timeline shows a gap followed by a cluster. Sort the Selected Patients table by document count and start with the richest records.
-2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for negated findings or `uncertain` chips in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
+2. **For Discovery 2**, narrow to a stage or behavior value, then add a demographic filter until the cohort reaches one or two patients. Open them and look for negated findings in the Patient Summary, or for a TNM value that disagrees with the recorded stage.
 3. **In either case**, read the low-confidence findings before concluding a patient is uninteresting. The most instructive records are often the ones whose contradictions sit below 100%.
 
 ## Presenting this as a demonstration

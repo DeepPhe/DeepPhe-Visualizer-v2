@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-unnecessary-act, testing-library/no-container */
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,26 +25,32 @@ function renderComponent(element) {
 }
 
 describe("PatientSummaryCard", () => {
-  it("shows DeepPhe's own tags only, ignoring a conflicted flag in older data", () => {
+  it("labels negated findings only, and keeps every finding (#49)", () => {
+    const names = ["Mass", "Nausea", "Lymph Node Metastasis", "Lymph Node Metastasis"];
     const sections = [
       {
         key: "findings",
         label: "Findings",
         items: [
-          { name: "Lymph Node Metastasis", uncertain: true, conflicted: true },
-          { name: "Lymph Node Metastasis", negated: true },
+          { name: names[0], uncertain: true, conflicted: true },
+          { name: names[1], historic: true, documentIds: ["d1"], selection: { documentIds: ["d1"] } },
+          { name: names[2] },
+          { name: names[3], negated: true, historic: true },
         ],
       },
     ];
 
-    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
+    const { container, unmount } = renderComponent(
+      <PatientSummaryCard sections={sections} onSelectItem={() => {}} />
+    );
 
-    expect(container.textContent).toContain("uncertain");
     // A negated finding keeps DeepPhe's name and gets the flag, never a "No ..." name.
     expect(container.textContent).not.toContain("No Lymph Node Metastasis");
     const chips = [...container.querySelectorAll(".MuiChip-label")].map((chip) => chip.textContent);
-    expect(chips).toEqual(["uncertain", "negated"]);
-    expect(container.textContent).not.toMatch(/conflicted/i);
+    expect(chips).toEqual(["negated"]);
+    expect(container.innerHTML).not.toMatch(/conflicted|historic|uncertain/i);
+    const scroll = container.querySelector('[data-testid="patient-summary-card-scroll"]');
+    expect(scroll.textContent).toBe(`Findings${names.join("")}negated`);
 
     unmount();
   });
@@ -66,21 +73,30 @@ describe("PatientSummaryCard", () => {
     unmount();
   });
 
-  it("labels a historic finding in text, apart from the same finding without the tag", () => {
+  it("gives a historic finding the same color as any other", () => {
+    const linked = { documentIds: ["d1"], selection: { documentIds: ["d1"] } };
     const sections = [
       {
         key: "findings",
         label: "Findings",
-        items: [{ name: "Nausea" }, { name: "Nausea", historic: true }],
+        items: [
+          { name: "Nausea", ...linked },
+          { name: "Nausea", ...linked, historic: true },
+          { name: "Heart" },
+          { name: "Heart", historic: true },
+        ],
       },
     ];
 
-    const { container, unmount } = renderComponent(<PatientSummaryCard sections={sections} />);
-
-    const chips = [...container.querySelectorAll(".MuiChip-label")].filter(
-      (chip) => chip.textContent === "historic"
+    const { container, unmount } = renderComponent(
+      <PatientSummaryCard sections={sections} onSelectItem={() => {}} />
     );
-    expect(chips).toHaveLength(1);
+    const colors = (selector) =>
+      [...container.querySelectorAll(selector)].map((node) => getComputedStyle(node).color);
+    const [link, historicLink] = colors('button[aria-label^="Nausea"]');
+    expect(historicLink).toBe(link);
+    const [plain, historicPlain] = colors("span.MuiTypography-body2");
+    expect(historicPlain).toBe(plain);
 
     unmount();
   });
