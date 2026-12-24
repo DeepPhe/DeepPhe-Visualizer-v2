@@ -95,7 +95,9 @@ describe("PatientSummaryCard", () => {
       [...container.querySelectorAll(selector)].map((node) => getComputedStyle(node).color);
     const [link, historicLink] = colors('button[aria-label^="Nausea"]');
     expect(historicLink).toBe(link);
-    const [plain, historicPlain] = colors("span.MuiTypography-body2");
+    const [plain, historicPlain] = colors(
+      '[data-testid="patient-summary-card-scroll"] span.MuiTypography-body2'
+    );
     expect(historicPlain).toBe(plain);
 
     unmount();

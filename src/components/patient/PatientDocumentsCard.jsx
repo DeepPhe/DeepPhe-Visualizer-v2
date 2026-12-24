@@ -45,13 +45,13 @@ import useTimelineKeyFit, { KEY_GAP } from "../../hooks/useTimelineKeyFit";
 import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import {
-  COMPACT_TIMELINE_WIDTH,
   DOCUMENT_CHART_BORDER_WIDTH,
   TIMELINE_CONTENT_PADDING_X,
   TIMELINE_PLOT_INSET,
+  getTimelineFrame,
 } from "../../constants/timelineFrame";
 import { getReadableTextColor } from "../../utils/colorContrast";
-import { PATIENT_VIEW_TYPE, getTimelineTypeScale } from "../../constants/patientViewTypography";
+import { TYPE, getTimelineTypeScale } from "../../constants/typography";
 import {
   SECTION_HEADER_SX,
   TIMELINE_HEADER_TITLE_ROW_SX,
@@ -81,16 +81,13 @@ import {
   STACKS_COLLAPSED_STATUS,
   STACKS_EXPANDED_STATUS,
 } from "../../constants/uiExplanations";
+import { useTextScale } from "../../utils/textSize";
 
 export { resolveResponsiveTickCount };
 
 const EPISODE_SELECT_ALL = "__all__";
 const EPISODE_SELECT_HIDDEN = "__hidden__";
 
-// Below this rendered width the left label gutter would swallow the plot, so we
-// switch to a "compact" layout: report-type labels sit above each lane, fonts
-// and dots grow, and fewer date ticks are drawn.
-const COMPACT_WIDTH_BREAKPOINT = COMPACT_TIMELINE_WIDTH;
 // Half of this shows outside the open document's marker: a gap, then the outline.
 const SELECTED_OUTLINE_WIDTH = 5;
 // Space between the detail axis's labels and the top of the overview strip.
@@ -166,11 +163,13 @@ export function getTimelineSvgColors(theme) {
 }
 
 // Derives a content-sized viewBox from the measured width and report-type count.
+// On a narrow container, where the left label gutter would swallow the plot, the layout is
+// "compact": report-type labels sit above each lane, dots grow, and fewer date ticks are drawn.
 // Width remains responsive, while height is the exact space needed for the
 // lanes and date axis. This prevents a short timeline from being stretched into
 // a large, mostly empty canvas on wide screens.
-function computeChartLayout({ width }) {
-  const compact = width < COMPACT_WIDTH_BREAKPOINT;
+function computeChartLayout({ width, textScale }) {
+  const { scale, compact } = getTimelineFrame(width, textScale);
 
   const plotTop = compact ? 10 : 8;
   // Footer holds the detail date axis and its labels. The overview strip below
@@ -192,7 +191,7 @@ function computeChartLayout({ width }) {
   const dimensions = {
     // Keep the viewBox at the rendered width so preserveAspectRatio never
     // letterboxes the timeline vertically on phone-sized containers.
-    svgWidth: Math.max(compact ? 160 : COMPACT_WIDTH_BREAKPOINT, Math.round(width)),
+    svgWidth: Math.max(160, Math.round(width) / scale),
     plotLeft,
     plotRight,
     plotTop,
@@ -210,19 +209,18 @@ function computeChartLayout({ width }) {
   const typeScale = {
     compact,
     labelMode: compact ? "top" : "left",
-    // rowLabelFont, tickFont and axisTitleFont, shared with the Event Timeline.
-    ...getTimelineTypeScale(compact),
+    // rowLabelFont, tickFont, axisTitleFont and stackFont, shared with the Event Timeline.
+    ...getTimelineTypeScale(textScale),
     tickLabelOffset,
     tickCount: resolveResponsiveTickCount(plotWidth, maxTickCount),
     pointRadius,
     stackRadius,
-    stackFont: compact ? 12 : 11,
     selectedRadius: compact ? 8.75 : 7.5,
     selectedRingRadius: compact ? 14.5 : 12.5,
     eventRelatedRingRadius: compact ? 12.5 : 11,
   };
 
-  return { dimensions, typeScale };
+  return { dimensions, typeScale, scale };
 }
 
 function getPointAriaLabel(point, { isRelevant = false } = {}) {
@@ -283,7 +281,7 @@ function EpisodeFilterDropdown({
   );
 
   return (
-    <FormControl size="small" sx={{ minWidth: 260, flex: "1 1 260px", maxWidth: 380 }}>
+    <FormControl size="small" sx={{ minWidth: "min(100%, 16.25rem)", flex: "1 1 16.25rem", maxWidth: "23.75rem" }}>
       <InputLabel id={`${selectId}-label`}>{labelContent}</InputLabel>
       <Select
         native
@@ -453,6 +451,7 @@ export default function PatientDocumentsCard({
   // Rendered width of the chart container, tracked so labels and ticks can
   // respond without coupling the chart to an arbitrary panel height.
   const [chartWidth, setChartWidth] = useState(1200);
+  const textScale = useTextScale();
   const resizeObserverRef = useRef(null);
 
   // Callback ref: (re)attaches a ResizeObserver whenever the chart container
@@ -514,12 +513,17 @@ export default function PatientDocumentsCard({
 
   // The model applies the measured width and derives height directly from its
   // report-type row count.
-  const { dimensions: layoutDimensions, typeScale } = useMemo(
+  const {
+    dimensions: layoutDimensions,
+    typeScale,
+    scale: chartScale,
+  } = useMemo(
     () =>
       computeChartLayout({
         width: chartWidth,
+        textScale,
       }),
-    [chartWidth]
+    [chartWidth, textScale]
   );
   const timelineSignature = useMemo(
     () =>
@@ -903,6 +907,7 @@ export default function PatientDocumentsCard({
       onToggle={toggleLink}
       testId="document-timeline-link"
       compact={typeScale.compact}
+      scale={chartScale}
       plotLeft={plotLeft}
       stripTop={overviewTop}
       stripBandCenter={overviewLayout.bandTop + overviewLayout.bandHeight / 2}
@@ -936,12 +941,7 @@ export default function PatientDocumentsCard({
               component="h2"
               variant="subtitle1"
               className="MuiCardHeader-title"
-              sx={{
-                fontWeight: 700,
-                lineHeight: 1.25,
-                ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
-                flexShrink: 0,
-              }}
+              sx={{ ...TYPE.panelTitle, flexShrink: 0 }}
             >
               Patient Document Timeline
             </Typography>
@@ -1065,7 +1065,7 @@ export default function PatientDocumentsCard({
           <Stack spacing={0.5} sx={embedded ? { minHeight: 0 } : undefined}>
             {isCollapsedTimestampMode ? (
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ rowGap: 1 }}>
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                <Typography variant="caption" sx={{ fontWeight: 600 }}>
                   Document Episode Type:
                 </Typography>
                 {/* An episode without documents would be a dropdown with nothing to choose. */}
@@ -1102,7 +1102,7 @@ export default function PatientDocumentsCard({
                     // The SVG holds exactly one compact lane per report type, the
                     // date axis and the overview strip—no viewport-sized filler.
                     // Add the two border pixels outside the content-sized SVG.
-                    height: isImproved ? `${chartHeight}px` : `calc(${chartHeight}px + 2px)`,
+                    height: `${chartHeight * chartScale + (isImproved ? 0 : 2)}px`,
                   }}
                 >
                   {/* Before the chart, whose first stops are the slider's handles, so that Tab

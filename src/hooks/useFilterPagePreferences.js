@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { THEME_OPTIONS, THEME_STORAGE_KEY } from "../themes";
+import { useTextScale } from "../utils/textSize";
 
-const FONT_SCALE_STORAGE_KEY = "filterPageFontScale";
 const HIGH_CONTRAST_STORAGE_KEY = "filterPageHighContrast";
 const REDUCED_MOTION_STORAGE_KEY = "filterPageReducedMotion";
 const COMPACT_MODE_STORAGE_KEY = "filterPageCompactMode";
@@ -28,7 +28,6 @@ export const CANCER_SOURCE = Object.freeze({ OMOP: "omop", NLP: "nlp", BOTH: "bo
 // How a filter card sorts its values: "alpha" by label, "value" by patient count.
 export const FILTER_SORT_MODES = ["alpha-asc", "alpha-desc", "value-asc", "value-desc"];
 
-export const FONT_SCALE_OPTIONS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 export const STACK_GAP_OPTIONS = [2, 4, 6, 8, 12, 16];
 
 export const SLACK_DISTRIBUTION_MODE = {
@@ -43,24 +42,6 @@ export const FILTER_PANEL_DENSITY_MODE = {
   COMPACT: "compact",
   COMPACT_PLUS: "compact-plus",
 };
-
-export function findClosestFontScaleIndex(value) {
-  const numericValue = Number(value);
-  if (!Number.isFinite(numericValue)) {
-    return FONT_SCALE_OPTIONS.indexOf(1);
-  }
-
-  let bestIndex = 0;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  FONT_SCALE_OPTIONS.forEach((option, index) => {
-    const distance = Math.abs(option - numericValue);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
-    }
-  });
-  return bestIndex;
-}
 
 function tryLocalStorage(fn) {
   try {
@@ -83,17 +64,6 @@ function getInitialThemeKey() {
     return "obsidian";
   }
   return "govuk";
-}
-
-function getInitialFontScale() {
-  try {
-    const stored = Number.parseFloat(localStorage.getItem(FONT_SCALE_STORAGE_KEY) || "");
-    const hasMatch = FONT_SCALE_OPTIONS.some((scale) => Math.abs(scale - stored) < 0.001);
-    if (hasMatch) return stored;
-  } catch {
-    // localStorage unavailable
-  }
-  return 1;
 }
 
 function getInitialBooleanPref(storageKey, defaultValue = false) {
@@ -192,7 +162,7 @@ function getInitialFilterPanelDensityMode() {
  */
 export function useFilterPagePreferences() {
   const [themeKey, setThemeKey] = useState(getInitialThemeKey);
-  const [fontScale, setFontScale] = useState(getInitialFontScale);
+  const fontScale = useTextScale();
   const [highContrast, setHighContrast] = useState(
     () => getInitialBooleanPref(HIGH_CONTRAST_STORAGE_KEY)
   );
@@ -234,17 +204,6 @@ export function useFilterPagePreferences() {
     if (!THEME_OPTIONS.some((option) => option.key === nextKey)) return;
     setThemeKey(nextKey);
     tryLocalStorage(() => localStorage.setItem(THEME_STORAGE_KEY, nextKey));
-  }, []);
-
-  const changeFontScale = useCallback((delta) => {
-    setFontScale((prev) => {
-      if (!Number.isFinite(delta) || delta === 0) return prev;
-      const currentIndex = findClosestFontScaleIndex(prev);
-      const nextIndex = Math.max(0, Math.min(FONT_SCALE_OPTIONS.length - 1, currentIndex + Math.sign(delta)));
-      const next = FONT_SCALE_OPTIONS[nextIndex];
-      tryLocalStorage(() => localStorage.setItem(FONT_SCALE_STORAGE_KEY, String(next)));
-      return next;
-    });
   }, []);
 
   const toggleHighContrast = useCallback(() => {
@@ -352,7 +311,6 @@ export function useFilterPagePreferences() {
     isDrawerExpanded,
     setIsDrawerExpanded,
     changeTheme,
-    changeFontScale,
     toggleHighContrast,
     toggleReducedMotion,
     toggleShowBarBehindDots,

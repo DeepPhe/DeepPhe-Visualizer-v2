@@ -35,6 +35,7 @@ import {
   describeCardTotal,
   describeFilterRowCount,
 } from "../constants/uiExplanations";
+import { TYPE } from "../constants/typography";
 
 const SORT_MODES = ["value-desc", "value-asc", "alpha-asc", "alpha-desc"];
 const VALUE_SORT_MODES = ["value-desc", "value-asc"];
@@ -1747,7 +1748,6 @@ function HorizontalBarFilter({
           onToggleExpanded={handleToggleExpanded}
           showInlineTitle={showInlineTitle}
           resolvedTitle={resolvedTitle}
-          safeFontScale={safeFontScale}
           showSortCycleControl={showSortCycleControl}
           currentSortLabel={currentSortLabel}
           sortButtonLabel={sortButtonLabel}
@@ -2133,7 +2133,7 @@ function HorizontalBarFilter({
             {totalExplanation ? (
               <Box
                 className="horizontal-bar-filter-total-explanation"
-                sx={{ color: "text.secondary", fontSize: `${Math.max(10, textFontSize - 1)}px` }}
+                sx={{ color: "text.secondary", fontSize: TYPE.axisTick.fontSize }}
               >
                 {totalExplanation}
               </Box>

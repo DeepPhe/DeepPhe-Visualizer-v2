@@ -23,6 +23,7 @@ import SectionCollapseToggle from "./SectionCollapseToggle";
 import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
 import { formatDisplayDate } from "../../utils/patientView/displayDate";
 import { describeBelowLevel, describeBelowLevelHeading } from "../../constants/uiExplanations";
+import { TYPE } from "../../constants/typography";
 
 // Normalized 0–1 confidence → rounded percentage for display; "—" when absent.
 function formatConfidencePercent(value) {
@@ -105,7 +106,7 @@ function SummaryItem({
         <Box
           component="span"
           aria-hidden={isClickable ? "true" : undefined}
-          sx={{ ml: 0.4, fontSize: "0.6rem", fontWeight: 700, color: "text.secondary" }}
+          sx={{ ml: 0.4, ...TYPE.badge, color: "text.secondary" }}
         >
           {visibleDetail}
         </Box>
@@ -157,7 +158,7 @@ function SummaryItem({
             minWidth: 24,
             borderRadius: 0.5,
             font: "inherit",
-            fontSize: "0.875rem",
+            fontSize: TYPE.body.fontSize,
             lineHeight: 1.25,
             textAlign: "left",
             cursor: "pointer",
@@ -218,9 +219,8 @@ function SummaryItem({
           label="negated"
           size="small"
           sx={{
-            height: 16,
-            fontSize: "0.6rem",
-            fontWeight: 600,
+            height: "1.125rem",
+            ...TYPE.badge,
             bgcolor: alpha(theme.palette.error.main, 0.08),
             color: getTintedTextColor(theme, theme.palette.error.main, 0.08),
             border: `1px solid ${alpha(theme.palette.error.main, 0.35)}`,
@@ -391,7 +391,7 @@ export default function PatientSummaryCard({
           // than pinned to the top like a lone icon button.
           "& .MuiCardHeader-action": { alignSelf: "center", m: 0 },
         }}
-        titleTypographyProps={{ component: "h2", variant: "subtitle1", sx: { fontWeight: 700 } }}
+        titleTypographyProps={{ component: "h2", variant: "subtitle1" }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
             {sections.length > 0 && expanded ? (
@@ -409,10 +409,8 @@ export default function PatientSummaryCard({
                 >
                   <Typography
                     component="span"
-                    sx={{
-                      fontSize: "inherit",
-                      whiteSpace: "nowrap",
-                    }}
+                    variant="body2"
+                    sx={{ whiteSpace: "nowrap" }}
                   >
                     Confidence:{" "}
                     <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
@@ -434,11 +432,10 @@ export default function PatientSummaryCard({
                     sx={{ width: { xs: 84, sm: 116 } }}
                   />
                   <Typography
-                    variant="caption"
+                    variant="body2"
                     aria-hidden
                     sx={{
-                      fontSize: "inherit",
-                      minWidth: 34,
+                      minWidth: "2.125rem",
                       textAlign: "right",
                       fontVariantNumeric: "tabular-nums",
                       fontWeight: 700,
@@ -522,8 +519,7 @@ export default function PatientSummaryCard({
                           px: 0.75,
                           py: 0.1,
                           borderRadius: "4px",
-                          fontSize: "0.62rem",
-                          fontWeight: 700,
+                          ...TYPE.badge,
                           letterSpacing: "0.05em",
                           textTransform: "uppercase",
                         }}
@@ -538,7 +534,7 @@ export default function PatientSummaryCard({
                           component="h4"
                           variant="caption"
                           color="text.secondary"
-                          sx={{ display: "block", fontWeight: 700, mt: section.entries.length > 0 ? 0.5 : 0 }}
+                          sx={{ display: "block", fontWeight: 600, mt: section.entries.length > 0 ? 0.5 : 0 }}
                         >
                           {describeBelowLevelHeading(section.belowEntries.length, confidenceThreshold)}
                         </Typography>
@@ -582,7 +578,7 @@ export default function PatientSummaryCard({
             ? `Source documents for ${contextMenu.selection.prettyName}`
             : undefined,
         }}
-        slotProps={{ paper: { sx: { maxHeight: 360, maxWidth: 420 } } }}
+        slotProps={{ paper: { sx: { maxHeight: 360, maxWidth: "min(26.25rem, calc(100vw - 32px))" } } }}
       >
         <ListSubheader
           component="div"
@@ -596,8 +592,7 @@ export default function PatientSummaryCard({
           <Box
             component="div"
             sx={{
-              fontWeight: 700,
-              fontSize: "0.7rem",
+              ...TYPE.badge,
               textTransform: "uppercase",
               letterSpacing: "0.05em",
             }}
@@ -614,14 +609,13 @@ export default function PatientSummaryCard({
               mt: 0.25,
             }}
           >
-            <Box component="span" sx={{ fontSize: "0.68rem", fontWeight: 400 }}>
+            <Box component="span" sx={TYPE.axisTick}>
               Select to open
             </Box>
             <Box
               component="span"
               sx={{
-                fontSize: "0.62rem",
-                fontWeight: 700,
+                ...TYPE.badge,
                 textTransform: "uppercase",
                 letterSpacing: "0.04em",
                 color: "text.disabled",

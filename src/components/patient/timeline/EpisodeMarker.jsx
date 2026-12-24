@@ -61,18 +61,16 @@ export default function EpisodeMarkerIcon({
   episodeLabel,
   color,
   strokeColor,
-  size = 18,
   hollow = false,
 }) {
   return (
     <svg
-      width={size}
-      height={size}
       viewBox="-9 -9 18 18"
       aria-hidden="true"
       focusable="false"
       data-episode-marker={episodeLabel}
-      style={{ flexShrink: 0 }}
+      // 18 px at 100% text size.
+      style={{ width: "1.125rem", height: "1.125rem", flexShrink: 0 }}
     >
       <path
         d={getEpisodeMarkerPath(episodeLabel, EPISODE_MARKER_RADIUS)}
@@ -88,6 +86,5 @@ EpisodeMarkerIcon.propTypes = {
   episodeLabel: PropTypes.string.isRequired,
   color: PropTypes.string.isRequired,
   strokeColor: PropTypes.string.isRequired,
-  size: PropTypes.number,
   hollow: PropTypes.bool,
 };

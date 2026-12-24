@@ -2,6 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, ListSubheader, Menu, MenuItem, Typography } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
+import { TYPE } from "../../../constants/typography";
 
 /**
  * The documents of one collapsed stack on the document timeline, in date order, each of which can
@@ -27,7 +28,7 @@ export default function DocumentStackMenu({
       anchorReference="anchorPosition"
       anchorPosition={position || undefined}
       MenuListProps={{ dense: true, "aria-label": title }}
-      slotProps={{ paper: { sx: { maxHeight: 360, maxWidth: 420 } } }}
+      slotProps={{ paper: { sx: { maxHeight: 360, maxWidth: "min(26.25rem, calc(100vw - 32px))" } } }}
       data-testid="document-timeline-stack-menu"
     >
       <ListSubheader
@@ -35,8 +36,8 @@ export default function DocumentStackMenu({
         role="presentation"
         sx={{ py: 0.5, lineHeight: 1.35, color: "text.secondary", bgcolor: "background.paper" }}
       >
-        <Box sx={{ fontWeight: 700, fontSize: "0.75rem" }}>{title}</Box>
-        <Box sx={{ fontSize: "0.7rem", mt: 0.25 }}>Select to open</Box>
+        <Box sx={TYPE.label}>{title}</Box>
+        <Box sx={{ ...TYPE.axisTick, mt: 0.25 }}>Select to open</Box>
       </ListSubheader>
       {documents.map((document) => {
         const isOpen = document.id === selectedDocumentId;

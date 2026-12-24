@@ -6,6 +6,7 @@ import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import { fadeSurface, getTintedTextColor } from "../../utils/colorContrast";
 import { getSummaryDetailSections, groupSectionItems } from "../../controllers/patientSummary";
+import { TYPE } from "../../constants/typography";
 
 // Responsive column counts for the detail Masonry. Kept as a named constant so
 // the SSR-fallback resolution below stays in sync with the `columns` prop.
@@ -69,7 +70,7 @@ function getDetailItemConfidence(item) {
 
 function renderDetailItemChips(item) {
   return FLAG_CHIP_DEFINITIONS.filter((flag) => Boolean(item?.[flag.key])).map((flag) => (
-    <Chip key={flag.key} label={flag.label} color={flag.color} size="small" variant="outlined" sx={{ height: 20 }} />
+    <Chip key={flag.key} label={flag.label} color={flag.color} size="small" variant="outlined" sx={{ height: "1.25rem" }} />
   ));
 }
 
@@ -135,7 +136,7 @@ function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
                   px: 0.5,
                   py: 0,
                   borderRadius: "9px",
-                  fontSize: "0.65rem",
+                  ...TYPE.badge,
                   lineHeight: 1.5,
                   border: "1px solid",
                   borderColor: badgeColor.borderColor,
@@ -172,7 +173,7 @@ function FoldToggle({ hiddenCount, isOpen, onToggle, controlsId, noun, accentCol
       aria-label={isOpen ? `Show fewer ${noun}` : `${hiddenCount} more ${noun}`}
       sx={{
         color: accentColor,
-        fontSize: "0.75rem",
+        fontSize: TYPE.caption.fontSize,
         fontWeight: 700,
         px: 0.75,
         py: 0.125,
@@ -213,7 +214,7 @@ function AttributeGroup({ block, sectionKey, accentColor, badgeColorByChipColor 
       sx={{ minWidth: 0 }}
     >
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75, mb: 0.25 }}>
-        <Typography component="span" variant="body2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+        <Typography component="span" variant="body2" sx={{ fontWeight: 600, lineHeight: 1.25 }}>
           {block.label}
         </Typography>
         <Typography
@@ -410,7 +411,7 @@ function DetailPanel({ row, onPatientOpen }) {
   const canShowDocumentViewerButton = typeof onPatientOpen === "function" && Boolean(patientId);
   const detailPanelHeader = (
     <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-      <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
+      <Typography component="h3" variant="subtitle2">
         Patient Summary
       </Typography>
       {canShowDocumentViewerButton ? (
@@ -444,7 +445,7 @@ function DetailPanel({ row, onPatientOpen }) {
             onMouseDown={(event) => event.stopPropagation()}
             sx={{ ml: "auto", pr: 0.5 }}
           >
-            <Typography component="span" sx={{ fontSize: "inherit", whiteSpace: "nowrap" }}>
+            <Typography component="span" variant="body2" sx={{ whiteSpace: "nowrap" }}>
               Confidence:{" "}
               <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
                 {`>=${confidenceThreshold}%`}
@@ -463,11 +464,10 @@ function DetailPanel({ row, onPatientOpen }) {
               sx={{ width: { xs: 84, sm: 116 } }}
             />
             <Typography
-              variant="caption"
+              variant="body2"
               aria-hidden
               sx={{
-                fontSize: "inherit",
-                minWidth: 34,
+                minWidth: "2.125rem",
                 textAlign: "right",
                 fontVariantNumeric: "tabular-nums",
                 fontWeight: 700,
@@ -583,8 +583,7 @@ function DetailPanel({ row, onPatientOpen }) {
                   px: 0.75,
                   py: 0.125,
                   borderRadius: "6px",
-                  fontSize: "0.7rem",
-                  fontWeight: 700,
+                  ...TYPE.badge,
                   letterSpacing: "0.03em",
                   textTransform: "uppercase",
                   whiteSpace: "nowrap",

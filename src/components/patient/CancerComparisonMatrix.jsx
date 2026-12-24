@@ -6,7 +6,7 @@ import {
   describeDocumentedCount,
 } from "../../controllers/cancerComparison";
 import CancerFactCell from "./CancerFactCell";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 import { sectionRuleColor } from "./patientSectionChrome";
 
 /**
@@ -70,7 +70,7 @@ export default function CancerComparisonMatrix({
               <Typography
                 variant="caption"
                 color="text.secondary"
-                sx={PATIENT_VIEW_TYPE.fieldLabel}
+                sx={TYPE.label}
               >
                 Attribute
               </Typography>
@@ -83,7 +83,7 @@ export default function CancerComparisonMatrix({
                 sx={{ borderBottom: 1, borderColor: "divider" }}
                 title={column.title ? `Full ID: ${column.title}` : undefined}
               >
-                <Typography component="span" sx={{ ...PATIENT_VIEW_TYPE.panelTitle, fontSize: "0.875rem", mr: 0.75 }}>
+                <Typography component="span" sx={{ ...TYPE.groupTitle, mr: 0.75 }}>
                   {column.label}
                 </Typography>
                 <Tooltip
@@ -121,7 +121,7 @@ export default function CancerComparisonMatrix({
               >
                 <Typography
                   variant="caption"
-                  sx={{ ...PATIENT_VIEW_TYPE.fieldLabel, textTransform: "uppercase", letterSpacing: 0.5 }}
+                  sx={{ ...TYPE.label, textTransform: "uppercase", letterSpacing: 0.5 }}
                   color="text.secondary"
                 >
                   {section.label}
@@ -146,7 +146,7 @@ export default function CancerComparisonMatrix({
                     component="span"
                     variant="caption"
                     color="text.secondary"
-                    sx={PATIENT_VIEW_TYPE.fieldLabel}
+                    sx={TYPE.label}
                   >
                     {row.label}
                   </Typography>

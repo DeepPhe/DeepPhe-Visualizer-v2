@@ -10,7 +10,7 @@ import ZoomInIcon from "@mui/icons-material/ZoomIn";
 import ZoomOutIcon from "@mui/icons-material/ZoomOut";
 import usePatientViewPresentation from "../../../hooks/usePatientViewPresentation";
 
-const BUTTON_SX = { width: 24, height: 24, p: 0.25 };
+const BUTTON_SX = { width: "max(24px, 1.5rem)", height: "max(24px, 1.5rem)", p: 0.25 };
 
 function ControlButton({ title, label, onClick, disabled, children }) {
   return (

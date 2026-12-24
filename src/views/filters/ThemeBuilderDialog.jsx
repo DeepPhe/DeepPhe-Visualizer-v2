@@ -16,7 +16,8 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { MONOSPACE_STACK, THEME_OPTIONS } from "../../themes";
+import { MONOSPACE_STACK } from "../../constants/typography";
+import { THEME_OPTIONS } from "../../themes";
 import { toColorInputHexValue } from "./themeColorOverrides";
 
 /**
@@ -124,7 +125,7 @@ export default function ThemeBuilderDialog({
                               label="Pick"
                               value={colorPickerValue}
                               onChange={(event) => onEntryChange(entry, event.target.value)}
-                              sx={{ width: 96, flexShrink: 0 }}
+                              sx={{ width: "6rem", flexShrink: 0 }}
                               inputProps={{
                                 "aria-label": `${entry.pathLabel} color picker`,
                               }}

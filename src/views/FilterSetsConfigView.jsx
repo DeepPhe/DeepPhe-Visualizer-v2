@@ -26,8 +26,9 @@ import { ThemeProvider } from "@mui/material/styles";
 import { Link as RouterLink } from "react-router-dom";
 import { FILTER_SETS } from "./filterSets";
 import { THEME_OPTIONS, THEME_STORAGE_KEY, getThemeByKey } from "../themes";
+import { MONOSPACE_STACK, TYPE } from "../constants/typography";
 
-const CONTEXT_HEADER_SX = { fontWeight: 700, letterSpacing: 0.2 };
+const CONTEXT_HEADER_SX = { fontWeight: 600, letterSpacing: 0.2 };
 
 function getInitialThemeKey() {
   try {
@@ -106,7 +107,7 @@ function FilterEntryRow({ filterEntry, onToggleEnabled }) {
             variant="body2"
             sx={{
               fontWeight: 600,
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontFamily: MONOSPACE_STACK,
               wordBreak: "break-word",
             }}
           >
@@ -237,13 +238,13 @@ export default function FilterSetsConfigView() {
   const getHeaderSx = useCallback(
     () => ({
       ...CONTEXT_HEADER_SX,
-      fontWeight: custom.headerFontWeight || 700,
+      fontWeight: 600,
       letterSpacing: custom.headerLetterSpacing || "0.2px",
       textTransform: custom.headerTransform || "none",
-      fontSize: custom.headerFontSize || undefined,
+      fontSize: TYPE.caption.fontSize,
       color: custom.headerColor || "text.primary",
     }),
-    [custom.headerColor, custom.headerFontSize, custom.headerFontWeight, custom.headerLetterSpacing, custom.headerTransform]
+    [custom.headerColor, custom.headerLetterSpacing, custom.headerTransform]
   );
 
   return (
@@ -309,9 +310,9 @@ export default function FilterSetsConfigView() {
                       <FormControl
                         size="small"
                         sx={{
-                          minWidth: 130,
-                          fontSize: "0.75rem",
-                          height: 32,
+                          minWidth: "8.125rem",
+                          fontSize: TYPE.caption.fontSize,
+                          height: "2rem",
                           bgcolor: "background.paper",
                         }}
                       >
@@ -322,10 +323,10 @@ export default function FilterSetsConfigView() {
                           value={themeKey}
                           onChange={handleThemeChange}
                           label="Theme"
-                          sx={{ height: 32, "& .MuiSelect-select": { py: 0.5 } }}
+                          sx={{ height: "2rem", "& .MuiSelect-select": { py: 0.5 } }}
                         >
                           {THEME_OPTIONS.map((option) => (
-                            <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                            <MenuItem key={option.key} value={option.key}>
                               {option.label}
                             </MenuItem>
                           ))}
@@ -389,7 +390,7 @@ export default function FilterSetsConfigView() {
                           <Typography
                             variant="caption"
                             color="text.secondary"
-                            sx={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
+                            sx={{ fontFamily: MONOSPACE_STACK }}
                           >
                             {filterSet.id}
                           </Typography>

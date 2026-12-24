@@ -42,6 +42,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  localStorage.clear();
+  document.documentElement.removeAttribute("style");
   if (originalRealData === undefined) {
     delete process.env.REACT_APP_REAL_DATA;
   } else {
@@ -78,27 +80,26 @@ describe("AccessibilityMenu", () => {
   });
 
   it("steps text size, and keeps the button focusable but inert at the limit", () => {
-    const onChangeFontScale = jest.fn();
-    const panel = openMenu({
-      fontScalePercentLabel: "150%",
-      canDecreaseFontScale: true,
-      canIncreaseFontScale: false,
-      onChangeFontScale,
-    });
-    expect(panel.querySelector('[role="group"][aria-label="Text size"]').textContent).toBe("150%");
-
+    localStorage.setItem("filterPageFontScale", "1.25");
+    const panel = openMenu();
+    const readout = panel.querySelector('[role="group"][aria-label="Text size"]');
     const increase = panel.querySelector('[aria-label="Increase text size"]');
+    expect(readout.textContent).toBe("125%");
+    expect(increase.getAttribute("aria-disabled")).toBe("false");
+
+    click(increase);
+    expect(readout.textContent).toBe("150%");
     expect(increase.disabled).toBe(false);
     expect(increase.getAttribute("aria-disabled")).toBe("true");
     click(increase);
-    expect(onChangeFontScale).not.toHaveBeenCalled();
+    expect(readout.textContent).toBe("150%");
 
     click(panel.querySelector('[aria-label="Decrease text size"]'));
-    expect(onChangeFontScale).toHaveBeenCalledWith(-1);
+    expect(readout.textContent).toBe("125%");
   });
 
   it("names each text size button in a tooltip, at the limit too", async () => {
-    const panel = openMenu({ canDecreaseFontScale: true, canIncreaseFontScale: false, onChangeFontScale: jest.fn() });
+    const panel = openMenu();
     for (const label of ["Decrease text size", "Increase text size"]) {
       const button = panel.querySelector(`[aria-label="${label}"]`);
       // eslint-disable-next-line no-await-in-loop
@@ -109,12 +110,6 @@ describe("AccessibilityMenu", () => {
       const tooltips = [...document.querySelectorAll('[role="tooltip"]')];
       expect(tooltips.map((tooltip) => tooltip.textContent)).toContain(label);
     }
-  });
-
-  it("leaves text size out where nothing would respond to it", () => {
-    const panel = openMenu();
-    expect(panel.querySelector('[aria-label="Text size"]')).toBeNull();
-    expect(panel.textContent).not.toContain("Text size");
   });
 
   it("states the conformance status without a conformance logo", () => {

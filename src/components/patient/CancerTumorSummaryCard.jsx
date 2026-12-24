@@ -16,7 +16,7 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import { buildCancerComparisonMatrix } from "../../controllers/cancerComparison";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerComparisonTable from "./CancerComparisonTable";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 import { SECTION_HEADER_SX } from "./patientSectionChrome";
 import SectionCollapseToggle from "./SectionCollapseToggle";
 import { getReadableTextColor } from "../../utils/colorContrast";
@@ -54,8 +54,8 @@ function FactBadge({ fact, onSelect = undefined, isActive = false }) {
         minHeight: 24,
         lineHeight: 1.05,
         textTransform: "none",
-        fontSize: "0.68rem",
-        fontWeight: 600,
+        fontSize: TYPE.badge.fontSize,
+        fontWeight: TYPE.badge.fontWeight,
         borderRadius: 999,
         maxWidth: "100%",
         whiteSpace: "normal",
@@ -316,11 +316,7 @@ export default function CancerTumorSummaryCard({
           <Typography
             variant="subtitle1"
             component="h2"
-            sx={{
-              fontWeight: 800,
-              fontSize: "0.95rem",
-              ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
-            }}
+            sx={isImproved ? TYPE.panelTitle : undefined}
           >
             Cancer and Tumor Detail
           </Typography>
@@ -463,7 +459,6 @@ export default function CancerTumorSummaryCard({
                         component="h3"
                         variant="subtitle2"
                         sx={{
-                          fontWeight: 800,
                           cursor: "default",
                           flex: "0 0 auto",
                           mr: 0.2,
@@ -501,7 +496,7 @@ export default function CancerTumorSummaryCard({
                         minWidth: 0,
                       }}
                     >
-                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
                         TNM
                       </Typography>
                       {tnmGroups.map((group) => (
@@ -550,7 +545,7 @@ export default function CancerTumorSummaryCard({
                                 variant="caption"
                                 color="text.secondary"
                                 sx={{
-                                  fontWeight: 700,
+                                  fontWeight: 600,
                                   cursor: "default",
                                 }}
                               >
@@ -586,7 +581,7 @@ export default function CancerTumorSummaryCard({
                 }}
               >
                 <Stack spacing={0.6}>
-                  <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  <Typography component="h3" variant="subtitle2">
                     Details
                   </Typography>
                   <Typography variant="body2">

@@ -10,6 +10,7 @@ import EmbeddedPatientView from "../../components/EmbeddedPatientView";
 import PatientGrid from "../../components/PatientGrid";
 import { getOverlaySurface } from "../../utils/colorContrast";
 import useBottomDockOffset from "../../hooks/useBottomDockOffset";
+import { MONOSPACE_STACK, TYPE } from "../../constants/typography";
 
 export default function PatientDrawer({
   isVisible = false,
@@ -168,7 +169,7 @@ export default function PatientDrawer({
               minHeight: 36,
               flex: 1,
               minWidth: 0,
-              "& .MuiTab-root": { minHeight: 36, py: 0.5, fontSize: "0.75rem" },
+              "& .MuiTab-root": { minHeight: 36, py: 0.5, fontSize: TYPE.caption.fontSize },
             }}
           >
             <Tab
@@ -178,7 +179,7 @@ export default function PatientDrawer({
                   title={filterSummaryText ? `Filters: ${filterSummaryText}` : undefined}
                   sx={{ display: "flex", alignItems: "baseline", gap: 0.75, minWidth: 0 }}
                 >
-                  <Typography component="span" variant="caption" sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
+                  <Typography component="span" variant="caption" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                     {`Selected Patients (${cohortLabel})`}
                   </Typography>
                   {filterSummaryText ? (
@@ -225,7 +226,7 @@ export default function PatientDrawer({
                   <Typography
                     component="span"
                     variant="caption"
-                    sx={{ fontFamily: "ui-monospace, monospace", fontWeight: 500 }}
+                    sx={{ fontFamily: MONOSPACE_STACK, fontWeight: 500 }}
                   >
                     {patientId}
                   </Typography>

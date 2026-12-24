@@ -89,6 +89,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Patient Summary in the drawer**: values of one attribute are grouped under a single
   heading with a count (for example "Treatments (20)"), and a list of more than five shows
   five with a "+ N more" button; concept groups fold the same way
+- **Text size**: the setting in the Accessibility menu enlarges all text on every page, up to 150%. It
+  used to change the filter cards only. Rows, charts and both timelines grow to fit the text (#66)
+- **Text**: the whole app uses one set of text sizes, four weights and one typeface per theme, and no
+  text is smaller than 11 pixels at 100%. The Patient Summary's smallest labels were under 10 (#66)
 - **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
@@ -146,7 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hover, on keyboard focus, to screen readers and in its Filter Details dialog. The example card names
   the marks of both, and the user guide defines them (#9)
 - **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
-  View: text size (filter cards only), high contrast and reduced motion, the WCAG
+  View: text size, high contrast and reduced motion, the WCAG
   conformance status, and links to the Accessibility Statement and to report a problem
   (no report link in real-data builds). The Patient View now follows the saved high
   contrast and reduced motion settings
@@ -195,8 +199,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A **View** control on the patient view switches between the **Improved**
   presentation (default) and the **Alpha** one, and remembers the choice. The
   improved view compares the cancers in one matrix with tumors nested and
-  undocumented fields shown as a dash, drops a level of nested borders, uses
-  four text sizes, bands alternate event lanes, marks negated events with a
+  undocumented fields shown as a dash, drops a level of nested borders,
+  bands alternate event lanes, marks negated events with a
   dashed line as well as red, names the visible date range against the whole
   range, and replaces the two magnifier icons with + and −
 - The improved Cancer and Tumor Detail keeps its height down: TNM reads as one

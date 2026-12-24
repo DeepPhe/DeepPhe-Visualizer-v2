@@ -6,6 +6,7 @@ import ConceptMarker from "../../components/ConceptMarker";
 import { describeCardKind } from "../../constants/uiExplanations";
 import { getAttributeLevelSuffix, parseAttributeClassKey } from "../../utils/attributeLevels";
 import { ProfileBoundary, countRender, profilePropsComparator } from "../../utils/renderProfile";
+import { TYPE } from "../../constants/typography";
 
 // Profiling only: groups the chart timings by how many rows the chart has.
 function rowCountBucket(rowCount) {
@@ -99,7 +100,7 @@ function FilterSectionCard({
             title={
               kindExplanation ? (
                 <>
-                  <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+                  <Box component="span" sx={{ display: "block", fontWeight: 600 }}>
                     {classDisplayName}
                   </Box>
                   {kindExplanation}
@@ -121,10 +122,11 @@ function FilterSectionCard({
                 justifyContent: "space-between",
                 textTransform: "none",
                 fontWeight: 700,
-                minHeight: isCompactDensity ? 24 : 32,
+                flexShrink: 0,
+                minHeight: isCompactDensity ? "max(24px, 1.5rem)" : "2rem",
                 py: isCompactDensity ? 0 : 0.25,
                 px: isCompactDensity ? 0.75 : 1.25,
-                fontSize: isCompactDensity ? "0.75rem" : undefined,
+                fontSize: isCompactDensity ? TYPE.caption.fontSize : undefined,
               }}
             >
               <Box
@@ -139,7 +141,16 @@ function FilterSectionCard({
                 }}
                 title={kindExplanation ? undefined : classDisplayName}
               >
-                <Box component="span" sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                <Box
+                  component="span"
+                  sx={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    // Enlarged, a long name takes a second line instead of being cut off.
+                    ...(fontScale > 1 ? { whiteSpace: "pre-wrap", lineHeight: 1.25 } : {}),
+                  }}
+                >
                   {cardName}
                 </Box>
                 {hasLevelSuffix ? (

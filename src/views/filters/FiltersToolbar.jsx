@@ -33,6 +33,7 @@ import {
   STACK_GAP_OPTIONS,
 } from "../../hooks/useFilterPagePreferences";
 import { THEME_OPTIONS } from "../../themes";
+import { TYPE } from "../../constants/typography";
 
 // Standard is currently the only user-facing density, so the density picker
 // (and the compact-plus-only stack-gap / slack controls) are hidden for now.
@@ -46,10 +47,6 @@ export default function FiltersToolbar({
   selectedPatientCount = 0,
   hasActiveFilters = false,
   isSelectedCountLoading = false,
-  fontScalePercentLabel = "100%",
-  canDecreaseFontScale = false,
-  canIncreaseFontScale = false,
-  onChangeFontScale = undefined,
   highContrast = false,
   onToggleHighContrast = undefined,
   reducedMotion = false,
@@ -145,7 +142,7 @@ export default function FiltersToolbar({
                   gap: 1.25,
                   flexWrap: "wrap",
                   minWidth: 0,
-                  flex: "1 1 260px",
+                  flex: "1 1 16.25rem",
                 }}
               >
                 <Box
@@ -180,7 +177,7 @@ export default function FiltersToolbar({
                   tabIndex={-1}
                   variant="subtitle1"
                   data-testid="filters-page-heading"
-                  sx={{ fontWeight: 800, color: "text.primary", lineHeight: 1.2, outline: "none" }}
+                  sx={{ ...TYPE.pageTitle, color: "text.primary", outline: "none" }}
                 >
                   DeepPhe Patient Cohort Explorer
                 </Typography>
@@ -198,7 +195,7 @@ export default function FiltersToolbar({
                         alignItems: "center",
                         gap: 0.625,
                         px: 1,
-                        height: 28,
+                        minHeight: "1.75rem",
                         border: 1,
                         borderColor: "divider",
                         borderRadius: 1,
@@ -337,7 +334,7 @@ export default function FiltersToolbar({
                   data-testid="reset-all-filters-button"
                   disabled={!canResetAllFilters}
                   sx={{
-                    height: 32,
+                    height: "2rem",
                     textTransform: "none",
                     whiteSpace: "nowrap",
                     bgcolor: "background.paper",
@@ -351,7 +348,7 @@ export default function FiltersToolbar({
                   size="small"
                   sx={{
                     minWidth: 116,
-                    height: 32,
+                    height: "2rem",
                     bgcolor: "background.paper",
                   }}
                 >
@@ -366,24 +363,24 @@ export default function FiltersToolbar({
                       "aria-label": "Filter density",
                     }}
                     sx={{
-                      height: 32,
+                      height: "2rem",
                       "& .MuiSelect-select": { py: 0.5 },
                     }}
                   >
-                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.STANDARD} sx={{ fontSize: "0.8rem" }}>
+                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.STANDARD}>
                       Standard
                     </MenuItem>
-                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.COMPACT} sx={{ fontSize: "0.8rem" }}>
+                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.COMPACT}>
                       Compact
                     </MenuItem>
-                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.COMPACT_PLUS} sx={{ fontSize: "0.8rem" }}>
+                    <MenuItem value={FILTER_PANEL_DENSITY_MODE.COMPACT_PLUS}>
                       Compact+
                     </MenuItem>
                   </Select>
                 </FormControl>
                 {isCompactPlusDensity ? (
                   <>
-                    <FormControl size="small" sx={{ minWidth: 96, height: 32, bgcolor: "background.paper" }}>
+                    <FormControl size="small" sx={{ minWidth: 96, height: "2rem", bgcolor: "background.paper" }}>
                       <InputLabel id="stack-gap-label">Stack gap</InputLabel>
                       <Select
                         labelId="stack-gap-label"
@@ -391,16 +388,16 @@ export default function FiltersToolbar({
                         value={stackGapPx}
                         onChange={onChangeStackGapPx}
                         inputProps={{ "aria-label": "Stack gap between cards" }}
-                        sx={{ height: 32, "& .MuiSelect-select": { py: 0.5 } }}
+                        sx={{ height: "2rem", "& .MuiSelect-select": { py: 0.5 } }}
                       >
                         {STACK_GAP_OPTIONS.map((px) => (
-                          <MenuItem key={px} value={px} sx={{ fontSize: "0.8rem" }}>
+                          <MenuItem key={px} value={px}>
                             {px}px
                           </MenuItem>
                         ))}
                       </Select>
                     </FormControl>
-                    <FormControl size="small" sx={{ minWidth: 132, height: 32, bgcolor: "background.paper" }}>
+                    <FormControl size="small" sx={{ minWidth: 132, height: "2rem", bgcolor: "background.paper" }}>
                       <InputLabel id="slack-mode-label">Slack</InputLabel>
                       <Select
                         labelId="slack-mode-label"
@@ -408,18 +405,18 @@ export default function FiltersToolbar({
                         value={slackDistributionMode}
                         onChange={onChangeSlackDistributionMode}
                         inputProps={{ "aria-label": "Slack distribution mode" }}
-                        sx={{ height: 32, "& .MuiSelect-select": { py: 0.5 } }}
+                        sx={{ height: "2rem", "& .MuiSelect-select": { py: 0.5 } }}
                       >
-                        <MenuItem value={SLACK_DISTRIBUTION_MODE.PROPORTIONAL} sx={{ fontSize: "0.8rem" }}>
+                        <MenuItem value={SLACK_DISTRIBUTION_MODE.PROPORTIONAL}>
                           Proportional
                         </MenuItem>
-                        <MenuItem value={SLACK_DISTRIBUTION_MODE.EQUAL} sx={{ fontSize: "0.8rem" }}>
+                        <MenuItem value={SLACK_DISTRIBUTION_MODE.EQUAL}>
                           Equal share
                         </MenuItem>
-                        <MenuItem value={SLACK_DISTRIBUTION_MODE.TALLEST} sx={{ fontSize: "0.8rem" }}>
+                        <MenuItem value={SLACK_DISTRIBUTION_MODE.TALLEST}>
                           Tallest takes all
                         </MenuItem>
-                        <MenuItem value={SLACK_DISTRIBUTION_MODE.NONE} sx={{ fontSize: "0.8rem" }}>
+                        <MenuItem value={SLACK_DISTRIBUTION_MODE.NONE}>
                           No fill
                         </MenuItem>
                       </Select>
@@ -431,9 +428,8 @@ export default function FiltersToolbar({
                 <FormControl
                   size="small"
                   sx={{
-                    minWidth: 130,
-                    fontSize: "0.75rem",
-                    height: 32,
+                    minWidth: "8.125rem",
+                    height: "2rem",
                     bgcolor: "background.paper",
                   }}
                 >
@@ -456,28 +452,24 @@ export default function FiltersToolbar({
                       "aria-labelledby": "theme-select-label",
                     }}
                     sx={{
-                      height: 32,
+                      height: "2rem",
                       "& .MuiSelect-select": { py: 0.5 },
                     }}
                   >
                     {THEME_OPTIONS.map((option) => (
-                      <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                      <MenuItem key={option.key} value={option.key}>
                         {option.label}
                       </MenuItem>
                     ))}
                     <MenuItem
                       value={themeEditorMenuValue}
-                      sx={{ fontSize: "0.8rem", fontStyle: "italic", borderTop: 1, borderColor: "divider" }}
+                      sx={{ fontStyle: "italic", borderTop: 1, borderColor: "divider" }}
                     >
                       Theme Builder...
                     </MenuItem>
                   </Select>
                 </FormControl>
                 <AccessibilityMenu
-                  fontScalePercentLabel={fontScalePercentLabel}
-                  canDecreaseFontScale={canDecreaseFontScale}
-                  canIncreaseFontScale={canIncreaseFontScale}
-                  onChangeFontScale={onChangeFontScale}
                   highContrast={highContrast}
                   onToggleHighContrast={onToggleHighContrast}
                   reducedMotion={reducedMotion}
@@ -499,10 +491,6 @@ FiltersToolbar.propTypes = {
   selectedPatientCount: PropTypes.number,
   hasActiveFilters: PropTypes.bool,
   isSelectedCountLoading: PropTypes.bool,
-  fontScalePercentLabel: PropTypes.string,
-  canDecreaseFontScale: PropTypes.bool,
-  canIncreaseFontScale: PropTypes.bool,
-  onChangeFontScale: PropTypes.func,
   highContrast: PropTypes.bool,
   onToggleHighContrast: PropTypes.func,
   reducedMotion: PropTypes.bool,

@@ -5,7 +5,7 @@ import {
   buildCancerComparisonTable,
   describeDocumentedCount,
 } from "../../controllers/cancerComparison";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 import { sectionRuleColor } from "./patientSectionChrome";
 import CancerComparisonMatrix from "./CancerComparisonMatrix";
 import CancerFactCell from "./CancerFactCell";
@@ -121,7 +121,7 @@ export default function CancerComparisonTable({
                 width: "max-content",
                 maxWidth: "100%",
                 borderCollapse: "collapse",
-                "& td": { px: 1.25, py: 0.4, verticalAlign: "baseline", maxWidth: 280 },
+                "& td": { px: 1.25, py: 0.4, verticalAlign: "baseline", maxWidth: "17.5rem" },
               }}
             >
               <Box component="thead">
@@ -130,7 +130,7 @@ export default function CancerComparisonTable({
                     <Typography
                       variant="caption"
                       color="text.secondary"
-                      sx={PATIENT_VIEW_TYPE.fieldLabel}
+                      sx={TYPE.label}
                     >
                       Cancer
                     </Typography>
@@ -147,7 +147,7 @@ export default function CancerComparisonTable({
                         variant="caption"
                         color="text.secondary"
                         sx={{
-                          ...PATIENT_VIEW_TYPE.fieldLabel,
+                          ...TYPE.label,
                           textTransform: "uppercase",
                           letterSpacing: 0.5,
                         }}
@@ -172,7 +172,7 @@ export default function CancerComparisonTable({
                           component="span"
                           variant="caption"
                           color="text.secondary"
-                          sx={PATIENT_VIEW_TYPE.fieldLabel}
+                          sx={TYPE.label}
                         >
                           {column.label}
                         </Typography>
@@ -192,7 +192,7 @@ export default function CancerComparisonTable({
                     >
                       <Typography
                         component="span"
-                        sx={{ ...PATIENT_VIEW_TYPE.panelTitle, fontSize: "0.875rem", mr: 0.75 }}
+                        sx={{ ...TYPE.groupTitle, mr: 0.75 }}
                       >
                         {row.label}
                       </Typography>

@@ -22,6 +22,7 @@ import {
   spansMultipleYears,
   xToRatio,
 } from "../../../utils/patientView/timelineViewport";
+import { TYPE, typePx } from "../../../constants/typography";
 
 // Pointer target around each 6px-wide handle. It reaches 12px outward, and at
 // most a third of the window inward, so a narrow window stays draggable.
@@ -122,7 +123,7 @@ export default function TimelineOverviewStrip({
   timeZone = undefined,
   tickCount = 5,
   compact = false,
-  fontSize = 12,
+  fontSize = typePx(TYPE.caption),
   clientToX,
   labels,
   testIdPrefix,

@@ -60,23 +60,26 @@ import {
   CONFIDENCE_FILTER_HELP_LABEL,
   describeBelowLevelHeading,
 } from "../../constants/uiExplanations";
+import { TYPE, typePx } from "../../constants/typography";
+import { useTextScale } from "../../utils/textSize";
+import { estimateLabelWidth } from "../../utils/patientView/timelineViewport";
 
 const DEFAULT_GROUP_COLOR = fadeHighlightColor("#e0e0e0");
 // One shared box for the "Concepts in Document" header controls (toggle + buttons) so they
 // are the same height, never wrap their label, and ignore per-theme padding overrides.
 const CONCEPT_HEADER_CONTROL_SX = {
-  height: 26,
+  height: "max(24px, 1.625rem)",
   minWidth: 0,
   px: 1,
   py: 0,
-  fontSize: "0.7rem",
+  fontSize: TYPE.axisTick.fontSize,
   lineHeight: 1,
   whiteSpace: "nowrap",
   textTransform: "none",
 };
 // Mentions of a switched-off group: "lightgrey", as in the original viewer.
 const GREYED_MENTION_COLOR = "#d3d3d3";
-// Concept column / text divider (md+).
+// Concept column / text divider (wide layout). The widths are for 100% text size.
 const COLUMN_DIVIDER_WIDTH = 14;
 const COLUMN_DEFAULT_PERCENT = 100 / 3;
 const COLUMN_MIN_LEFT_PX = 240;
@@ -194,8 +197,8 @@ function ConceptMetadataRow({ label, value }) {
   }
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "112px minmax(0, 1fr)", gap: 1 }}>
-      <Typography component="dt" variant="caption" sx={{ m: 0, fontWeight: 700, color: "inherit" }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: "7rem minmax(0, 1fr)", gap: 1 }}>
+      <Typography component="dt" variant="caption" sx={{ m: 0, fontWeight: 600, color: "inherit" }}>
         {label}
       </Typography>
       <Typography
@@ -254,7 +257,7 @@ function ConceptDetailsTooltip({
       sx={{ width: width ? `${width}px` : "min(480px, 80vw)", py: 0.25 }}
       data-testid="concept-details-tooltip"
     >
-      <Typography component="p" variant="subtitle2" sx={{ color: "inherit", fontWeight: 700, mb: 0.75 }}>
+      <Typography component="p" variant="subtitle2" sx={{ color: "inherit", mb: 0.75 }}>
         {conceptRow.label}
       </Typography>
       <Box component="dl" sx={{ m: 0, display: "grid", gap: 0.35 }}>
@@ -278,7 +281,7 @@ function ConceptDetailsTooltip({
       {mentionRecords.length > 0 ? (
         <Box sx={{ mt: 1 }}>
           <Divider sx={{ borderColor: "rgba(255,255,255,0.3)", mb: 0.75 }} />
-          <Typography variant="caption" sx={{ color: "inherit", fontWeight: 700 }}>
+          <Typography variant="caption" sx={{ color: "inherit", fontWeight: 600 }}>
             Linked mentions
           </Typography>
           <Stack spacing={0.75} sx={{ mt: 0.5 }}>
@@ -301,7 +304,7 @@ function ConceptDetailsTooltip({
                   key={mention.mentionId || `${conceptRow.conceptId}-${index}`}
                   sx={{ pl: 1, borderLeft: "2px solid rgba(255,255,255,0.45)" }}
                 >
-                  <Typography variant="caption" sx={{ display: "block", color: "inherit", fontWeight: 700 }}>
+                  <Typography variant="caption" sx={{ display: "block", color: "inherit", fontWeight: 600 }}>
                     {`${index + 1}. ${mentionText || "Mention"} — ${mention.confidencePercent}%`}
                   </Typography>
                   {mentionFlags ? (
@@ -375,9 +378,24 @@ function ConfidenceHistogram({
   const chartRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const chartWidth = 360;
+  // Laid out at the box's own width, so that its text is never shrunk to fit a narrow column, and
+  // drawn larger as a whole over 100% text size.
+  const textScale = useTextScale();
+  const chartScale = Math.max(1, textScale);
+  const [boxWidth, setBoxWidth] = useState(360);
+  useEffect(() => {
+    const box = chartRef.current;
+    if (!box || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => setBoxWidth(box.clientWidth || 360));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  const chartWidth = boxWidth / chartScale;
   const chartHeight = 220;
-  const margin = { top: 12, right: 10, bottom: 36, left: 44 };
+  const tickFont = typePx(TYPE.axisTick, textScale / chartScale);
+  const margin = { top: 12, right: 16, bottom: 36, left: 44 };
   const plotLeft = margin.left;
   const plotTop = margin.top;
   const plotWidth = chartWidth - margin.left - margin.right;
@@ -413,6 +431,8 @@ function ConfidenceHistogram({
   const maxConceptCount = Math.max(1, ...bucketTotals);
   const bucketWidth = plotWidth / Math.max(1, visibleBuckets.length || 1);
   const barWidth = Math.max(3, bucketWidth - 3);
+  // In a narrow column, only every second or third tick is labeled, so the labels never touch.
+  const labelStep = Math.max(1, Math.ceil((estimateLabelWidth("50%", tickFont) + 6) / bucketWidth));
   const confidenceRange = MAX_CONFIDENCE_PERCENT - MIN_CONFIDENCE_PERCENT;
   const normalizedThreshold =
     (clamp(
@@ -502,7 +522,7 @@ function ConfidenceHistogram({
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           width="100%"
-          height={chartHeight}
+          height={chartHeight * chartScale}
           aria-label="Concept confidence histogram"
           role="img"
         >
@@ -537,7 +557,7 @@ function ConfidenceHistogram({
                   stroke="#f1f1f1"
                   strokeWidth="1"
                 />
-                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize="10" fill="#666">
+                <text x={plotLeft - 6} y={y + 3} textAnchor="end" fontSize={tickFont} fill="#666">
                   {tickValue}
                 </text>
               </g>
@@ -600,15 +620,17 @@ function ConfidenceHistogram({
                   stroke="#8f8f8f"
                   strokeWidth="1"
                 />
-                <text
-                  x={x}
-                  y={plotTop + plotHeight + 16}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill="#666"
-                >
-                  {label}
-                </text>
+                {index % labelStep === 0 ? (
+                  <text
+                    x={x}
+                    y={plotTop + plotHeight + 16}
+                    textAnchor="middle"
+                    fontSize={tickFont}
+                    fill="#666"
+                  >
+                    {label}
+                  </text>
+                ) : null}
               </g>
             );
           })}
@@ -628,7 +650,7 @@ function ConfidenceHistogram({
             y={plotTop + plotHeight / 2}
             transform={`rotate(-90 16 ${plotTop + plotHeight / 2})`}
             textAnchor="middle"
-            fontSize="10"
+            fontSize={tickFont}
             fill="#666"
           >
             Concepts
@@ -637,7 +659,7 @@ function ConfidenceHistogram({
             x={plotLeft + plotWidth / 2}
             y={chartHeight - 4}
             textAnchor="middle"
-            fontSize="10"
+            fontSize={tickFont}
             fill="#666"
           >
             Concept confidence
@@ -910,8 +932,16 @@ function writeStoredColumnPercent(value) {
   }
 }
 
+// The concept column sits beside the text from the "md" width up. Larger text needs a wider window.
+function useWideLayoutQueries() {
+  const { breakpoints } = useTheme();
+  const width = breakpoints.values.md * Math.max(1, useTextScale());
+  return { wide: breakpoints.up(width), narrow: breakpoints.down(width) };
+}
+
 // Visible counts and confidence for the selected concepts. Scrolls when many are selected.
 function SelectedConceptDetails({ rows = [], conceptIdsBelowLevel, level }) {
+  const layoutQueries = useWideLayoutQueries();
   if (rows.length === 0) {
     return null;
   }
@@ -924,12 +954,11 @@ function SelectedConceptDetails({ rows = [], conceptIdsBelowLevel, level }) {
       tabIndex={0}
       sx={{
         // Stays in view while a long concept list scrolls.
-        position: { md: "sticky" },
-        bottom: { md: 8 },
+        [layoutQueries.wide]: { position: "sticky", bottom: 8 },
         zIndex: 1,
         // Readable in every theme: the list scrolls behind it.
         bgcolor: getOverlaySurface,
-        maxHeight: 220,
+        maxHeight: "13.75rem",
         overflowY: "auto",
         border: 1,
         borderColor: "divider",
@@ -937,13 +966,13 @@ function SelectedConceptDetails({ rows = [], conceptIdsBelowLevel, level }) {
         p: 0.75,
       }}
     >
-      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.5 }}>
+      <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary", display: "block", mb: 0.5 }}>
         Selected concepts ({rows.length})
       </Typography>
       <Stack spacing={0.75}>
         {rows.map((row) => (
           <Box key={row.conceptId} data-testid="selected-concept-detail">
-            <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
+            <Typography variant="caption" sx={{ fontWeight: 600, display: "block" }}>
               {row.label}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
@@ -1046,7 +1075,6 @@ const MentionText = React.memo(function MentionText({
         whiteSpace: "pre-wrap",
         lineHeight: 1.8,
         wordBreak: "break-word",
-        fontSize: "0.875rem",
       }}
     >
       {segments.map((segment, index) => {
@@ -1240,12 +1268,12 @@ const MentionText = React.memo(function MentionText({
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 12,
-                      height: 12,
+                      width: "0.75rem",
+                      height: "0.75rem",
                       borderRadius: "50%",
                       bgcolor: "#fff",
                       color: NEGATED_MARK_COLOR,
-                      fontSize: 12,
+                      fontSize: "0.75rem",
                       fontWeight: 700,
                       lineHeight: 1,
                       pointerEvents: "none",
@@ -1294,8 +1322,9 @@ export default function PatientDocumentViewerCard({
   const theme = useTheme();
   // The concept/filter column is a secondary control surface. On narrow screens
   // it stacks above the report text and buries it, so let the reader collapse it
-  // to a header there. On md+ it stays as the fixed left column.
-  const isConceptColumnCollapsible = useMediaQuery(theme.breakpoints.down("md"));
+  // to a header there. On wide ones it stays as the fixed left column.
+  const layoutQueries = useWideLayoutQueries();
+  const isConceptColumnCollapsible = useMediaQuery(layoutQueries.narrow);
   const [isConceptColumnCollapsed, setIsConceptColumnCollapsed] = useState(false);
   const isConceptColumnExpanded = !isConceptColumnCollapsible || !isConceptColumnCollapsed;
   // The drawer unmounts this card on close, so it owns these settings; alone, the card does.
@@ -1572,8 +1601,8 @@ export default function PatientDocumentViewerCard({
     });
   };
 
-  // Draggable divider between the concept column and the text (md+ only).
-  const isWideLayout = useMediaQuery(theme.breakpoints.up("md"));
+  // Draggable divider between the concept column and the text (wide layout only).
+  const isWideLayout = useMediaQuery(layoutQueries.wide);
   const layoutRef = useRef(null);
   const dragCleanupRef = useRef(null);
   const [columnPercent, setColumnPercent] = useState(readStoredColumnPercent);
@@ -1601,15 +1630,19 @@ export default function PatientDocumentViewerCard({
 
   useEffect(() => () => dragCleanupRef.current?.(), []);
 
+  const textScale = useTextScale();
   const columnLimits = useMemo(() => {
     if (!(layoutWidth > 0)) {
       return { min: 20, max: 70 };
     }
-    const min = Math.ceil((COLUMN_MIN_LEFT_PX / layoutWidth) * 100);
-    const max = Math.floor(((layoutWidth - COLUMN_MIN_RIGHT_PX - COLUMN_DIVIDER_WIDTH) / layoutWidth) * 100);
+    const widthScale = Math.max(1, textScale);
+    const min = Math.ceil(((COLUMN_MIN_LEFT_PX * widthScale) / layoutWidth) * 100);
+    const max = Math.floor(
+      ((layoutWidth - COLUMN_MIN_RIGHT_PX * widthScale - COLUMN_DIVIDER_WIDTH) / layoutWidth) * 100
+    );
     // A container too narrow for both minimums keeps the left column's minimum.
     return { min, max: Math.max(min, max) };
-  }, [layoutWidth]);
+  }, [layoutWidth, textScale]);
   const effectiveColumnPercent = clamp(
     columnPercent ?? COLUMN_DEFAULT_PERCENT,
     columnLimits.min,
@@ -1722,7 +1755,7 @@ export default function PatientDocumentViewerCard({
         <CardHeader
           title="Document Viewer"
           sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-          titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
+          titleTypographyProps={{ component: "h2", variant: titleVariant }}
         />
         <Divider />
         <CardContent sx={embedded ? { px: 1.5, py: 1, "&:last-child": { pb: 1 } } : undefined}>
@@ -1749,7 +1782,7 @@ export default function PatientDocumentViewerCard({
           </>
         }
         sx={{ py: embedded ? 1 : undefined, px: embedded ? 1.5 : undefined }}
-        titleTypographyProps={{ component: "h2", variant: titleVariant, sx: { fontWeight: 700 } }}
+        titleTypographyProps={{ component: "h2", variant: titleVariant }}
         subheaderTypographyProps={{ component: "div", variant: "caption" }}
         action={
           <Stack direction="row" spacing={0.5} alignItems="center">
@@ -1794,9 +1827,14 @@ export default function PatientDocumentViewerCard({
           data-testid="patient-document-viewer-layout"
           sx={{
             display: "flex",
-            flexDirection: { xs: "column", md: "row" },
-            gap: { xs: 2, md: 0 },
-            alignItems: { xs: "stretch", md: embedded ? "flex-start" : "stretch" },
+            flexDirection: "column",
+            gap: 2,
+            alignItems: "stretch",
+            [layoutQueries.wide]: {
+              flexDirection: "row",
+              gap: 0,
+              alignItems: embedded ? "flex-start" : "stretch",
+            },
             ...(embedded ? { overflow: "visible" } : {}),
           }}
         >
@@ -1804,8 +1842,9 @@ export default function PatientDocumentViewerCard({
             ref={conceptColumnRef}
             data-testid="patient-document-concept-column"
             sx={{
-              width: { xs: "100%", md: `${effectiveColumnPercent}%` },
-              flex: { xs: "0 0 auto", md: "0 0 auto" },
+              width: "100%",
+              [layoutQueries.wide]: { width: `${effectiveColumnPercent}%` },
+              flex: "0 0 auto",
               minWidth: 0,
               boxSizing: "border-box",
               ...(embedded && isConceptColumnExpanded
@@ -1841,7 +1880,7 @@ export default function PatientDocumentViewerCard({
                       : {}),
                   }}
                 >
-                  <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  <Typography component="h3" variant="subtitle2">
                     Concepts &amp; Filters
                   </Typography>
                   <SectionCollapseToggle
@@ -1863,7 +1902,7 @@ export default function PatientDocumentViewerCard({
                 >
               <Box sx={{ px: 1.25, py: 0.75, borderBottom: 1, borderColor: "divider" }}>
                 <Stack direction="row" spacing={0.75} alignItems="center">
-                  <Typography component="span" sx={{ fontSize: "inherit", whiteSpace: "nowrap" }}>
+                  <Typography component="span" variant="body2" sx={{ whiteSpace: "nowrap" }}>
                     Confidence:{" "}
                     <Box component="span" sx={{ color: "text.secondary", fontWeight: 600 }}>
                       {MIN_CONFIDENCE_PERCENT}%
@@ -1885,9 +1924,10 @@ export default function PatientDocumentViewerCard({
                   />
                   <Typography
                     component="span"
+                    variant="body2"
                     aria-hidden
                     sx={{
-                      minWidth: 34,
+                      minWidth: "2.125rem",
                       textAlign: "right",
                       fontVariantNumeric: "tabular-nums",
                       fontWeight: 700,
@@ -1914,7 +1954,7 @@ export default function PatientDocumentViewerCard({
                               // Not `disabled`: that would drop the keyboard focus at the limit.
                               aria-disabled={isAtLimit}
                               onClick={() => commitColumnPercent(effectiveColumnPercent + step)}
-                              sx={{ width: 26, height: 26, p: 0, opacity: isAtLimit ? 0.45 : 1 }}
+                              sx={{ width: "max(24px, 1.625rem)", height: "max(24px, 1.625rem)", p: 0, opacity: isAtLimit ? 0.45 : 1 }}
                             >
                               <Icon fontSize="small" />
                             </IconButton>
@@ -1944,6 +1984,8 @@ export default function PatientDocumentViewerCard({
                 onChange={(_, nextTab) => updateViewerSettings({ activeTab: nextTab })}
                 variant="fullWidth"
                 aria-label="Document viewer controls"
+                // A tab is never narrower than its longest word, so large text is not cut off.
+                sx={{ "& .MuiTab-root": { minWidth: "min-content", px: 0.5 } }}
               >
                 <Tab label="Concept List" {...getTabProps(0)} />
                 <Tab label="Group Filter" {...getTabProps(1)} />
@@ -1995,7 +2037,7 @@ export default function PatientDocumentViewerCard({
                               <Typography
                                 variant="caption"
                                 color="text.secondary"
-                                sx={{ fontSize: "0.68rem" }}
+                                sx={TYPE.axisTick}
                               >
                                 {groupNames.join(", ")}
                               </Typography>
@@ -2014,7 +2056,7 @@ export default function PatientDocumentViewerCard({
                       <Typography
                         variant="caption"
                         color="text.secondary"
-                        sx={{ fontWeight: 700, whiteSpace: "nowrap" }}
+                        sx={{ fontWeight: 600, whiteSpace: "nowrap" }}
                       >
                         Concepts in Document
                       </Typography>
@@ -2124,13 +2166,13 @@ export default function PatientDocumentViewerCard({
                                         alignItems: "center",
                                         justifyContent: "center",
                                         flexShrink: 0,
-                                        width: 16,
-                                        height: 16,
+                                        width: "1rem",
+                                        height: "1rem",
                                         mr: 0.5,
                                         borderRadius: "50%",
                                         bgcolor: "#fff",
                                         color: NEGATED_MARK_COLOR,
-                                        fontSize: 15,
+                                        fontSize: "0.9375rem",
                                         fontWeight: 700,
                                         lineHeight: 1,
                                       }}
@@ -2164,7 +2206,10 @@ export default function PatientDocumentViewerCard({
                                   outline: `2px solid ${theme.custom?.focusRing || theme.palette.primary.main}`,
                                   outlineOffset: 1,
                                 },
-                                "& .MuiChip-label": { px: 0.9, color: "inherit" },
+                                // A long name wraps in a narrow column, so its count is never cut off.
+                                height: "auto",
+                                minHeight: "max(24px, 1.5rem)",
+                                "& .MuiChip-label": { px: 0.9, color: "inherit", whiteSpace: "normal" },
                               }}
                             />
                           </Tooltip>
@@ -2179,10 +2224,9 @@ export default function PatientDocumentViewerCard({
                                 <Typography
                                   variant="caption"
                                   sx={{
-                                    fontWeight: 700,
+                                    ...TYPE.badge,
                                     color: "text.secondary",
                                     textTransform: "uppercase",
-                                    fontSize: "0.62rem",
                                     letterSpacing: "0.05em",
                                     display: "block",
                                     mb: 0.5,
@@ -2211,7 +2255,7 @@ export default function PatientDocumentViewerCard({
                                 component="p"
                                 variant="caption"
                                 color="text.secondary"
-                                sx={{ fontWeight: 700, mb: 0.5 }}
+                                sx={{ fontWeight: 600, mb: 0.5 }}
                               >
                                 {describeBelowLevelHeading(belowLevelRows.length, deferredMinConfidencePercent)}
                               </Typography>
@@ -2308,7 +2352,7 @@ export default function PatientDocumentViewerCard({
                       onConfidenceChange={handleConfidenceThresholdChange}
                     />
 
-                    <Typography component="p" variant="h6" sx={{ fontWeight: 700 }}>
+                    <Typography component="p" variant="h6">
                       Confidence: {minConfidencePercent}%
                     </Typography>
                   </Stack>
@@ -2332,7 +2376,8 @@ export default function PatientDocumentViewerCard({
             onKeyDown={handleDividerKeyDown}
             onDoubleClick={() => commitColumnPercent(null)}
             sx={{
-              display: { xs: "none", md: "flex" },
+              display: "none",
+              [layoutQueries.wide]: { display: "flex" },
               flex: `0 0 ${COLUMN_DIVIDER_WIDTH}px`,
               width: COLUMN_DIVIDER_WIDTH,
               alignSelf: "stretch",
@@ -2359,8 +2404,9 @@ export default function PatientDocumentViewerCard({
 
           <Box
             sx={{
-              width: { xs: "100%", md: "auto" },
-              flex: { xs: "0 0 auto", md: "1 1 0" },
+              width: "100%",
+              flex: "0 0 auto",
+              [layoutQueries.wide]: { width: "auto", flex: "1 1 0" },
               minWidth: 0,
               ...(embedded
                 ? {
@@ -2428,8 +2474,8 @@ export default function PatientDocumentViewerCard({
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
       >
-        <Box sx={{ p: 1.25, maxWidth: 260 }}>
-          <Typography component="p" variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+        <Box sx={{ p: 1.25, maxWidth: "16.25rem" }}>
+          <Typography component="p" variant="subtitle2" sx={{ mb: 0.5 }}>
             Confidence filter
           </Typography>
           <Typography variant="body2" color="text.secondary">
