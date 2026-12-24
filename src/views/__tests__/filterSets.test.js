@@ -43,7 +43,6 @@ describe("filterSets", () => {
       "Comorbidities",
       "Performance Status",
       "HER2/Neu Status",
-      "HER2 IHC Score",
       "Estrogen Receptor Status",
       "Progesterone Receptor Status",
       "Receptor Status",
