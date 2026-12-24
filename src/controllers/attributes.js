@@ -65,9 +65,26 @@ export function splitSummaryByLevel(summary) {
   return { ...summary, classes, instancesByClass };
 }
 
+// Not a DeepPhe attribute: older versions of dphe-data-api made it from the HER2 Test Results values.
+// The page leaves it out, because a class it has no section for would get a card under Uncategorized.
+// This is the only place that knows the name, and can go once no such API is in use.
+const NON_DEEPPHE_CLASS = "HER2 IHC Score";
+
+function dropNonDeepPheClass(summary) {
+  if (!Array.isArray(summary?.classes) || !summary.classes.includes(NON_DEEPPHE_CLASS)) {
+    return summary;
+  }
+  const { [NON_DEEPPHE_CLASS]: _dropped, ...instancesByClass } = summary.instancesByClass || {};
+  return {
+    ...summary,
+    classes: summary.classes.filter((className) => className !== NON_DEEPPHE_CLASS),
+    instancesByClass,
+  };
+}
+
 /** The attribute summary with cancer and tumor values as separate classes. */
 export async function getSummary(options = {}) {
-  return splitSummaryByLevel(await fetchAttributesSummary(options));
+  return splitSummaryByLevel(dropNonDeepPheClass(await fetchAttributesSummary(options)));
 }
 
 /**

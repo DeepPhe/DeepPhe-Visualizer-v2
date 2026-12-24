@@ -78,9 +78,7 @@ against the real API. These fixtures remain the set the ids match directly.
 - `POST /v1/deepphe-api/deepphe/filter/summary`
 - `GET /v1/deepphe-api/omop/summary`, `/deepphe/{attributes,cancers,concepts}/summary`
   and their `/classes` variants — rolled up from the same fixtures, so the cohort
-  view and the patient view always agree. The attributes include the derived
-  class `HER2 IHC Score` (the words `0`, `1+`, `2+`, `3+` found in the
-  `Test Results` values of `HER2_sl_NeuStatus`), as the real API serves it. Each
-  attribute row's `level` says whether DeepPhe gave the value to a `cancer` or a `tumor`.
+  view and the patient view always agree. Each attribute row's `level` says
+  whether DeepPhe gave the value to a `cancer` or a `tumor`.
 
 Unmocked routes return 404 with the method and path, so gaps are obvious.
