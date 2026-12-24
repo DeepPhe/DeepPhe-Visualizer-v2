@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   touching mentions of two groups that share a color. The red ⊘ on negated text is on a white disc, so
   it shows on every color and theme, and stays beside the last word of a mention that wraps (#19)
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
-  same color as others. Every finding is still listed, and "negated" stays (#49)
+  same color as others, on the patient page and in an expanded row of the Selected Patients table. Every
+  finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
   nearest one, instead of opening whichever dot was on top
 - **Patient timelines**: an **Unlink** button beside either timeline's date slider lets each one zoom
