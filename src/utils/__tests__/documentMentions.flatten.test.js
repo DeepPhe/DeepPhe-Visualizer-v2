@@ -48,9 +48,9 @@ function rec(mentionId, begin, end, confidence = 0.5, extra = {}) {
     begin,
     end,
     confidence,
-    activeConfidence: confidence,
-    belowThreshold: false,
-    groupOff: false,
+    conceptConfidence: confidence,
+    // 0 colored, 1 its group is off, 2 below the level.
+    status: 0,
     listRank: 0,
     documentOrder: 0,
     negated: false,
@@ -74,12 +74,12 @@ describe("flattenMentionRanges", () => {
     expect(mentionSegments[1].mentions.map((mention) => mention.mentionId).sort()).toEqual(["a", "b", "c"]);
   });
 
-  test("top mention: coloured, then higher active confidence, then later concept, then later mention", () => {
+  test("top mention: colored, then higher concept confidence, then later concept, then later mention", () => {
     const top = (...records) => flattenMentionRanges("abcdefghij", records)[0].mention.mentionId;
-    const off = rec("off", 0, 10, 0.99, { groupOff: true });
-    const low = rec("low", 0, 10, 0.9, { belowThreshold: true });
+    const off = rec("off", 0, 10, 0.99, { status: 1 });
+    const low = rec("low", 0, 10, 0.9, { status: 2 });
     expect(top(off, low, rec("on", 0, 10, 0.1))).toBe("on");
-    expect(top(off, low)).toBe("low");
+    expect(top(low, off)).toBe("off");
     expect(top(rec("a", 0, 10, 0.7, { listRank: 9 }), rec("b", 0, 10, 0.8))).toBe("b");
     expect(top(rec("a", 0, 10, 0.7, { listRank: 2 }), rec("b", 0, 10, 0.7, { listRank: 1 }))).toBe("a");
     expect(top(rec("a", 0, 10, 0.7, { documentOrder: 3 }), rec("b", 0, 10, 0.7))).toBe("a");
@@ -172,14 +172,14 @@ describe("fixture patient", () => {
     expect(negated("fake_patient1_doc9_SP")).toContain("Lymph Node");
   });
 
-  test("the By Concept histogram counts every concept of the note", () => {
+  test("the histogram counts every concept of the note", () => {
     const document = note;
-    const { mentionRecords, conceptRows } = buildMentionHighlightModel({
+    const { conceptRows } = buildMentionHighlightModel({
       document,
       concepts: patient.concepts,
     });
-    const total = buildConfidenceHistogram({ mentionRecords, conceptRows })
-      .flatMap((bucket) => Object.values(bucket.byConcept))
+    const total = buildConfidenceHistogram({ conceptRows })
+      .flatMap((bucket) => Object.values(bucket.conceptCounts))
       .reduce((sum, count) => sum + count, 0);
     expect(conceptRows).toHaveLength(62);
     expect(total).toBe(62);
@@ -224,28 +224,17 @@ describe("concept confidence", () => {
     expect(byId.c3.conceptConfidencePercent).toBe(90);
   });
 
-  test("the histogram's By Concept mode uses the concept confidence", () => {
-    const histogram = buildConfidenceHistogram({
-      mentionRecords: [
-        { mentionId: "m1", conceptId: "c1", group: "Finding", confidence: 0.95, conceptConfidence: 0.15 },
-        { mentionId: "m2", conceptId: "c1", group: "Finding", confidence: 0.5, conceptConfidence: 0.15 },
-      ],
-      conceptRows: [{ conceptId: "c1", group: "Finding", conceptConfidence: 0.15 }],
-    });
-    expect(histogram[1].byConcept.Finding).toBe(1);
-    expect(histogram[9].byConcept.Finding).toBe(0);
-  });
-
-  test("By Concept greying uses concept confidence, By Mention the mention's", () => {
+  test("the level goes by the concept's confidence, so all of its mentions are highlighted or none", () => {
     const concepts = [{ id: "c1", dpheGroup: "Finding", mentionIds: ["m1", "m2"], confidence: 20 }];
-    const greyed = (confidenceMode) =>
-      buildMentionHighlightModel({ document, concepts, minConfidence: 0.5, confidenceMode })
-        .segments.filter((segment) => segment.isGreyed).length;
-    expect(greyed("byMention")).toBe(1);
-    expect(greyed("byConcept")).toBe(2);
+    const below = (minConfidence) =>
+      buildMentionHighlightModel({ document, concepts, minConfidence }).segments.filter(
+        (segment) => segment.isBelowLevel
+      ).length;
+    expect(below(0.5)).toBe(2);
+    expect(below(0.2)).toBe(0);
   });
 
-  test("an overlap takes the concept with the highest confidence in the active mode", () => {
+  test("an overlap takes the concept with the highest confidence", () => {
     const overlap = {
       text: "aaaa",
       mentions: [
@@ -257,11 +246,9 @@ describe("concept confidence", () => {
       { id: "c1", dpheGroup: "Side", mentionIds: ["m1"], confidence: 30 },
       { id: "c2", dpheGroup: "Mass", mentionIds: ["m2"], confidence: 80 },
     ];
-    const top = (confidenceMode) =>
-      buildMentionHighlightModel({ document: overlap, concepts, confidenceMode }).segments[0];
-    expect(top("byMention").mention.conceptId).toBe("c1");
-    expect(top("byConcept").mention.conceptId).toBe("c2");
-    expect(top("byConcept").mentions).toHaveLength(2);
+    const [segment] = buildMentionHighlightModel({ document: overlap, concepts }).segments;
+    expect(segment.mention.conceptId).toBe("c2");
+    expect(segment.mentions).toHaveLength(2);
   });
 
   test("a mention of two concepts follows the one whose group is on", () => {
@@ -271,8 +258,7 @@ describe("concept confidence", () => {
       { id: "c2", dpheGroup: "Mass", mentionIds: ["m1"], confidence: 70 },
     ];
     const segment = (options) =>
-      buildMentionHighlightModel({ document: shared, concepts, confidenceMode: "byConcept", ...options })
-        .segments[0];
+      buildMentionHighlightModel({ document: shared, concepts, ...options }).segments[0];
     expect(segment({}).mention.conceptId).toBe("c1");
     expect(segment({ disabledGroups: ["Side"] }).mention.conceptId).toBe("c2");
     expect(segment({ disabledGroups: ["Side"] }).isGreyed).toBe(false);

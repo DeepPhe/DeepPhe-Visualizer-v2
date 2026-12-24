@@ -45,7 +45,7 @@ Open a patient from a **dot** or from **Show in Document Viewer** in an expanded
 
 - **Patient Summary** items that resolve to notes are links: a single source opens directly; a multi-source item opens a **confidence-ranked** picker.
 - On the **timeline**, click a document to open it; the open note has a slightly larger marker with a darker outline.
-- In the **Document Viewer**, filter highlights with **Concept List**, **Group Filter** (CHECK ALL / UNCHECK ALL), and **Confidence Filter** (By Mention / By Concept).
+- In the **Document Viewer**, filter highlights with **Concept List**, **Group Filter** (CHECK ALL / UNCHECK ALL), and **Confidence Filter** (hides concepts below a confidence level).
 
 ## 5. Export
 

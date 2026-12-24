@@ -13,12 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cards, Laterality, Grade and Test Results used to add the two together (#62). This needs a
   database loaded with the matching dphe-db-pipeline and dphe-data-api; with older ones the cards
   stay as they were
-- **Low confidence**: findings below the confidence level are a darker grey with a dashed outline, in
-  the Patient Summary and the Document Viewer, so they no longer look like historic or negated ones (#48)
-- **Document Viewer**: the concept list marks concepts below the confidence level the same way as the
-  text, and the legend names the mark (#52)
-- **Document Viewer**: a colored word that also belongs to a concept below the confidence level has
-  the dashed outline too, and its tooltip names that concept
+- **Low confidence**: findings below the confidence level no longer stand out. In the Document Viewer's
+  text they read as plain text. In its concept list and in the Patient Summary they are hidden, a line
+  says how many, and a button shows them and hides them again (#85). This replaces the grey boxes with
+  dashed outlines (#48, #52)
+- **Document Viewer**: the confidence filter always works by concept, so all mentions of a concept are
+  highlighted or none are. The **By Mention** option is gone, and the chart counts concepts (#86)
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
   same color as others. Every finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
@@ -112,10 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Filter page**: a "Unit of analysis: Patient" label beside the patient count, with an
   explanation on hover and focus and for screen readers
 - **Document Viewer**: selecting a concept outlines its mentions and chip in black
-  instead of filtering (nothing is selected when a document opens); mentions below the
-  confidence threshold stay in the text in grey and clickable; the viewer starts at 0%
-  confidence with its own threshold, separate from the Patient Summary slider; By Mention /
-  By Concept now drives the greying (and the histogram) using the concept's own confidence;
+  instead of filtering (nothing is selected when a document opens); the viewer starts at 0%
+  confidence with its own level, separate from the Patient Summary slider;
   the Group Filter also removes unchecked groups from the Concept List; each concept shows
   document and patient mention counts, concept confidence and group (tooltip and a scrollable
   detail under the list); overlapping mentions are all highlighted (the text is split at
@@ -145,7 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patient demographics (gender, race, birth date) are filled from a bundled
   demographics asset when the API does not supply them
 - Minimum-confidence filter on the **Patient Summary** card: a header slider
-  (50–100%, in 5% steps) that hides findings below the chosen extraction
+  (0–100%, in 5% steps) that hides findings below the chosen extraction
   confidence, keeps findings that have no confidence score, and announces how
   many findings are hidden via an `aria-live` region
 - Collapse/expand controls on the **Cancer & Tumor Summary**, **Documents**, and
@@ -173,8 +171,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
-- **Patient Summary** in the patient view: findings below the confidence setting are greyed
-  out in place instead of removed, as in the Document Viewer. They still open their notes
 - **Feedback** is a button in the header bar of the Cohort Explorer and the Patient View.
   It no longer floats over the page
 - **Demographics** in the patient drawer is its own titled section, beside **Cancer and Tumor
@@ -261,10 +257,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Faster filter counting and patient-detail loading
 - **Document Viewer**: negated text has a red ⊘ instead of a small °, on every piece a negated
   mention covers; highlight, chip and legend colors are lighter, as in the original viewer
-- **Document Viewer**: By Concept is the default; the threshold moves in 1% steps; concepts are
+- **Document Viewer**: the confidence level moves in 1% steps; concepts are
   listed by family; a red ⊘ marks negated concepts; text of a switched-off group turns grey
-  instead of losing its highlight; overlapping mentions take the color of the highest confidence
-  in the active mode; the mention tooltip shows that confidence; tab, mode and group choices are
+  instead of losing its highlight; overlapping mentions take the color of the concept with
+  the highest confidence; the mention tooltip shows that confidence; tab and group choices are
   kept for the patient; clicking a mention or concept no longer scrolls the text
 
 ### Fixed
@@ -279,7 +275,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled only when it matches no patients under the other cards' filters; a failed count leaves the numerator
   blank instead of showing the full total; value hover text and accessible names spell out
   the count and how many patients selecting the value would add
-- **Document Viewer**: concepts that share mentions are counted in the By Concept histogram and
+- **Document Viewer**: concepts that share mentions are counted in the confidence chart and
   show their mention confidence; a picked fact no longer replaces a later selection when the next
   document opens; the concept tooltip no longer covers neighbouring concepts; concept and
   mention tooltips let clicks through to the text under them
