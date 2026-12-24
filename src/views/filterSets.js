@@ -265,12 +265,6 @@ const FILTER_SET_CONFIG = [
     row: "clinical-treatment",
     filters: [
       { key: "HER2/Neu Status", type: "attributes", barValueField: "value" },
-      {
-        key: "HER2 IHC Score",
-        type: "attributes",
-        barValueField: "value",
-        customSortOrder: ["0", "1+", "2+", "3+"],
-      },
       { key: "Estrogen Receptor Status", type: "attributes", barValueField: "value" },
       { key: "Progesterone Receptor Status", type: "attributes", barValueField: "value" },
       { key: "Receptor Status", type: "attributes" },
