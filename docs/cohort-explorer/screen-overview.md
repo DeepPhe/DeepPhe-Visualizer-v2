@@ -66,6 +66,19 @@ The **Total** at the bottom of a card adds up its counts. It can differ from the
 
 Some types of concept, such as body parts and general qualifiers, have no card here because they are rarely used to choose patients. They are still in the [Document Viewer](../explore-patient/document-viewer.md).
 
+### Attribute cards and concept cards
+
+DeepPhe's results come in two kinds, and most cards show one of them:
+
+- An **attribute** is a value DeepPhe gave to a patient's cancer or to one of its tumors. The card's name ends in **(Cancer)** or **(Tumor)**.
+- A **concept** is a term DeepPhe found in a patient's notes, whether or not it is an attribute of a cancer or tumor. The card has a circled **C** beside its name.
+
+For example, under Treatments and Interventions, **Treatments (Cancer)** is an attribute card and **Pharmacologic Substance** is a concept card. Both list Letrozole. The attribute card counts the patients whose cancer has Letrozole as a treatment. The concept card counts every patient whose notes mention it.
+
+DeepPhe makes each attribute from concepts, so the same term can be on both kinds of card, usually with more patients on the concept card. A concept card also counts a mention that says the patient does **not** have something, such as "no axillary lymphadenopathy". To see how a note uses a term, read it in the [Document Viewer](../explore-patient/document-viewer.md).
+
+Hover a card's name, or move to it with the keyboard, to read which kind it is. The card's [Details dialog](filter-details.md) says so too. Cards with neither mark show the patient's OMOP record, such as **Race**, or [combine two lists](#combined-cards).
+
 ### The Cancer card
 
 The Cancer card lists diagnoses from two sources: the **OMOP** record, and the ones DeepPhe found in the notes (**NLP**). Choose **OMOP**, **NLP (DeepPhe)** or **Both** at the top of the card. With both, each value starts with its source, OMOP's first. Point at a name that is cut off to read all of it.
