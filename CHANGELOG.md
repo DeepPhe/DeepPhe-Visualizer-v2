@@ -21,14 +21,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the dashed outline too, and its tooltip names that concept
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
   nearest one, instead of opening whichever dot was on top
-- **Patient timelines**: an **Unlink** button in either timeline's header lets each one zoom and pan
-  on its own. The same button links them again, at the dates of the timeline you press it in (#44)
+- **Patient timelines**: an **Unlink** button beside either timeline's date slider lets each one zoom
+  and pan on its own. The same button links them again, at the dates of the timeline you press it
+  in (#44, #91)
 - **Patient Document Timeline**:
-  - Episode markers are larger, with stronger colors that stay apart for color-blind readers;
-    documents with an unknown episode are now gray
-  - Click an episode in the key to hide its documents, and again to show them. A note beside
-    the title says how many documents are hidden
-  - The key explains that stacked markers are separate documents
+  - Episode markers are larger, in new colors that differ in lightness as well as hue and stay
+    apart for color-blind readers. Documents with an unknown episode are now a black or white X,
+    which doesn't blend into the row's line (#89)
+  - The open document's marker has a gap between it and its outline, so the outline shows around
+    every color (#89)
+  - The key lists the episodes in the order of care, with Unknown last (#87)
+  - The key always lists all six episodes. One with no documents reads "(0)", is dimmed and can't be
+    clicked (#88)
+  - Click an episode in the key to hide its documents, and again to show them. A note at the start
+    of the key says how many documents are hidden
+  - The title, the key and the controls fit on one line at 1440 pixels. In a narrower window the key
+    gets shorter before it moves to its own line (#90)
+  - A symbol in the key explains, in a tooltip, that stacked markers are separate documents (#90)
+  - Rows are only as tall as their own stacks. Documents of different types on one date used to make
+    every row taller
   - The date range line under the chart is gone; the date axes already show the range (#65)
   - The "Selected:" line under the chart is gone. The Document Viewer shows the open document's
     episode under its name instead, however the document was opened
