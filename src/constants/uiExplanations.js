@@ -140,12 +140,33 @@ export const RESET_SELECTION_EXPLANATION =
 export const RESET_SELECTION_NOTHING_SELECTED =
   "Nothing is selected: no document is open, no fact is chosen, and no Event Timeline bar is clicked, so there is nothing to clear.";
 
-/**
- * The "C" marker on concept filter cards.
- * Concept filters come from DeepPhe's concept groups (concepts found in the
- * notes, grouped by semantic type); attribute filters come from the values
- * DeepPhe assigned to a cancer or tumor.
- */
+/** The "C" marker on concept filter cards. Attribute cards have "(Cancer)" or "(Tumor)" after their name instead. */
 export const CONCEPT_MARKER_LABEL = "C";
-export const CONCEPT_FILTER_EXPLANATION =
-  "C = concept filter. Each row is a concept DeepPhe found in a patient's notes, grouped by type (for example Body Part, Finding or Gene). A patient counts once they have at least one such concept, wherever it appeared: it is not tied to a particular cancer or tumor. Cards without a C are attribute filters (values DeepPhe assigned to a cancer or tumor, such as a tumor's Quadrant or Laterality) or structured record fields (such as Age at Dx or Race).";
+
+const ATTRIBUTE_HOLDER = Object.freeze({
+  cancer: "a patient's cancer",
+  tumor: "one of a patient's tumors",
+});
+
+/**
+ * What the values of a filter card are, in DeepPhe's own terms, or null for a card that shows only the
+ * OMOP record. An attribute is a value DeepPhe gave to a cancer or tumor; a concept is a term it found in
+ * the notes. DeepPhe lists every concept once per patient, the negated ones too, and a card counts them all.
+ * @param {{ filterType: string, level?: string, combinesSources?: boolean }} card `level` is "cancer" or
+ *   "tumor" for an attribute card that shows one of them; `combinesSources` as in views/filters/mergedCards
+ * @returns {string | null}
+ */
+export function describeCardKind({ filterType, level = "", combinesSources = false }) {
+  if (filterType === "omop") {
+    return combinesSources
+      ? "OMOP and concept: diagnoses from the patient's OMOP record, and terms DeepPhe found in the notes (NLP)."
+      : null;
+  }
+  if (combinesSources) {
+    return "Attribute and concept: values DeepPhe gave to a patient's cancer or tumor, and terms it found in the notes.";
+  }
+  if (filterType === "concepts") {
+    return "Concept (C): a term DeepPhe found in a patient's notes, whether or not it is an attribute of a cancer or tumor. A note saying the patient does not have it counts too.";
+  }
+  return `Attribute: a value DeepPhe gave to ${ATTRIBUTE_HOLDER[level] || "a patient's cancer or tumor"}.`;
+}

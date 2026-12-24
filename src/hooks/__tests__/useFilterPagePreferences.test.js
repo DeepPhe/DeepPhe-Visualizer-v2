@@ -200,3 +200,24 @@ describe("useFilterPagePreferences — bar length mode", () => {
     second.unmount();
   });
 });
+
+describe("useFilterPagePreferences — default sort", () => {
+  it.each([[null], ["by-color"]])("is alphabetical, ascending when %s is stored", (stored) => {
+    if (stored) localStorage.setItem("filterPageDefaultSortMode", stored);
+    const { result, unmount } = renderHook(useFilterPagePreferences);
+    expect(result.current.defaultSortMode).toBe("alpha-asc");
+    unmount();
+  });
+
+  it("changes, ignores an unknown sort, and remembers the choice for the next visit", () => {
+    const first = renderHook(useFilterPagePreferences);
+    act(() => first.result.current.changeDefaultSortMode("value-desc"));
+    act(() => first.result.current.changeDefaultSortMode("by-color"));
+    expect(first.result.current.defaultSortMode).toBe("value-desc");
+    first.unmount();
+
+    const second = renderHook(useFilterPagePreferences);
+    expect(second.result.current.defaultSortMode).toBe("value-desc");
+    second.unmount();
+  });
+});

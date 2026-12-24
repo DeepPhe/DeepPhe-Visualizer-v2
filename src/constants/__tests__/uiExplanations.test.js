@@ -3,6 +3,7 @@ import {
   DISABLED_FILTER_ROW_EXPLANATION,
   UNIT_OF_ANALYSIS_DESCRIPTION,
   describeCancerCount,
+  describeCardKind,
   describeCardTotal,
   describeDocumentCount,
   describeFilterRowCount,
@@ -53,6 +54,23 @@ describe("uiExplanations", () => {
     expect(describeCardTotal({ total: 450, patientCount: 400 })).toBe("Some patients have more than one");
     expect(describeCardTotal({ total: 400, patientCount: 400 })).toBeNull();
     expect(describeCardTotal({ total: 400, patientCount: null })).toBeNull();
+  });
+
+  it("says whether a card shows attributes, concepts or both", () => {
+    expect(describeCardKind({ filterType: "attributes", level: "cancer" })).toBe(
+      "Attribute: a value DeepPhe gave to a patient's cancer."
+    );
+    expect(describeCardKind({ filterType: "attributes", level: "tumor" })).toBe(
+      "Attribute: a value DeepPhe gave to one of a patient's tumors."
+    );
+    // An older API does not say which of the two has the value.
+    expect(describeCardKind({ filterType: "attributes" })).toBe(
+      "Attribute: a value DeepPhe gave to a patient's cancer or tumor."
+    );
+    expect(describeCardKind({ filterType: "concepts" })).toMatch(/^Concept \(C\): a term DeepPhe found/);
+    expect(describeCardKind({ filterType: "concepts", combinesSources: true })).toMatch(/^Attribute and concept: /);
+    expect(describeCardKind({ filterType: "omop", combinesSources: true })).toMatch(/^OMOP and concept: /);
+    expect(describeCardKind({ filterType: "omop" })).toBeNull();
   });
 
   it("describes the unit of analysis", () => {
