@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { Box, Button, ButtonBase, Chip, Slider, Stack, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import { Box, Button, ButtonBase, Slider, Stack, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import Masonry from "@mui/lab/Masonry";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
@@ -14,12 +14,6 @@ const DETAIL_PANEL_COLUMNS = { xs: 1, sm: 2, md: 2, lg: 3, xl: 4 };
 const DETAIL_PANEL_SECTION_HEIGHT_PX = 140;
 // A list of findings longer than this shows its first entries and folds the rest behind "+ N more".
 const DETAIL_LIST_VISIBLE_LIMIT = 5;
-
-const FLAG_CHIP_DEFINITIONS = [
-  { key: "negated", label: "Negated", color: "error" },
-  { key: "historic", label: "Historic", color: "default" },
-  { key: "uncertain", label: "Uncertain", color: "warning" },
-];
 
 function normalizeDetailConfidence(value) {
   if (value === undefined || value === null || value === "") {
@@ -67,41 +61,14 @@ function getDetailItemConfidence(item) {
   return rankedConfidences.length > 0 ? Math.max(...rankedConfidences) : null;
 }
 
-function renderDetailItemChips(item) {
-  return FLAG_CHIP_DEFINITIONS.filter((flag) => Boolean(item?.[flag.key])).map((flag) => (
-    <Chip key={flag.key} label={flag.label} color={flag.color} size="small" variant="outlined" sx={{ height: 20 }} />
-  ));
-}
-
-function getDetailNameStyle(item) {
-  if (item?.negated) {
-    return {
-      textDecoration: "line-through",
-      color: "text.disabled",
-    };
-  }
-
-  if (item?.historic) {
-    return {
-      color: "text.secondary",
-    };
-  }
-
-  return {
-    color: "text.primary",
-  };
-}
-
-function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
+/**
+ * One finding, under DeepPhe's own name. Negated ones are struck through and labeled.
+ * DeepPhe's historic and uncertain flags are not shown here (#49).
+ */
+function SummaryItemRow({ item, label }) {
   const theme = useTheme();
   const itemName = String(label ?? item?.name ?? item?.value ?? "").trim() || "Unnamed";
-  const badges = renderDetailItemChips(item)
-    .map((chipNode, chipIndex) => ({
-      key: chipNode?.key || `${rowKey}-chip-${chipIndex}`,
-      label: chipNode?.props?.label,
-      color: chipNode?.props?.color || "default",
-    }))
-    .filter((badge) => Boolean(String(badge.label || "").trim()));
+  const isNegated = Boolean(item?.negated);
 
   return (
     <Box
@@ -112,8 +79,9 @@ function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
         component="span"
         variant="body2"
         sx={{
-          ...getDetailNameStyle(item),
-          ...(item?.negated || item?.historic ? {} : { color: alpha(theme.palette.text.primary, 0.85) }),
+          ...(isNegated
+            ? { textDecoration: "line-through", color: "text.disabled" }
+            : { color: alpha(theme.palette.text.primary, 0.85) }),
           whiteSpace: "normal",
           overflowWrap: "anywhere",
           lineHeight: 1.25,
@@ -122,33 +90,25 @@ function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
         {itemName}
       </Typography>
 
-      {badges.length > 0 ? (
-        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
-          {badges.map((badge) => {
-            const badgeColor = badgeColorByChipColor[badge.color] || badgeColorByChipColor.default;
-            return (
-              <Typography
-                key={`${rowKey}-${badge.key}`}
-                component="span"
-                variant="caption"
-                sx={{
-                  px: 0.5,
-                  py: 0,
-                  borderRadius: "9px",
-                  fontSize: "0.65rem",
-                  lineHeight: 1.5,
-                  border: "1px solid",
-                  borderColor: badgeColor.borderColor,
-                  color: badgeColor.color,
-                  bgcolor: badgeColor.bgcolor,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {badge.label}
-              </Typography>
-            );
-          })}
-        </Box>
+      {isNegated ? (
+        <Typography
+          component="span"
+          variant="caption"
+          sx={{
+            px: 0.5,
+            py: 0,
+            borderRadius: "9px",
+            fontSize: "0.65rem",
+            lineHeight: 1.5,
+            border: "1px solid",
+            borderColor: alpha(theme.palette.error.main, 0.55),
+            color: getTintedTextColor(theme, theme.palette.error.main, 0.1),
+            bgcolor: alpha(theme.palette.error.main, 0.1),
+            whiteSpace: "nowrap",
+          }}
+        >
+          Negated
+        </Typography>
       ) : null}
     </Box>
   );
@@ -156,9 +116,7 @@ function SummaryItemRow({ item, rowKey, label, badgeColorByChipColor }) {
 
 SummaryItemRow.propTypes = {
   item: PropTypes.object.isRequired,
-  rowKey: PropTypes.string.isRequired,
   label: PropTypes.string,
-  badgeColorByChipColor: PropTypes.object.isRequired,
 };
 
 // The "+ N more" control. A real button so it works from the keyboard and reads out its effect.
@@ -199,7 +157,7 @@ FoldToggle.propTypes = {
 };
 
 // Values of one attribute (all of a cancer's Treatments) under a single heading with a count.
-function AttributeGroup({ block, sectionKey, accentColor, badgeColorByChipColor }) {
+function AttributeGroup({ block, accentColor }) {
   const [isOpen, setIsOpen] = useState(false);
   const listId = useId();
   const hiddenCount = Math.max(0, block.items.length - DETAIL_LIST_VISIBLE_LIMIT);
@@ -250,10 +208,8 @@ function AttributeGroup({ block, sectionKey, accentColor, badgeColorByChipColor 
         {shownItems.map((item, itemIndex) => (
           <SummaryItemRow
             key={`${block.key}-${itemIndex}`}
-            rowKey={`${sectionKey}-${block.key}-${itemIndex}`}
             item={item}
             label={String(item?.value ?? "").trim() || "\u2014"}
-            badgeColorByChipColor={badgeColorByChipColor}
           />
         ))}
       </Box>
@@ -263,13 +219,11 @@ function AttributeGroup({ block, sectionKey, accentColor, badgeColorByChipColor 
 
 AttributeGroup.propTypes = {
   block: PropTypes.object.isRequired,
-  sectionKey: PropTypes.string.isRequired,
   accentColor: PropTypes.string.isRequired,
-  badgeColorByChipColor: PropTypes.object.isRequired,
 };
 
 // A flat list that shows its first entries and folds the rest.
-function FoldedList({ items, sectionKey, noun, accentColor, badgeColorByChipColor }) {
+function FoldedList({ items, sectionKey, noun, accentColor }) {
   const [isOpen, setIsOpen] = useState(false);
   const listId = useId();
   const hiddenCount = Math.max(0, items.length - DETAIL_LIST_VISIBLE_LIMIT);
@@ -281,9 +235,7 @@ function FoldedList({ items, sectionKey, noun, accentColor, badgeColorByChipColo
         {shownItems.map((item, itemIndex) => (
           <SummaryItemRow
             key={`${sectionKey}-${itemIndex}`}
-            rowKey={`${sectionKey}-${itemIndex}`}
             item={item}
-            badgeColorByChipColor={badgeColorByChipColor}
           />
         ))}
       </Box>
@@ -308,10 +260,9 @@ FoldedList.propTypes = {
   sectionKey: PropTypes.string.isRequired,
   noun: PropTypes.string.isRequired,
   accentColor: PropTypes.string.isRequired,
-  badgeColorByChipColor: PropTypes.object.isRequired,
 };
 
-function SectionItems({ section, accentColor, badgeColorByChipColor }) {
+function SectionItems({ section, accentColor }) {
   // A cancer or tumor lists attributes, many with several values; a concept group is a flat list.
   const isAttributeSection = section.key.startsWith("cancer-");
   const blocks = useMemo(
@@ -326,7 +277,6 @@ function SectionItems({ section, accentColor, badgeColorByChipColor }) {
         sectionKey={section.key}
         noun={`findings in ${section.label}`}
         accentColor={accentColor}
-        badgeColorByChipColor={badgeColorByChipColor}
       />
     );
   }
@@ -341,16 +291,12 @@ function SectionItems({ section, accentColor, badgeColorByChipColor }) {
           <AttributeGroup
             key={block.key}
             block={block}
-            sectionKey={section.key}
             accentColor={accentColor}
-            badgeColorByChipColor={badgeColorByChipColor}
           />
         ) : (
           <SummaryItemRow
             key={block.key}
-            rowKey={`${section.key}-${block.key}`}
             item={block.items[0]}
-            badgeColorByChipColor={badgeColorByChipColor}
           />
         )
       )}
@@ -361,7 +307,6 @@ function SectionItems({ section, accentColor, badgeColorByChipColor }) {
 SectionItems.propTypes = {
   section: PropTypes.object.isRequired,
   accentColor: PropTypes.string.isRequired,
-  badgeColorByChipColor: PropTypes.object.isRequired,
 };
 
 function DetailPanel({ row, onPatientOpen }) {
@@ -496,33 +441,6 @@ function DetailPanel({ row, onPatientOpen }) {
   // Not the bars' selected color: green would read as a status on a plain label.
   const accentTone = theme.palette.primary.main;
   const accentColor = getTintedTextColor(theme, accentTone, 0.12);
-  const badgeColorByChipColor = {
-    error: {
-      borderColor: alpha(theme.palette.error.main, 0.55),
-      color: getTintedTextColor(theme, theme.palette.error.main, 0.1),
-      bgcolor: alpha(theme.palette.error.main, 0.1),
-    },
-    default: {
-      borderColor: alpha(theme.palette.text.primary, 0.24),
-      color: alpha(theme.palette.text.primary, 0.72),
-      bgcolor: alpha(theme.palette.text.primary, 0.06),
-    },
-    warning: {
-      borderColor: alpha(theme.palette.warning.main, 0.5),
-      color: getTintedTextColor(theme, theme.palette.warning.main, 0.1),
-      bgcolor: alpha(theme.palette.warning.main, 0.1),
-    },
-    info: {
-      borderColor: alpha(theme.palette.info.main, 0.5),
-      color: getTintedTextColor(theme, theme.palette.info.main, 0.1),
-      bgcolor: alpha(theme.palette.info.main, 0.1),
-    },
-    secondary: {
-      borderColor: alpha(theme.palette.secondary.main, 0.48),
-      color: getTintedTextColor(theme, theme.palette.secondary.main, 0.08),
-      bgcolor: alpha(theme.palette.secondary.main, 0.08),
-    },
-  };
 
   return (
     <Box
@@ -607,7 +525,6 @@ function DetailPanel({ row, onPatientOpen }) {
                 <SectionItems
                   section={section}
                   accentColor={accentColor}
-                  badgeColorByChipColor={badgeColorByChipColor}
                 />
               </Box>
             </Box>
