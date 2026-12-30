@@ -4118,6 +4118,7 @@ function FiltersViewContent() {
           onOpenPatientDocumentView={handleOpenPatientTab}
           onOpenFilterModal={handleOpenFilterModal}
           filterType="omop"
+          combinesSources={className === CANCER_CLASS && isCancerCardMerged}
           headerControl={className === CANCER_CLASS ? cancerSourceControl : null}
           labelColumnMaxShare={
             className === CANCER_CLASS && isCancerCardMerged ? CANCER_LABEL_COLUMN_MAX_SHARE : undefined
@@ -4510,6 +4511,10 @@ function FiltersViewContent() {
             />
             <FilterDetailModal
               open={Boolean(activeFilterDetail)}
+              combinesSources={Boolean(
+                activeFilterDetail &&
+                  mergedSourcesByCardKey[getFilterClassKey(activeFilterDetail.type, activeFilterDetail.className)]
+              )}
               headerControl={
                 activeFilterDetail?.type === "omop" && activeFilterDetail.className === CANCER_CLASS
                   ? cancerSourceControl

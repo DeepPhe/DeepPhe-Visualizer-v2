@@ -2,6 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
+import ConceptMarker from "../../components/ConceptMarker";
 import HorizontalBarFilter from "../../components/HorizontalBarFilter";
 import { barSwatchSx, totalBarSwatchSx } from "./barSwatch";
 
@@ -111,6 +112,12 @@ function ExampleCard({ id, onClose, fontScale = 1 }) {
           </Meaning>
           <Term>Total 75 of 214</Term>
           <Meaning>The rows added up. A patient with two of the values is counted in both.</Meaning>
+          <Term>(Cancer), (Tumor)</Term>
+          <Meaning>After a card&apos;s name: an attribute, a value DeepPhe gave to a cancer or tumor.</Meaning>
+          <Term>
+            <ConceptMarker />
+          </Term>
+          <Meaning>Beside a card&apos;s name: a concept, a term DeepPhe found in the notes.</Meaning>
         </Box>
       </Box>
     </Paper>
