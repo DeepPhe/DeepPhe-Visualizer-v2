@@ -298,15 +298,6 @@ function cancersSummary(options) {
   return buildRollup(rows, options);
 }
 
-// A derived attribute class, like the real API's: the score words DeepPhe matched in its HER2 Test
-// Results. One row per distinct word of a source value (split on ';' and trimmed).
-const HER2_IHC_SCORE = {
-  name: "HER2 IHC Score",
-  sourceAttributeName: "Test Results",
-  sourceClassUri: "HER2_sl_NeuStatus",
-  words: ["0", "1+", "2+", "3+"],
-};
-
 function attributesSummary(options) {
   const rows = [];
   eachPatient((patientId, patient) => {
@@ -346,37 +337,6 @@ function attributesSummary(options) {
             },
             patientId,
           });
-
-          if (attributeName === HER2_IHC_SCORE.sourceAttributeName && classUri === HER2_IHC_SCORE.sourceClassUri) {
-            const present = new Set(String(value.value ?? "").split(";").map((word) => word.trim()));
-            HER2_IHC_SCORE.words
-              .filter((word) => present.has(word))
-              .forEach((word) => {
-                rows.push({
-                  className: HER2_IHC_SCORE.name,
-                  key: JSON.stringify([
-                    HER2_IHC_SCORE.name,
-                    level,
-                    classUri,
-                    word,
-                    flag(value.negated),
-                    flag(value.uncertain),
-                    flag(value.historic),
-                  ]),
-                  value: classUri,
-                  valueText: word,
-                  fields: {
-                    attribute_name: HER2_IHC_SCORE.name,
-                    level,
-                    classUri,
-                    negated: flag(value.negated),
-                    uncertain: flag(value.uncertain),
-                    historic: flag(value.historic),
-                  },
-                  patientId,
-                });
-              });
-          }
         });
       });
     });
