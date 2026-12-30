@@ -578,11 +578,11 @@ async function captureEmbeddedPatientViewSeries(page) {
   });
 
   // Patient Summary minimum-confidence slider. Raise the threshold from its 0%
-  // default so the "N findings below X% confidence greyed out." message is in the shot.
+  // default so the line that counts the hidden findings is in the shot.
   await withCapture(page, {
     file: "35-patient-summary-confidence-slider.png",
     route: "/",
-    target: "Patient Summary confidence slider (findings greyed out)",
+    target: "Patient Summary confidence slider (findings hidden)",
     optional: true,
     run: async () => {
       const summaryCard = page
@@ -865,14 +865,6 @@ async function captureStandaloneSeries(page) {
 // rather than clicking — the same approach as activateFilterSelection.
 async function selectFilterValue(page, filterName, value) {
   const card = filterCardLocator(page, filterName);
-  // Some cards start folded under their section's "More cards" button, which names them.
-  if ((await card.count()) === 0) {
-    const moreCards = page.getByRole("button", { name: /More cards/ }).filter({ hasText: filterName }).first();
-    if (await waitForLocator(moreCards, 5000)) {
-      await moreCards.click();
-      await sleep(600);
-    }
-  }
   if (!(await waitForLocator(card, 10000))) {
     throw new Error(`${filterName} filter card not found`);
   }
@@ -1076,7 +1068,7 @@ async function captureGuidedExerciseSecondPatient(page) {
   await withCapture(page, {
     file: "65-exercise-negated-summary.png",
     route: "/",
-    target: "Patient Summary with negated and uncertain findings",
+    target: "Patient Summary with negated findings",
     optional: true,
     run: async () => {
       await gotoRoute(page, "/");

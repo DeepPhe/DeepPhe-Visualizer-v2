@@ -8,17 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Filter page**: new sections, with the cards of each in order of importance, from Demographics to
+  Possible Comorbidities. There are no more **More cards** buttons: every card is in view (#80)
+- **Filter page**: 23 types of concept that are rarely used to choose patients, such as Body Part and
+  General Qualifier, no longer have a card. They are still in the Document Viewer (#77)
+- **Clinical Course of Disease** and **Test Results** are one card each instead of two. A value is
+  listed once, and a patient who has it in either list is counted once (#78, #79)
+- **Cancer card**: lists the diagnoses from OMOP, the ones DeepPhe found in the notes, or both, with
+  each value's source marked. It replaces the Neoplasm card (#84)
+- The three combined cards need a matching dphe-data-api; with an older one the cards stay separate
+- **Filter page**: a **Sort** box in the toolbar sorts the values in every card, alphabetically or by
+  count, and reverses the order. Your browser remembers it. A card can still be sorted on its own in
+  its Filter Details dialog. Behavior, which used to start sorted by count, now follows the box too
 - **Filter page**: cancer values and tumor values are counted and filtered separately, and each card's
   title says which it shows, such as "Grade (Cancer)" and "Grade (Tumor)". Location, both Topography
   cards, Laterality, Grade and Test Results used to add the two together (#62). This needs a
   database loaded with the matching dphe-db-pipeline and dphe-data-api; with older ones the cards
   stay as they were
-- **Low confidence**: findings below the confidence level are a darker grey with a dashed outline, in
-  the Patient Summary and the Document Viewer, so they no longer look like historic or negated ones (#48)
-- **Document Viewer**: the concept list marks concepts below the confidence level the same way as the
-  text, and the legend names the mark (#52)
-- **Document Viewer**: a colored word that also belongs to a concept below the confidence level has
-  the dashed outline too, and its tooltip names that concept
+- **Low confidence**: findings below the confidence level no longer stand out. In the Document Viewer's
+  text they read as plain text. In its concept list and in the Patient Summary they are hidden, a line
+  says how many, and a button shows them and hides them again (#85). This replaces the grey boxes with
+  dashed outlines (#48, #52)
+- **Document Viewer**: the confidence filter always works by concept, so all mentions of a concept are
+  highlighted or none are. The **By Mention** option is gone, and the chart counts concepts (#86)
+- **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
+  same color as others, on the patient page and in an expanded row of the Selected Patients table. Every
+  finding is still listed, and "negated" stays (#49)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the
   nearest one, instead of opening whichever dot was on top
 - **Patient timelines**: an **Unlink** button beside either timeline's date slider lets each one zoom
@@ -50,13 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     is also the key to the two parts of each bar
   - A selected value stays in its place in a long card's list, so nothing moves when you pick
     one. The card names all of its selected values in a strip at the bottom, and grows to fit
-    it; click a value there to remove it
-  - A long list says how many values are below, and when the end is reached, on the same line as
-    the total
+    it; click a value there to remove it. Each has its count beside it (#82)
+  - A long list says how many of its values fit at once, such as "7 of 209 rows", on the same line
+    as the total (#81)
   - A long card shows seven rows before it scrolls, or fits all of them in when only one would be
     hidden, and no space is left blank between its list and its total
-  - The cards behind a section's **Concepts** button are now below its other cards, under a
-    **More cards** button that names them
 - **Selected Patients drawer**: starts as a slim bar, so a selection no longer covers the
   cards; click anywhere on the bar (or choose a tab) to open it, and again to fold it. It
   eases open and shut, remembers how you left it, and uses a chevron instead of the
@@ -69,8 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
+- **Filter page**: the patient dots no longer vanish for a moment right after the page appears
 - **Filter cards**: when you move to a value with the keyboard, its full label appears above the row
   instead of in the corner of the page
+- **Tooltips**: the text size buttons in the Accessibility menu, and in the Selected Patients table the
+  arrow that opens a row and the buttons that size a column, now show their names on hover and
+  keyboard focus (#18)
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and
   compact filter rows are large enough to click; concept highlights have an edge of 3:1 or better;
   long cards and long patient summaries can be scrolled from the keyboard, and keep the focus; and
@@ -113,6 +130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     expand arrows are 24 pixels wide
 
 ### Added
+- **Filter page**: an example card above the others explains each part of a card. Close it, and bring
+  it back with the **?** button in the toolbar (#83)
 - **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
   View: text size (filter cards only), high contrast and reduced motion, the WCAG
   conformance status, and links to the Accessibility Statement and to report a problem
@@ -121,10 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Filter page**: a "Unit of analysis: Patient" label beside the patient count, with an
   explanation on hover and focus and for screen readers
 - **Document Viewer**: selecting a concept outlines its mentions and chip in black
-  instead of filtering (nothing is selected when a document opens); mentions below the
-  confidence threshold stay in the text in grey and clickable; the viewer starts at 0%
-  confidence with its own threshold, separate from the Patient Summary slider; By Mention /
-  By Concept now drives the greying (and the histogram) using the concept's own confidence;
+  instead of filtering (nothing is selected when a document opens); the viewer starts at 0%
+  confidence with its own level, separate from the Patient Summary slider;
   the Group Filter also removes unchecked groups from the Concept List; each concept shows
   document and patient mention counts, concept confidence and group (tooltip and a scrollable
   detail under the list); overlapping mentions are all highlighted (the text is split at
@@ -154,7 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Patient demographics (gender, race, birth date) are filled from a bundled
   demographics asset when the API does not supply them
 - Minimum-confidence filter on the **Patient Summary** card: a header slider
-  (50–100%, in 5% steps) that hides findings below the chosen extraction
+  (0–100%, in 5% steps) that hides findings below the chosen extraction
   confidence, keeps findings that have no confidence score, and announces how
   many findings are hidden via an `aria-live` region
 - Collapse/expand controls on the **Cancer & Tumor Summary**, **Documents**, and
@@ -182,8 +199,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   columns without scrolling sideways. Improved and Alpha are unchanged
 
 ### Changed
-- **Patient Summary** in the patient view: findings below the confidence setting are greyed
-  out in place instead of removed, as in the Document Viewer. They still open their notes
 - **Feedback** is a button in the header bar of the Cohort Explorer and the Patient View.
   It no longer floats over the page
 - **Demographics** in the patient drawer is its own titled section, beside **Cancer and Tumor
@@ -270,10 +285,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Faster filter counting and patient-detail loading
 - **Document Viewer**: negated text has a red ⊘ instead of a small °, on every piece a negated
   mention covers; highlight, chip and legend colors are lighter, as in the original viewer
-- **Document Viewer**: By Concept is the default; the threshold moves in 1% steps; concepts are
+- **Document Viewer**: the confidence level moves in 1% steps; concepts are
   listed by family; a red ⊘ marks negated concepts; text of a switched-off group turns grey
-  instead of losing its highlight; overlapping mentions take the color of the highest confidence
-  in the active mode; the mention tooltip shows that confidence; tab, mode and group choices are
+  instead of losing its highlight; overlapping mentions take the color of the concept with
+  the highest confidence; the mention tooltip shows that confidence; tab and group choices are
   kept for the patient; clicking a mention or concept no longer scrolls the text
 
 ### Fixed
@@ -288,7 +303,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled only when it matches no patients under the other cards' filters; a failed count leaves the numerator
   blank instead of showing the full total; value hover text and accessible names spell out
   the count and how many patients selecting the value would add
-- **Document Viewer**: concepts that share mentions are counted in the By Concept histogram and
+- **Document Viewer**: concepts that share mentions are counted in the confidence chart and
   show their mention confidence; a picked fact no longer replaces a later selection when the next
   document opens; the concept tooltip no longer covers neighbouring concepts; concept and
   mention tooltips let clicks through to the text under them

@@ -16,7 +16,7 @@ describe("cards for one level of an attribute", () => {
     });
     const keysById = Object.fromEntries(sets.map((set) => [set.id, set.filters.map((filter) => filter.key)]));
     expect(keysById).toEqual({
-      "tumor-anatomy": ["Quadrant@tumor", "Laterality@cancer", "Laterality@tumor"],
+      "tumor-anatomy": ["Laterality@cancer", "Laterality@tumor", "Quadrant@tumor"],
       pathology: ["Grade@cancer", "Grade@tumor"],
     });
   });

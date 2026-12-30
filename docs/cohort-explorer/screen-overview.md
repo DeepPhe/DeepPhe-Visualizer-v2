@@ -26,6 +26,7 @@ Beside the title, a running count tells you the size of your cohort:
 | Control | What it does | Changes the cohort? |
 | --- | --- | --- |
 | **Home** | Returns to the Cohort Explorer. | No |
+| **How to read a card** (the **?** button) | Shows or hides an example card that explains each part of a filter card. Shown at first. | No |
 | **Bars behind dots** | Shows or hides the faint bar behind [patient dots](patient-dots.md). On at first. | No |
 | **Bar length** (the **%** button) | Switches what a full-length bar means: the card's largest value (at first), or all patients. See [Bar length](../customization/display-settings.md#bar-length). | No |
 | **Reset filters** | Clears all filter selections and related view state. See [what Reset filters does](selecting-filters.md#reset-filters). | Yes — clears it |
@@ -37,7 +38,7 @@ Only **Reset filters** affects your cohort. Everything else changes appearance o
 
 :::note What is remembered
 
-Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, and **bar length**.
+Your browser stores these display preferences between visits: **theme**, **Theme Builder** color changes, **text size**, **high contrast**, **reduced motion**, **bars behind dots**, **bar length**, whether the **example card** is shown, and the **source** chosen on the Cancer card.
 
 :::
 
@@ -45,24 +46,35 @@ Your browser stores these display preferences between visits: **theme**, **Theme
 
 Cards are grouped by subject. Common sections include:
 
-- Patient
-- Cancer Type & Primary Site
-- Tumor Anatomy
-- Staging & Disease Extent
-- Pathology & Grade
-- Molecular Markers & Biomarkers
+- Demographics
+- Cancer Major Attributes
+- Tumor Attributes
+- Staging and Disease Extent
+- Pathology and Grade
 - Clinical Status
-- Treatment & Interventions
+- Biomarkers
+- Treatments and Interventions
+- Possible Comorbidities
 
 Only sections present in the current dataset appear. See [Filter categories](../reference/filter-categories.md).
 
 ## Filter cards
 
-Each card shows the filter name, its values, a bar for relative frequency, and a patient count per value. A long card **scrolls internally** so it never pushes the rest of the page down, and it always ends on a whole row, so the last row you see is complete. The line under the list says how many values are out of view (**↓ 9 more**), or **End of list** when you reach the bottom, and gives the card's total. Where a neighboring column has free space, a long card grows into it, never taller than its own list, so space is not left empty while a card scrolls beside it. Its rows are then drawn slightly taller or shorter to fill the card exactly. Short cards keep their natural size. When you select values in a long card, a **Selected** strip at the bottom of the card names them, and the card grows to make room for it. Select the card header (**Details**) to open a larger, searchable, sortable list — see [Filter Details dialog](filter-details.md).
+Each card shows the filter name, its values, a bar for relative frequency, and a patient count per value. A long card **scrolls internally** so it never pushes the rest of the page down, and it always ends on a whole row, so the last row you see is complete. The line under the list says how many of its values fit at once (**↕ 7 of 209 rows**), so you know there is more to scroll to, and gives the card's total. Where a neighboring column has free space, a long card grows into it, never taller than its own list, so space is not left empty while a card scrolls beside it. Its rows are then drawn slightly taller or shorter to fill the card exactly. Short cards keep their natural size. When you select values in a long card, a **Selected** strip at the bottom of the card names them with their counts, and the card grows to make room for it. Select the card header (**Details**) to open a larger, searchable, sortable list — see [Filter Details dialog](filter-details.md).
 
 The **Total** at the bottom of a card adds up its counts. It can differ from the number of patients, and when it does the card says why: some patients have none of the values, some have more than one, or both.
 
-Some sections have more cards that start folded. The **More cards** button at the end of the section names them; select it to show or hide them.
+Some types of concept, such as body parts and general qualifiers, have no card here because they are rarely used to choose patients. They are still in the [Document Viewer](../explore-patient/document-viewer.md).
+
+### The Cancer card
+
+The Cancer card lists diagnoses from two sources: the **OMOP** record, and the ones DeepPhe found in the notes (**NLP**). Choose **OMOP**, **NLP (DeepPhe)** or **Both** at the top of the card. With both, each value starts with its source, OMOP's first. Point at a name that is cut off to read all of it.
+
+The choice changes the values listed, not your cohort. A value you selected stays selected and listed when you switch to the other source. Values of the two sources combine like any others in one card: a patient needs only one of them.
+
+### Combined cards
+
+**Clinical Course of Disease** and **Test Results** each combine what DeepPhe recorded for a cancer or tumor with the concepts it found in the notes. Each value is listed once, and a patient who has it in either list is counted once.
 
 DeepPhe gives some findings to a cancer and some to one of its tumors, and the two can differ. For example, a cancer can be Grade 3 while a tumor in it is Grade 2. A card shows one or the other, never both, and its title says which: **Grade (Cancer)** or **Grade (Tumor)**. The two cards count and filter separately. Selecting a value on each finds patients who match both.
 
