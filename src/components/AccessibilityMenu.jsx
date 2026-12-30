@@ -10,6 +10,7 @@ import {
   Popover,
   Stack,
   Switch,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import AccessibilityNewIcon from "@mui/icons-material/AccessibilityNew";
@@ -72,15 +73,17 @@ SettingSwitch.propTypes = {
 // reaching the limit doesn't throw keyboard focus out of the menu.
 function FontStepButton({ label, isAvailable, onStep, children }) {
   return (
-    <IconButton
-      size="small"
-      aria-label={label}
-      aria-disabled={!isAvailable}
-      onClick={isAvailable ? onStep : undefined}
-      sx={isAvailable ? undefined : { color: "action.disabled", cursor: "default" }}
-    >
-      {children}
-    </IconButton>
+    <Tooltip title={label}>
+      <IconButton
+        size="small"
+        aria-label={label}
+        aria-disabled={!isAvailable}
+        onClick={isAvailable ? onStep : undefined}
+        sx={isAvailable ? undefined : { color: "action.disabled", cursor: "default" }}
+      >
+        {children}
+      </IconButton>
+    </Tooltip>
   );
 }
 
