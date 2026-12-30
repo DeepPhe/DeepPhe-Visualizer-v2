@@ -97,6 +97,20 @@ describe("AccessibilityMenu", () => {
     expect(onChangeFontScale).toHaveBeenCalledWith(-1);
   });
 
+  it("names each text size button in a tooltip, at the limit too", async () => {
+    const panel = openMenu({ canDecreaseFontScale: true, canIncreaseFontScale: false, onChangeFontScale: jest.fn() });
+    for (const label of ["Decrease text size", "Increase text size"]) {
+      const button = panel.querySelector(`[aria-label="${label}"]`);
+      // eslint-disable-next-line no-await-in-loop
+      await act(async () => {
+        button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      });
+      const tooltips = [...document.querySelectorAll('[role="tooltip"]')];
+      expect(tooltips.map((tooltip) => tooltip.textContent)).toContain(label);
+    }
+  });
+
   it("leaves text size out where nothing would respond to it", () => {
     const panel = openMenu();
     expect(panel.querySelector('[aria-label="Text size"]')).toBeNull();
