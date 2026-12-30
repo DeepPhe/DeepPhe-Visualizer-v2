@@ -29,8 +29,10 @@ describe("ExampleCard", () => {
       "45",
       "of 118",
       "Total 75 of 214",
+      "(Cancer), (Tumor)",
+      "C",
     ]);
-    expect(section.querySelectorAll("dd")).toHaveLength(5);
+    expect(section.querySelectorAll("dd")).toHaveLength(7);
     unmount();
   });
 
