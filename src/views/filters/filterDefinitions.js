@@ -5,6 +5,7 @@ import { hasRollup } from "../rollup";
 import { FILTER_ENTRY_BY_TYPE_CLASS } from "../filterSets";
 import { FILTER_SORT_MODES } from "../../hooks/useFilterPagePreferences";
 import { ATTRIBUTE_NO_VALUE, ATTRIBUTE_NO_VALUE_DISPLAY_LABEL } from "../../constants/attributeValues";
+import { getNotDocumentedDisplayLabel, isNotDocumentedValue } from "../../constants/notDocumented";
 
 // Starts the values DeepPhe found, on a card that lists them beside OMOP's (see mergedCards.js).
 export const NLP_VALUE_PREFIX = "nlp:";
@@ -179,7 +180,8 @@ export function withCompactFilterLabels(rows, type, className, isCompact) {
 
   return rows.map((row) => {
     const fallbackLabel = String(row?.displayLabel || row?.label || "").trim();
-    if (!fallbackLabel) {
+    // "Not documented" is not one of the values that start with the prefix, such as "N" on N Stage.
+    if (!fallbackLabel || row.isNotDocumented) {
       return row;
     }
 
@@ -249,6 +251,9 @@ export function toDisplayInstanceValue(type, className, value) {
   }
   if (!rawValue) {
     return "";
+  }
+  if (isNotDocumentedValue(rawValue)) {
+    return getNotDocumentedDisplayLabel(rawValue);
   }
   if (normalizedType === "omop" && rawValue.startsWith(NLP_VALUE_PREFIX)) {
     return `${NLP_LABEL_PREFIX}${toDisplayInstanceValue("concepts", "Neoplasm", rawValue.slice(NLP_VALUE_PREFIX.length))}`;
@@ -450,7 +455,8 @@ export function filterRowsByQuery(data, searchQuery) {
     const displayLabel = String(row?.displayLabel || "")
       .trim()
       .toLowerCase();
-    const rawLabel = String(row?.label || "")
+    // The label of the "Not documented" row is a sentinel, not a name anybody would search for.
+    const rawLabel = String((!row?.isNotDocumented && row?.label) || "")
       .trim()
       .toLowerCase();
     return displayLabel.includes(query) || rawLabel.includes(query);

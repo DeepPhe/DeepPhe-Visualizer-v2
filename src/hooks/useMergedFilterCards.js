@@ -13,7 +13,7 @@ const NO_SOURCES = Object.freeze({});
  * cannot count over two classes (an older one) or the request fails, the cards stay separate.
  *
  * Takes and returns the results of useBatchDataLoader, plus `mergedSourcesByCardKey` for
- * resolveRequestFilters.
+ * resolveRequestFilters and `mergePlan`, from planMergedCards.
  */
 export function useMergedFilterCards({ omopData, attributeData, conceptData }) {
   const canPlan = [omopData, attributeData, conceptData].every((data) => !data.isLoading && !data.errorMessage);
@@ -73,5 +73,6 @@ export function useMergedFilterCards({ omopData, attributeData, conceptData }) {
     attributeData: { ...attributeData, ...merged?.dataByType.attributes },
     conceptData: { ...conceptData, ...merged?.dataByType.concepts, isLoading: conceptData.isLoading || isPending },
     mergedSourcesByCardKey: merged?.sourcesByCardKey || NO_SOURCES,
+    mergePlan: plan,
   };
 }

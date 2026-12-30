@@ -39,7 +39,7 @@ Both numbers count patients, each patient once. The numerator therefore never ex
 
 Hover a value for the same figures in words. On an unselected value in a card that already has a selection, the hover text also says how many patients selecting it as well would add, because values in one card combine with OR. A value that matches no patients under the other cards' filters is [disabled](selecting-filters.md#values-that-cant-add-anyone-are-disabled).
 
-The **Total** at the bottom of a card is the sum of its counts. A patient with two of the values is in it twice, and a patient with none isn't in it, so it can be higher or lower than the number of patients. The card says which of these applies.
+The **Total** at the bottom of a card is the sum of its counts. A patient with two of the values is in it twice, and a patient with none isn't in it (they are counted in the [Not documented](screen-overview.md#not-documented) row), so it can be higher or lower than the number of patients. The card says which of these applies.
 
 ## In the Selected Patients drawer
 

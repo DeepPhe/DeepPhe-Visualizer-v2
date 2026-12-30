@@ -14,7 +14,8 @@ import { normalizeFilterInstances } from "./filterDefinitions";
 // same semantics the server applies to the resolved `{ type, class, instances }`
 // filters produced by resolveRequestFilters, so feeding those resolved filters
 // in here reproduces the server's count. An `{ anyOf: [filters] }` item, for a card that combines two
-// classes, is the union of its filters.
+// classes, is the union of its filters. A `{ noneOf: [classes] }` item is everyone in the cohort, which
+// is every patient of an OMOP class, except the patients with any value in one of the classes.
 
 function normalizeIndexKey(value) {
   return String(value ?? "").trim();
@@ -79,7 +80,29 @@ export function indexCoversFilters(index, resolvedFilters) {
   }
   return (Array.isArray(resolvedFilters) ? resolvedFilters : [])
     .flatMap(getFilterParts)
+    .flatMap((part) => part?.noneOf || [part])
     .every((filter) => index.has(getFilterClassKey(filter?.type, filter?.class)));
+}
+
+const isOmopClassKey = (classKey) => classKey.startsWith(getFilterClassKey("omop", ""));
+
+const collectPatientIds = (classMaps) => {
+  const patientIds = new Set();
+  classMaps.forEach((classMap) =>
+    classMap.forEach((instanceSet) => instanceSet.forEach((patientId) => patientIds.add(patientId)))
+  );
+  return patientIds;
+};
+
+/** The patients with no value in any of the classes, or null when the index does not cover them all. */
+function computePatientsWithoutValue(classes, index) {
+  const classMaps = classes.map(({ type, class: className }) => index.get(getFilterClassKey(type, className)));
+  const cohort = collectPatientIds([...index.keys()].filter(isOmopClassKey).map((classKey) => index.get(classKey)));
+  if (cohort.size === 0 || classMaps.some((classMap) => !classMap)) {
+    return null;
+  }
+  collectPatientIds(classMaps).forEach((patientId) => cohort.delete(patientId));
+  return cohort;
 }
 
 /**
@@ -105,6 +128,14 @@ export function computeFilterPatientSet(resolvedFilters, index) {
   for (const filter of filters) {
     const unionSet = new Set();
     for (const part of getFilterParts(filter)) {
+      if (part?.noneOf) {
+        const withoutValue = computePatientsWithoutValue(part.noneOf, index);
+        if (withoutValue === null) {
+          return null;
+        }
+        withoutValue.forEach((patientId) => unionSet.add(patientId));
+        continue;
+      }
       const classMap = index.get(getFilterClassKey(part?.type, part?.class));
       if (!classMap) {
         return null;
