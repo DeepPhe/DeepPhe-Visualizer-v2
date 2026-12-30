@@ -1,9 +1,7 @@
 import {
   COLLAPSED_SECTIONS_STORAGE_KEY,
   buildCollapsibleSections,
-  getConceptGroupId,
   getHiddenCardKeys,
-  getSectionDrawState,
   readCollapseOverrides,
   readSectionColumns,
   resolveCollapsedSectionIds,
@@ -58,6 +56,7 @@ const filterSets = [
   },
   {
     id: "uncategorized-concepts",
+    defaultExpanded: false,
     filters: [
       { key: "Gene", type: "concepts" },
       { key: "Body Part", type: "concepts" },
@@ -66,33 +65,17 @@ const filterSets = [
 ];
 
 describe("buildCollapsibleSections", () => {
-  it("makes one section per set and a concept group for sets that mix concepts with other cards", () => {
-    const sections = buildCollapsibleSections(filterSets);
-    expect(sections.map((section) => section.id)).toEqual([
-      "demographics",
-      "cancer-type",
-      getConceptGroupId("cancer-type"),
-      "grade",
-      "uncategorized-concepts",
+  it("makes one section per id, holding the cards of every set with that id", () => {
+    expect(buildCollapsibleSections(filterSets)).toEqual([
+      { id: "demographics", defaultCollapsed: false, cardKeys: ["omop:RACE", "omop:GENDER"] },
+      {
+        id: "cancer-type",
+        defaultCollapsed: false,
+        cardKeys: ["omop:CANCER", "attributes:Histology", "concepts:Neoplasm"],
+      },
+      { id: "grade", defaultCollapsed: false, cardKeys: ["attributes:Grade"] },
+      { id: "uncategorized-concepts", defaultCollapsed: true, cardKeys: ["concepts:Gene", "concepts:Body Part"] },
     ]);
-    const cancerType = sections.find((section) => section.id === "cancer-type");
-    expect(cancerType.cardKeys).toEqual(["omop:CANCER", "attributes:Histology", "concepts:Neoplasm"]);
-    expect(sections.find((section) => section.id === getConceptGroupId("cancer-type")).cardKeys).toEqual([
-      "concepts:Neoplasm",
-    ]);
-  });
-
-  it("defaults to concepts collapsed and everything else open", () => {
-    const defaults = Object.fromEntries(
-      buildCollapsibleSections(filterSets).map((section) => [section.id, section.defaultCollapsed])
-    );
-    expect(defaults).toEqual({
-      demographics: false,
-      "cancer-type": false,
-      "cancer-type#concepts": true,
-      grade: false,
-      "uncategorized-concepts": true,
-    });
   });
 
   it("honours a set configured as not expanded by default", () => {
@@ -111,10 +94,7 @@ describe("resolveCollapsedSectionIds", () => {
   const sections = buildCollapsibleSections(filterSets);
 
   it("uses the default rule when nothing is saved", () => {
-    expect([...resolveCollapsedSectionIds(sections, {})].sort()).toEqual([
-      "cancer-type#concepts",
-      "uncategorized-concepts",
-    ]);
+    expect([...resolveCollapsedSectionIds(sections, {})]).toEqual(["uncategorized-concepts"]);
   });
 
   it("applies saved choices in both directions", () => {
@@ -122,60 +102,27 @@ describe("resolveCollapsedSectionIds", () => {
       grade: true,
       "uncategorized-concepts": false,
     });
-    expect([...collapsed].sort()).toEqual(["cancer-type#concepts", "grade"]);
+    expect([...collapsed].sort()).toEqual(["grade"]);
   });
 
   it("ignores saved ids that no longer exist and applies the default to sections that are new", () => {
     const collapsed = resolveCollapsedSectionIds(sections, { "gone-section": true, "gone#concepts": false });
     expect(collapsed.has("gone-section")).toBe(false);
-    expect([...collapsed].sort()).toEqual(["cancer-type#concepts", "uncategorized-concepts"]);
+    expect([...collapsed].sort()).toEqual(["uncategorized-concepts"]);
   });
 
   it("copes with a missing or malformed overrides object", () => {
-    expect(resolveCollapsedSectionIds(sections, null).size).toBe(2);
-    expect(resolveCollapsedSectionIds(sections, "x").size).toBe(2);
+    expect(resolveCollapsedSectionIds(sections, null).size).toBe(1);
+    expect(resolveCollapsedSectionIds(sections, "x").size).toBe(1);
   });
 });
 
-describe("getHiddenCardKeys and getSectionDrawState", () => {
+describe("getHiddenCardKeys", () => {
   const sections = buildCollapsibleSections(filterSets);
-
-  it("hides the concept cards of a collapsed concept group but not the set's other cards", () => {
-    const hidden = getHiddenCardKeys(sections, new Set(["cancer-type#concepts"]));
-    expect([...hidden]).toEqual(["concepts:Neoplasm"]);
-  });
 
   it("hides every card of a collapsed set", () => {
     const hidden = getHiddenCardKeys(sections, new Set(["cancer-type"]));
     expect([...hidden].sort()).toEqual(["attributes:Histology", "concepts:Neoplasm", "omop:CANCER"]);
-  });
-
-  it("returns what to draw for a set", () => {
-    const filters = [
-      { key: "Histology", type: "attributes" },
-      { key: "Neoplasm", type: "concepts" },
-    ];
-    const open = getSectionDrawState("cancer-type", filters, new Set());
-    expect(open.isSetCollapsed).toBe(false);
-    expect(open.isConceptGroupCollapsed).toBe(false);
-    expect(open.mainFilters.map((filter) => filter.key)).toEqual(["Histology"]);
-    expect(open.conceptFilters.map((filter) => filter.key)).toEqual(["Neoplasm"]);
-
-    const conceptsFolded = getSectionDrawState("cancer-type", filters, new Set(["cancer-type#concepts"]));
-    expect(conceptsFolded.isConceptGroupCollapsed).toBe(true);
-    expect(conceptsFolded.mainFilters.map((filter) => filter.key)).toEqual(["Histology"]);
-    // Still returned: the toggle names them.
-    expect(conceptsFolded.conceptFilters.map((filter) => filter.key)).toEqual(["Neoplasm"]);
-
-    const setFolded = getSectionDrawState("cancer-type", filters, new Set(["cancer-type"]));
-    expect(setFolded.isSetCollapsed).toBe(true);
-  });
-
-  it("has no concept group in a set of only concept cards", () => {
-    const filters = [{ key: "Neoplasm", type: "concepts" }];
-    const drawn = getSectionDrawState("cancer-type", filters, new Set());
-    expect(drawn.mainFilters).toEqual(filters);
-    expect(drawn.conceptFilters).toEqual([]);
   });
 });
 
