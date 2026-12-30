@@ -6,15 +6,17 @@ import {
 } from "../patientView/documentMentions";
 
 describe("documentMentions utilities", () => {
-  test("buildGroupColorByName uses fixed semantic colors with grey fallback", () => {
+  test("buildGroupColorByName colors a group by its family, grey when it has none", () => {
     const groupColorByName = buildGroupColorByName([
       { id: "c1", dpheGroup: "Neoplasm" },
+      { id: "c5", dpheGroup: "Mass" },
       { id: "c2", dpheGroup: "Imaging Device" },
       { id: "c3", dpheGroup: "Unexpected Group" },
       { id: "c4" },
     ]);
 
-    expect(groupColorByName.Neoplasm).toBe("#bbefc9");
+    expect(groupColorByName.Neoplasm).toBe("#c9fecc");
+    expect(groupColorByName.Mass).toBe(groupColorByName.Neoplasm);
     expect(groupColorByName["Imaging Device"]).toBe("#a796f5");
     expect(groupColorByName["Unexpected Group"]).toBe("#ebebeb");
     expect(groupColorByName.Unknown).toBe("#ebebeb");

@@ -957,6 +957,104 @@ describe("PatientDocumentViewerCard", () => {
     }
   });
 
+  describe("colors by family (#19)", () => {
+    // "left breast" is a Body Part whose "left" is also a Side: two groups of Anatomy.
+    function renderFamilies() {
+      const document = {
+        id: "doc-1",
+        name: "Clinical Note",
+        text: "Tumor in left breast.",
+        mentions: [
+          { id: "m-neoplasm", begin: 0, end: 5, confidence: 0.95 },
+          { id: "m-side", begin: 9, end: 13, confidence: 0.87 },
+          { id: "m-breast", begin: 9, end: 20, confidence: 0.6 },
+        ],
+      };
+      const concepts = [
+        { id: "c-neoplasm", name: "Tumor", dpheGroup: "Neoplasm", confidence: 95, mentionIds: ["m-neoplasm"] },
+        { id: "c-side", name: "Left", dpheGroup: "Side", confidence: 87, mentionIds: ["m-side"] },
+        { id: "c-breast", name: "Breast", dpheGroup: "Body Part", confidence: 60, mentionIds: ["m-breast"] },
+      ];
+      return renderComponent(<PatientDocumentViewerCard document={document} concepts={concepts} />);
+    }
+    const legendTexts = (container) =>
+      [
+        ...container.querySelectorAll('[aria-label="Concept group legend"] [role="listitem"]'),
+      ].map((entry) => entry.textContent);
+    const background = (element) => getComputedStyle(element).backgroundColor;
+
+    it("has one legend entry per family, naming its groups in the note that are on", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        expect(legendTexts(container)).toEqual(["Body Part, Side", "Neoplasm"]);
+
+        clickButton(container, "Group Filter");
+        const side = [...container.querySelectorAll('input[type="checkbox"]')].find(
+          (input) => input.closest("label").textContent === "Side"
+        );
+        act(() => side.click());
+        clickButton(container, "Concept List");
+        expect(legendTexts(container)).toEqual(["Body Part", "Neoplasm"]);
+      } finally {
+        unmount();
+      }
+    });
+
+    it("uses one color for a family in the text and in both concept groupings", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        const [tumor, left, breast] = mentionsIn(container);
+        expect(background(left)).toBe(background(breast));
+        expect(background(left)).not.toBe(background(tumor));
+
+        const chipColors = () =>
+          Object.fromEntries(
+            [...container.querySelectorAll(".MuiChip-root")].map((chip) => [
+              chip.textContent,
+              background(chip),
+            ])
+          );
+        const byLabel = chipColors();
+        expect(byLabel).toEqual({
+          "Tumor (1)": background(tumor),
+          "Left (1)": background(left),
+          "Breast (1)": background(breast),
+        });
+        clickButton(container, "By type");
+        expect(chipColors()).toEqual(byLabel);
+      } finally {
+        unmount();
+      }
+    });
+
+    it("draws a line between touching mentions of two groups with one color", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        const [tumor, left, breast] = mentionsIn(container);
+        expect([left.textContent, breast.textContent]).toEqual(["left", " breast"]);
+        expect(tumor.dataset.seam).toBeUndefined();
+        expect(left.dataset.seam).toBeUndefined();
+        expect(breast.dataset.seam).toBe("true");
+      } finally {
+        unmount();
+      }
+    });
+
+    it("names the group in a mention's label while its tooltip is closed", () => {
+      const { container, unmount } = renderFamilies();
+      try {
+        expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+        expect(mentionsIn(container).map((mention) => mention.getAttribute("aria-label"))).toEqual([
+          "Mention Tumor. Concept Tumor, Neoplasm",
+          "Mention left. Concept Left, Side. Concept Breast, Body Part",
+          "Mention  breast. Concept Breast, Body Part",
+        ]);
+      } finally {
+        unmount();
+      }
+    });
+  });
+
   it("marks a negated concept before its name and for screen readers", () => {
     const concepts = buildConceptPayload();
     concepts[0].negated = true;

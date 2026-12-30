@@ -2,51 +2,17 @@ import { toDisplayName } from "../displayNames";
 
 export const DEFAULT_GROUP_COLOR = "#e0e0e0";
 
-export const GROUP_COLOR_BY_NAME = {
-  // Anatomy
-  "Body Part": "#99E6E6",
-  "Lymph Node": "#bfefff",
-  Tissue: "#b2dfee",
-  "Body Fluid or Substance": "#add8e6",
-  Side: "#93ccea",
-  "Spatial Qualifier": "#9ac0cd",
-
-  // Device
-  "Imaging Device": "#785ef0",
-
-  // Finding
-  Finding: "#ffbcdd",
-  "Clinical Test Result": "#ffadc1",
-  "Gene Product": "#ff9ea4",
-  Gene: "#ff9ea4",
-  Position: "#CC9999",
-
-  // Disorder
-  "Quantitative Concept": "#33991A",
-  "Disease or Disorder": "#7fce94",
-  Neoplasm: "#96e7ac",
-  Mass: "#a8ffc0",
-
-  // Severity
-  "Disease Stage Qualifier": "#ef7c0c",
-  "Disease Grade Qualifier": "#ffa247",
-  "Generic TNM Finding": "#ff9731",
-  "Pathologic TNM Finding": "#ff8e20",
-  Behavior: "#ff8712",
-  Severity: "#ff7e00",
-
-  // Attribute
-  "Clinical Course of Disease": "#e5d815",
-  "Pathologic Process": "#ffef00",
-  "Disease Qualifier": "#ffdb00",
-  "Property or Attribute": "#ffc700",
-  "General Qualifier": "#ffbf00",
-  "Temporal Qualifier": "#ffab00",
-
-  // Intervention
-  "Pharmacologic Substance": "#b36cef",
-  "Chemo/immuno/hormone Therapy Regimen": "#da9cf5",
-  "Intervention or Procedure": "#ca99f4",
+// One color per family of concept groups: a note can show 20 groups, and that many colors cannot be
+// told apart. Drawn faded (fadeHighlightColor), any two of these differ clearly, also for
+// color-blind readers, and so do they and the greys; conceptFamilyColors.test.js checks it.
+export const GROUP_FAMILY_COLOR = {
+  Anatomy: "#218a9b",
+  Device: "#785ef0",
+  Finding: "#dd4e5a",
+  Disorder: "#acfdb1",
+  Severity: "#e09e41",
+  Attribute: "#ffe800",
+  Intervention: "#d49efa",
 };
 
 export const GROUP_FAMILY_BY_NAME = {
@@ -212,10 +178,21 @@ export function buildGroupColorByName(concepts = []) {
 
   return groupNames.reduce((accumulator, groupName) => {
     accumulator[groupName] = fadeHighlightColor(
-      GROUP_COLOR_BY_NAME[groupName] || DEFAULT_GROUP_COLOR
+      GROUP_FAMILY_COLOR[getGroupFamily(groupName)] || DEFAULT_GROUP_COLOR
     );
     return accumulator;
   }, {});
+}
+
+// One legend entry per family, in the order of `groupNames`, with the names of its groups. Groups
+// of no family share the default grey, so they share an entry too.
+export function buildLegendEntries(groupNames = []) {
+  const groupNamesByFamily = new Map();
+  groupNames.forEach((groupName) => {
+    const family = getGroupFamily(groupName);
+    groupNamesByFamily.set(family, [...(groupNamesByFamily.get(family) || []), groupName]);
+  });
+  return [...groupNamesByFamily].map(([family, names]) => ({ family, groupNames: names }));
 }
 
 function cleanIds(value) {
