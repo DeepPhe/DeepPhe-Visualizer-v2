@@ -4,11 +4,14 @@ import { Box, Tooltip } from "@mui/material";
 import { describeFilterRowCount } from "../../constants/uiExplanations";
 import { LEFT_PADDING, RIGHT_PADDING, formatCountLabel } from "./horizontalBarFilterModel";
 
+// A value in a folded group has no row, so its count is not known here.
+const hasCount = (row) => Number.isFinite(row.value);
+
 /**
  * The selected values of a long filter as chips. Each chip takes its value out of the filter when it
- * is clicked. The Details dialog uses them, with counts, once there are too many selections to show as
- * rows; it sets a fixed `height`. A card on the filter page puts them under its list, without counts
- * (the rows have them), and grows to fit them up to `maxHeight`.
+ * is clicked, and shows the same count as the value's row. The Details dialog uses them once there are
+ * too many selections to show as rows; it sets a fixed `height`. A card on the filter page puts them
+ * under its list and grows to fit them up to `maxHeight`.
  * Chips share the rows' `data-row-label`, so the chart finds one the same way it finds a row.
  */
 const SelectedValueChips = forwardRef(function SelectedValueChips(
@@ -18,7 +21,6 @@ const SelectedValueChips = forwardRef(function SelectedValueChips(
     height,
     maxHeight,
     caption = "",
-    showCounts = true,
     fontSize,
     countFontFamily,
     accentColor,
@@ -72,7 +74,11 @@ const SelectedValueChips = forwardRef(function SelectedValueChips(
             className="horizontal-bar-filter-row-overlay horizontal-bar-filter-selected-chip"
             data-row-label={row.label}
             aria-pressed="true"
-            aria-label={`${describeFilterRowCount(row.displayLabel, row.value, row.includedValue)} Selected.`}
+            aria-label={
+              hasCount(row)
+                ? `${describeFilterRowCount(row.displayLabel, row.value, row.includedValue)} Selected.`
+                : `${row.displayLabel}. Selected.`
+            }
             disabled={!onRemove}
             onClick={(event) => onRemove?.(event, row.label)}
             onKeyDown={(event) => {
@@ -118,7 +124,7 @@ const SelectedValueChips = forwardRef(function SelectedValueChips(
               >
                 {row.displayLabel}
               </Box>
-              {showCounts ? (
+              {hasCount(row) ? (
                 <Box
                   component="span"
                   sx={{
@@ -155,7 +161,6 @@ SelectedValueChips.propTypes = {
   height: PropTypes.number,
   maxHeight: PropTypes.number,
   caption: PropTypes.string,
-  showCounts: PropTypes.bool,
   fontSize: PropTypes.number.isRequired,
   countFontFamily: PropTypes.string,
   accentColor: PropTypes.string,

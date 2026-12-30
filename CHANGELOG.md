@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Filter page**: new sections, with the cards of each in order of importance, from Demographics to
+  Possible Comorbidities. There are no more **More cards** buttons: every card is in view (#80)
+- **Filter page**: 23 types of concept that are rarely used to choose patients, such as Body Part and
+  General Qualifier, no longer have a card. They are still in the Document Viewer (#77)
+- **Clinical Course of Disease** and **Test Results** are one card each instead of two. A value is
+  listed once, and a patient who has it in either list is counted once (#78, #79)
+- **Cancer card**: lists the diagnoses from OMOP, the ones DeepPhe found in the notes, or both, with
+  each value's source marked. It replaces the Neoplasm card (#84)
+- The three combined cards need a matching dphe-data-api; with an older one the cards stay separate
+- **Filter page**: a **Sort** box in the toolbar sorts the values in every card, alphabetically or by
+  count, and reverses the order. Your browser remembers it. A card can still be sorted on its own in
+  its Filter Details dialog. Behavior, which used to start sorted by count, now follows the box too
 - **Filter page**: cancer values and tumor values are counted and filtered separately, and each card's
   title says which it shows, such as "Grade (Cancer)" and "Grade (Tumor)". Location, both Topography
   cards, Laterality, Grade and Test Results used to add the two together (#62). This needs a
@@ -39,13 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     is also the key to the two parts of each bar
   - A selected value stays in its place in a long card's list, so nothing moves when you pick
     one. The card names all of its selected values in a strip at the bottom, and grows to fit
-    it; click a value there to remove it
-  - A long list says how many values are below, and when the end is reached, on the same line as
-    the total
+    it; click a value there to remove it. Each has its count beside it (#82)
+  - A long list says how many of its values fit at once, such as "7 of 209 rows", on the same line
+    as the total (#81)
   - A long card shows seven rows before it scrolls, or fits all of them in when only one would be
     hidden, and no space is left blank between its list and its total
-  - The cards behind a section's **Concepts** button are now below its other cards, under a
-    **More cards** button that names them
 - **Selected Patients drawer**: starts as a slim bar, so a selection no longer covers the
   cards; click anywhere on the bar (or choose a tab) to open it, and again to fold it. It
   eases open and shut, remembers how you left it, and uses a chevron instead of the
@@ -58,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **User guide**: new screenshots of the current app, and every page brought up to date with it
 
 ### Fixed
+- **Filter page**: the patient dots no longer vanish for a moment right after the page appears
 - **Filter cards**: when you move to a value with the keyboard, its full label appears above the row
   instead of in the corner of the page
 - **Accessibility**: eight WCAG 2.2 AA failures (#47, #67 to #73). Crowded patient dots, Event Timeline rows and
@@ -102,6 +113,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     expand arrows are 24 pixels wide
 
 ### Added
+- **Filter page**: an example card above the others explains each part of a card. Close it, and bring
+  it back with the **?** button in the toolbar (#83)
 - **Accessibility menu** in the toolbar of the Cohort Explorer and the standalone Patient
   View: text size (filter cards only), high contrast and reduced motion, the WCAG
   conformance status, and links to the Accessibility Statement and to report a problem
