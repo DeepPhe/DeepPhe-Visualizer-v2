@@ -39,7 +39,8 @@ Where available, it also shows the document **type** and **date**. For a Patient
 
 The **Concept List** tab lists the concepts found in the current note and drives the text highlights.
 
-- A **legend** maps each concept group to a color.
+- Each **family** of concept groups has one color, the same in the text, the concept list, the Group Filter and the confidence chart. Groups of no family, such as Organ System, are light grey.
+- A **legend** shows each color once, with the names of its groups in the note. To see which group a mention belongs to, hover it or move to it with the keyboard.
 - Each concept shows its **mention count** in the note.
 - Concepts are listed by **family** (Anatomy, Attribute, Device, Disorder, Finding, Intervention, Severity). **By label** shows one list; **By type** puts a heading on each family.
 - Select one or more concept **chips** to outline their mentions in the text; **Clear** removes the selection. The other concepts keep their colors.
@@ -47,6 +48,7 @@ The **Concept List** tab lists the concepts found in the current note and drives
 - A **negated** concept (recorded as absent) has a red **⊘** before its name, and its mentions in the text have one at their top right corner.
 - Hover a mention for its details — the **concept**, **group**, **concept confidence**, and its **negated**, **uncertain**, and **historic** status.
 - Where mentions overlap, the color is that of the one with the highest confidence.
+- A thin line separates touching mentions of two groups that share a color.
 
 ## Group Filter
 
