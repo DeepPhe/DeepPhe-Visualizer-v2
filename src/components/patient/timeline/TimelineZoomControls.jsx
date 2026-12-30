@@ -64,7 +64,14 @@ export default function TimelineZoomControls({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ mr: 0.15, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}
+        // As wide as "1600%", so zooming never changes the width of the header's controls.
+        sx={{
+          mr: 0.15,
+          minWidth: "5ch",
+          textAlign: "right",
+          fontVariantNumeric: "tabular-nums",
+          lineHeight: 1,
+        }}
       >
         {`${zoomPercent}%`}
       </Typography>

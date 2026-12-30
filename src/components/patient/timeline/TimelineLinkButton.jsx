@@ -10,9 +10,9 @@ import {
 } from "../../../constants/uiExplanations";
 
 /**
- * Unlinks the two patient timelines, and links them again. Each timeline's header has one, and both
- * show the same state. Outlined while unlinked, so the way back is easy to find. As wide as its
- * longer label in both states, so pressing it never rewraps the header and moves the chart.
+ * Unlinks the two patient timelines, and links them again. Each timeline has one beside its date
+ * slider (TimelineSliderLink), and both show the same state. Outlined while unlinked, so the way
+ * back is easy to find. As wide as its longer label in both states, so pressing it moves nothing.
  */
 export default function TimelineLinkButton({ isLinked, onToggle, testId = undefined }) {
   const [status, setStatus] = useState("");
