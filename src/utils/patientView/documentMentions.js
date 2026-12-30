@@ -224,8 +224,9 @@ function cleanIds(value) {
     .filter(Boolean);
 }
 
-// A concept's own confidence (0-1). Falls back to the highest confidence of its
-// mentions in the document when the concept carries none.
+// The one confidence (0-1) the confidence filter uses for a concept, in the text, the concept list
+// and the histogram: the concept's own. Its mentions' confidences are not used, except when the
+// concept carries none; then it is the highest of its mentions in the document.
 function resolveConceptConfidence(concept, highestMentionConfidence) {
   const raw = concept?.confidence;
   if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(Number(raw))) {
@@ -370,75 +371,27 @@ function toBucketIndex(confidence, bucketCount) {
   return Math.min(safeBucketCount - 1, Math.floor(normalizedConfidence * safeBucketCount));
 }
 
-export function buildConfidenceHistogram({
-  mentionRecords = [],
-  conceptRows = [],
-  bucketCount = 10,
-} = {}) {
+// Counts each concept of the document once, at the confidence the filter uses for it.
+export function buildConfidenceHistogram({ conceptRows = [], bucketCount = 10 } = {}) {
   const safeBucketCount = Math.max(1, Number(bucketCount) || 10);
-  const groupsInDocument = [
-    ...new Set(
-      normalizeArray(conceptRows)
-        .map((row) => String(row?.group || "").trim())
-        .filter(Boolean)
-    ),
-  ];
+  const rows = normalizeArray(conceptRows);
+  const getRowGroup = (row) => String(row?.group || "").trim() || "Unknown";
+  const groupsInDocument = [...new Set(rows.map(getRowGroup))];
 
   const buckets = Array.from({ length: safeBucketCount }, (_, index) => {
     const binStart = index / safeBucketCount;
     const binEnd = (index + 1) / safeBucketCount;
-    const bucketLabel = `${Math.round(binEnd * 100)}%`;
-    const byMention = {};
-    const byConcept = {};
-    groupsInDocument.forEach((groupName) => {
-      byMention[groupName] = 0;
-      byConcept[groupName] = 0;
-    });
-
     return {
-      bucket: bucketLabel,
+      bucket: `${Math.round(binEnd * 100)}%`,
       binStart,
       binEnd,
-      byMention,
-      byConcept,
+      conceptCounts: Object.fromEntries(groupsInDocument.map((groupName) => [groupName, 0])),
     };
   });
 
-  const highestMentionConfidenceByConceptId = new Map();
-
-  normalizeArray(mentionRecords).forEach((record) => {
-    const groupName = String(record?.group || "").trim() || "Unknown";
-    const bucketIndex = toBucketIndex(record?.confidence, safeBucketCount);
-    if (!buckets[bucketIndex].byMention[groupName]) {
-      buckets[bucketIndex].byMention[groupName] = 0;
-    }
-    buckets[bucketIndex].byMention[groupName] += 1;
-
-    // A mention can belong to several concepts; it counts for each of them.
-    const recordConfidence = normalizeConfidence(record?.confidence);
-    const conceptIds = cleanIds(record?.conceptIds?.length ? record.conceptIds : [record?.conceptId]);
-    conceptIds.forEach((conceptId) => {
-      const highest = highestMentionConfidenceByConceptId.get(conceptId) ?? 0;
-      highestMentionConfidenceByConceptId.set(conceptId, Math.max(highest, recordConfidence));
-    });
-  });
-
-  // By Concept counts every listed concept once, at its own confidence (the same value the
-  // text greying uses in that mode), or at its highest mention when it has none.
-  normalizeArray(conceptRows).forEach((row) => {
-    const conceptId = String(row?.conceptId || "").trim();
-    const confidence = Number.isFinite(row?.conceptConfidence)
-      ? row.conceptConfidence
-      : highestMentionConfidenceByConceptId.get(conceptId);
-    if (!conceptId || confidence === undefined) {
-      return;
-    }
-    const groupName = String(row?.group || "").trim() || "Unknown";
-    const bucketIndex = toBucketIndex(confidence, safeBucketCount);
-    if (!buckets[bucketIndex].byConcept[groupName]) {
-      buckets[bucketIndex].byConcept[groupName] = 0;
-    }
-    buckets[bucketIndex].byConcept[groupName] += 1;
+  rows.forEach((row) => {
+    const bucketIndex = toBucketIndex(row?.conceptConfidence, safeBucketCount);
+    buckets[bucketIndex].conceptCounts[getRowGroup(row)] += 1;
   });
 
   return buckets;
@@ -446,43 +399,49 @@ export function buildConfidenceHistogram({
 
 const EPSILON = 1e-9;
 
-// The concept that speaks for a mention of several concepts (colour, click, greying): one whose
-// group is on, in By Concept mode the one with the highest confidence, then the first in the data.
-function resolveDisplayOwner(owners, disabledGroupSet, confidenceMode) {
+// A concept exactly at the level is not below it.
+function isBelowLevel(confidence, minConfidence) {
+  return confidence < minConfidence - EPSILON;
+}
+
+// How a mention is drawn, best first.
+const COLORED = 0;
+const GROUP_OFF = 1;
+const BELOW_LEVEL = 2;
+
+function getOwnerStatus(owner, disabledGroupSet, minConfidence) {
+  if (isBelowLevel(owner.confidence, minConfidence)) {
+    return BELOW_LEVEL;
+  }
+  return disabledGroupSet.has(owner.group) ? GROUP_OFF : COLORED;
+}
+
+// The concept that speaks for a mention of several concepts (color, click): one at or above the
+// level whose group is on, then the one with the highest confidence, then the first in the data.
+function resolveDisplayOwner(owners, disabledGroupSet, minConfidence) {
   let best = null;
   owners.forEach((owner) => {
-    const groupOff = disabledGroupSet.has(owner.group);
+    const status = getOwnerStatus(owner, disabledGroupSet, minConfidence);
     const isBetter =
       !best ||
-      (best.groupOff && !groupOff) ||
-      (best.groupOff === groupOff &&
-        confidenceMode === "byConcept" &&
-        owner.confidence > best.confidence);
+      status < best.status ||
+      (status === best.status && owner.confidence > best.confidence);
     if (isBetter) {
-      best = { ...owner, groupOff };
+      best = { ...owner, status };
     }
   });
   return best;
 }
 
-// 0 = coloured, 1 = below the confidence threshold, 2 = its group is switched off.
-function getGreyLevel(record) {
-  if (record.groupOff) {
-    return 2;
-  }
-  return record.belowThreshold ? 1 : 0;
-}
-
-// Display order for mentions covering the same text: coloured before greyed, then higher
-// confidence in the active mode. Ties go to the concept later in the concept list, then to the
-// later mention, as in the original viewer.
+// Display order for mentions covering the same text: colored, then a switched-off group, then below
+// the level; within each, higher concept confidence first. Ties go to the concept later in the
+// concept list, then to the later mention, as in the original viewer.
 function compareCoveringMentions(left, right) {
-  const greyDifference = getGreyLevel(left) - getGreyLevel(right);
-  if (greyDifference !== 0) {
-    return greyDifference;
+  if (left.status !== right.status) {
+    return left.status - right.status;
   }
-  if (left.activeConfidence !== right.activeConfidence) {
-    return right.activeConfidence - left.activeConfidence;
+  if (left.conceptConfidence !== right.conceptConfidence) {
+    return right.conceptConfidence - left.conceptConfidence;
   }
   if (left.listRank !== right.listRank) {
     return right.listRank - left.listRank;
@@ -586,37 +545,13 @@ export function buildDocumentMentionData(document = {}, concepts = []) {
   };
 }
 
-// The concepts the list marks as below the confidence threshold. By Concept goes by the concept's own
-// confidence, as the text does. By Mention marks a concept when all of its mentions are below.
-function findConceptIdsBelowThreshold({ conceptRows, mentionRecords }, minConfidence, confidenceMode) {
-  const highestMentionByConceptId = new Map();
-  if (confidenceMode !== "byConcept") {
-    mentionRecords.forEach((record) => {
-      record.conceptIds.forEach((conceptId) => {
-        const highest = highestMentionByConceptId.get(conceptId) ?? 0;
-        highestMentionByConceptId.set(conceptId, Math.max(highest, record.confidence));
-      });
-    });
-  }
-  return new Set(
-    conceptRows
-      .filter(
-        (row) =>
-          (highestMentionByConceptId.get(row.conceptId) ?? row.conceptConfidence) <
-          minConfidence - EPSILON
-      )
-      .map((row) => row.conceptId)
-  );
-}
-
-// The mention's concepts that are below the threshold in the active mode, leaving out the ones
-// whose group is switched off.
-function getLowConceptLabels(record, minConfidence, confidenceMode, disabledGroupSet) {
+// The mention's concepts that are below the level, leaving out the ones whose group is off.
+function getLowConceptLabels(record, minConfidence, disabledGroupSet) {
   return record.owners
-    .filter((owner) => {
-      const confidence = confidenceMode === "byConcept" ? owner.confidence : record.confidence;
-      return !disabledGroupSet.has(owner.group) && confidence < minConfidence - EPSILON;
-    })
+    .filter(
+      (owner) =>
+        !disabledGroupSet.has(owner.group) && isBelowLevel(owner.confidence, minConfidence)
+    )
     .map((owner) => owner.label);
 }
 
@@ -625,7 +560,6 @@ export function buildMentionHighlightModel({
   concepts,
   mentionData = buildDocumentMentionData(document, concepts),
   minConfidence = 0,
-  confidenceMode = "byMention",
   disabledGroups = [],
   selectedConceptIds = [],
 } = {}) {
@@ -633,26 +567,25 @@ export function buildMentionHighlightModel({
   const selectedConceptIdSet = new Set(normalizeArray(selectedConceptIds));
   const hasConcepts = mentionData.conceptsInDocument.length > 0;
 
-  // Nothing is ever removed from the text: mentions of a switched-off group and mentions below
-  // the confidence threshold stay, greyed. Mentions of no concept are not highlighted (unless the
-  // document has no concepts at all). Selection never filters.
+  // The level works by concept, so all mentions of a concept are highlighted or none are. A mention
+  // whose concepts are all below it reads as plain text; one of a switched-off group is greyed.
+  // Mentions of no concept are not highlighted, unless the document has no concepts at all; then
+  // the level leaves them alone, because no list could say that they are hidden. Selection never
+  // filters.
   const displayRecords = mentionData.mentionRecords
     .filter((record) => record.owners.length > 0 || !hasConcepts)
     .map((record) => {
-      const owner = resolveDisplayOwner(record.owners, disabledGroupSet, confidenceMode);
-      const conceptConfidence = owner ? owner.confidence : record.conceptConfidence;
-      const activeConfidence =
-        confidenceMode === "byConcept" ? conceptConfidence : record.confidence;
+      const owner = resolveDisplayOwner(record.owners, disabledGroupSet, minConfidence);
       return {
         ...record,
         conceptId: owner ? owner.conceptId : record.conceptId,
         group: owner ? owner.group : record.group,
-        conceptConfidence,
-        activeConfidence,
+        conceptConfidence: owner ? owner.confidence : record.conceptConfidence,
         listRank: owner ? owner.listRank : -1,
-        groupOff: owner ? owner.groupOff : false,
-        belowThreshold: activeConfidence < minConfidence - EPSILON,
-        lowConceptLabels: getLowConceptLabels(record, minConfidence, confidenceMode, disabledGroupSet),
+        status: owner ? owner.status : COLORED,
+        groupOff: owner?.status === GROUP_OFF,
+        belowLevel: owner?.status === BELOW_LEVEL,
+        lowConceptLabels: getLowConceptLabels(record, minConfidence, disabledGroupSet),
       };
     });
 
@@ -669,18 +602,17 @@ export function buildMentionHighlightModel({
     if (isSelected && firstSelectedSegmentIndex < 0) {
       firstSelectedSegmentIndex = index;
     }
-    const greyLevel = getGreyLevel(segment.mention);
     return {
       ...segment,
       isSelected,
-      isGreyed: greyLevel > 0,
-      isBelowThreshold: greyLevel === 1,
-      // A coloured piece can also belong to concepts below the threshold. Its colour is that of
-      // the most certain one, so the others are named here for the mark, tooltip and label.
-      lowConceptLabels:
-        greyLevel === 0
-          ? [...new Set(segment.mentions.flatMap((mention) => mention.lowConceptLabels))]
-          : [],
+      isGreyed: segment.mention.groupOff,
+      // Every concept here is below the level: plain text.
+      isBelowLevel: segment.mention.belowLevel,
+      // A highlighted piece can also belong to concepts below the level, which do not color it.
+      // The tooltip and the label name them.
+      lowConceptLabels: segment.mention.belowLevel
+        ? []
+        : [...new Set(segment.mentions.flatMap((mention) => mention.lowConceptLabels))],
     };
   });
 
@@ -688,10 +620,10 @@ export function buildMentionHighlightModel({
     ...mentionData,
     segments,
     firstSelectedSegmentIndex,
-    conceptIdsBelowThreshold: findConceptIdsBelowThreshold(
-      mentionData,
-      minConfidence,
-      confidenceMode
+    conceptIdsBelowLevel: new Set(
+      mentionData.conceptRows
+        .filter((row) => isBelowLevel(row.conceptConfidence, minConfidence))
+        .map((row) => row.conceptId)
     ),
   };
 }

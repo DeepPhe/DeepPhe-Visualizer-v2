@@ -393,6 +393,10 @@ export async function getDeepPheEndpointList() {
 }
 
 const normalizeFilterCountFilter = (filterItem, index) => {
+  // Matches the patients that match any of the filters in it.
+  if (Array.isArray(filterItem?.anyOf)) {
+    return { anyOf: filterItem.anyOf.map((part) => normalizeFilterCountFilter(part, index)) };
+  }
   const normalizedType = String(filterItem?.type || "")
     .trim()
     .toLowerCase();
