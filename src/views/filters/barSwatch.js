@@ -7,8 +7,8 @@ const getBarColor = (theme) => theme.custom?.barFill || theme.palette.primary.ma
 /** A swatch in the color of a filter card's solid bar: the selected patients. */
 export const barSwatchSx = {
   display: "inline-block",
-  width: 18,
-  height: 12,
+  width: "1.125rem",
+  height: "0.75rem",
   mr: 0.625,
   borderRadius: "2px",
   verticalAlign: "-1px",

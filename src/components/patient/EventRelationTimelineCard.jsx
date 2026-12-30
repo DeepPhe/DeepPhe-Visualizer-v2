@@ -69,11 +69,11 @@ import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import useLinkedTimelineViewport from "../../hooks/useLinkedTimelineViewport";
 import useTimelinePlotWheel, { plotGeometryFromSvg } from "../../hooks/useTimelinePlotWheel";
 import {
-  COMPACT_TIMELINE_WIDTH,
   TIMELINE_CONTENT_PADDING_X,
   TIMELINE_PLOT_INSET,
+  getTimelineFrame,
 } from "../../constants/timelineFrame";
-import { PATIENT_VIEW_TYPE, getTimelineTypeScale } from "../../constants/patientViewTypography";
+import { TYPE, getTimelineTypeScale } from "../../constants/typography";
 import {
   SECTION_HEADER_SX,
   TIMELINE_HEADER_TITLE_ROW_SX,
@@ -86,11 +86,9 @@ import TimelineOverviewStrip from "./timeline/TimelineOverviewStrip";
 import TimelineSliderLink from "./timeline/TimelineSliderLink";
 import TimelineZoomControls from "./timeline/TimelineZoomControls";
 import { describeRelationBars } from "../../constants/uiExplanations";
+import { useTextScale } from "../../utils/textSize";
 
 const DEFAULT_CONTAINER_WIDTH = 1040;
-// Same sizes as the Patient Document Timeline (non-compact).
-const TIMELINE_TYPE = getTimelineTypeScale(false);
-const AXIS_FONT_SIZE = TIMELINE_TYPE.tickFont;
 // Lane-label weight used by the Patient Document Timeline.
 const ROW_LABEL_WEIGHT = 500;
 // Dash pattern that marks a negated span without relying on its red color.
@@ -776,17 +774,21 @@ export default function EventRelationTimelineCard({
       describeViewportRange(nextViewport, patientDomain.startDate, patientDomain.endDate),
   });
 
+  const textScale = useTextScale();
+  // Same sizes as the Patient Document Timeline.
+  const timelineType = getTimelineTypeScale(textScale);
+  const frame = getTimelineFrame(containerWidth, textScale);
   const layout = useMemo(
     () =>
       computeEventRelationTimelineLayout({
-        containerWidth,
+        containerWidth: frame.width,
         spans: visibleModel?.spans || [],
         domain: sharedDomain || patientDomain,
         collapsedGroups,
         showAgeAxis: Boolean(resolvedBirthDate),
         plotInsets: TIMELINE_PLOT_INSET,
       }),
-    [containerWidth, visibleModel, sharedDomain, patientDomain, collapsedGroups, resolvedBirthDate]
+    [frame.width, visibleModel, sharedDomain, patientDomain, collapsedGroups, resolvedBirthDate]
   );
 
   const { dimensions, mainX, domain, groups, uniqueDates } = layout;
@@ -991,13 +993,13 @@ export default function EventRelationTimelineCard({
         onChange={(event) => setViewMode(event.target.value)}
         sx={{
           fontSize: (theme) => theme.typography.caption.fontSize,
-          height: 24,
-          minWidth: 165,
+          height: "max(24px, 1.5rem)",
+          minWidth: "10.3125rem",
           bgcolor: "background.paper",
           "& .MuiNativeSelect-select": {
             py: 0,
-            height: 24,
-            lineHeight: "24px",
+            height: "max(24px, 1.5rem)",
+            lineHeight: "max(24px, 1.5rem)",
           },
           "& fieldset": { borderColor: colors.structureLine },
         }}
@@ -1024,13 +1026,13 @@ export default function EventRelationTimelineCard({
 
   const overviewLayout = computeOverviewStripLayout({ rowCount: overviewRows.length });
   // Below this width there is no room beside the strip, as on the document timeline.
-  const isCompact = dimensions.containerWidth < COMPACT_TIMELINE_WIDTH;
   const sliderLink = canToggleLink ? (
     <TimelineSliderLink
       isLinked={isLinked}
       onToggle={toggleLink}
       testId="event-timeline-link"
-      compact={isCompact}
+      compact={frame.compact}
+      scale={frame.scale}
       plotLeft={dimensions.marginLeft}
       stripTop={dimensions.overviewTop - dimensions.viewBoxTop}
       stripBandCenter={overviewLayout.bandTop + overviewLayout.bandHeight / 2}
@@ -1057,7 +1059,7 @@ export default function EventRelationTimelineCard({
               component="h2"
               variant="subtitle1"
               className="MuiCardHeader-title"
-              sx={{ fontWeight: 700, ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}) }}
+              sx={TYPE.panelTitle}
             >
               {sectionLabel}
             </Typography>
@@ -1188,16 +1190,16 @@ export default function EventRelationTimelineCard({
                         WebkitUserSelect: "none",
                         "& .main-ER-x-axis-top text, & .main-ER-x-axis-bottom text, & .overview-x-axis text": {
                           fontFamily: "inherit",
-                          fontSize: `${TIMELINE_TYPE.tickFont}px`,
+                          fontSize: `${timelineType.tickFont}px`,
                         },
                         "& .report_type_label, & .overview_label": {
                           fontFamily: "inherit",
-                          fontSize: `${TIMELINE_TYPE.rowLabelFont}px`,
+                          fontSize: `${timelineType.rowLabelFont}px`,
                           fontWeight: ROW_LABEL_WEIGHT,
                         },
                         "& .age_label, & .encounter_age, & .years_since_label": {
                           fontFamily: "inherit",
-                          fontSize: `${TIMELINE_TYPE.axisTitleFont}px`,
+                          fontSize: `${timelineType.axisTitleFont}px`,
                         },
                       }}
                     >
@@ -1258,7 +1260,7 @@ export default function EventRelationTimelineCard({
                           labelOffset={8}
                           lineColor={colors.axisLine}
                           textColor={colors.axisText}
-                          fontSize={AXIS_FONT_SIZE}
+                          fontSize={timelineType.tickFont}
                           className="main-ER-x-axis-top"
                         />
                         <TimelineAxis
@@ -1270,7 +1272,7 @@ export default function EventRelationTimelineCard({
                           labelOffset={15}
                           lineColor={colors.axisLine}
                           textColor={colors.axisText}
-                          fontSize={AXIS_FONT_SIZE}
+                          fontSize={timelineType.tickFont}
                           className="main-ER-x-axis-bottom"
                         />
                       </g>
@@ -1289,7 +1291,7 @@ export default function EventRelationTimelineCard({
                                 transform={`translate(${-TEXT.marginLeft}, ${getGroupCenterY(group)})`}
                                 dy="0.35em"
                                 textAnchor="end"
-                                fontSize={TIMELINE_TYPE.rowLabelFont}
+                                fontSize={timelineType.rowLabelFont}
                                 fontWeight={ROW_LABEL_WEIGHT}
                               >
                                 <LaneLabel text={`${group.key} (${group.spans.length}):`} />
@@ -1452,7 +1454,7 @@ export default function EventRelationTimelineCard({
                             y={AGE_AREA.height / 2}
                             dy=".5ex"
                             textAnchor="end"
-                            fontSize={TIMELINE_TYPE.axisTitleFont}
+                            fontSize={timelineType.axisTitleFont}
                           >
                             Patient Age
                           </text>
@@ -1465,7 +1467,7 @@ export default function EventRelationTimelineCard({
                                   y={AGE_AREA.height / 2}
                                   dy=".5ex"
                                   textAnchor="middle"
-                                  fontSize={TIMELINE_TYPE.axisTitleFont}
+                                  fontSize={timelineType.axisTitleFont}
                                   fill={colors.ageText}
                                 >
                                   {encounter.age}
@@ -1499,7 +1501,7 @@ export default function EventRelationTimelineCard({
                                   x={interior.x}
                                   y={AGE_AREA.height / 2}
                                   textAnchor="middle"
-                                  fontSize={TIMELINE_TYPE.axisTitleFont}
+                                  fontSize={timelineType.axisTitleFont}
                                   fill={colors.ageText}
                                 >
                                   {interior.age}
@@ -1519,7 +1521,7 @@ export default function EventRelationTimelineCard({
                           y={dimensions.overviewHeight / 2}
                           dy=".5ex"
                           textAnchor="end"
-                          fontSize={TIMELINE_TYPE.rowLabelFont}
+                          fontSize={timelineType.rowLabelFont}
                           fontWeight={ROW_LABEL_WEIGHT}
                         >
                           Date
@@ -1535,7 +1537,7 @@ export default function EventRelationTimelineCard({
                           domainStart={domain.startDate}
                           domainEnd={domain.endDate}
                           tickCount={resolveResponsiveTickCount(dimensions.svgWidth)}
-                          fontSize={AXIS_FONT_SIZE}
+                          fontSize={timelineType.tickFont}
                           clientToX={clientToPlotX}
                           labels={OVERVIEW_STRIP_LABELS}
                           testIdPrefix="event-timeline"

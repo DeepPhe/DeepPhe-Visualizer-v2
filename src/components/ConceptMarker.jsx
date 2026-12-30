@@ -23,7 +23,7 @@ export default function ConceptMarker({ sx = undefined }) {
         border: 1.5,
         borderColor: "currentColor",
         fontSize: "0.75em",
-        fontWeight: 800,
+        fontWeight: 700,
         lineHeight: 1,
         ...sx,
       }}

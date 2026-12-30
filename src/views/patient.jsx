@@ -41,6 +41,7 @@ import usePatientViewPresentation from "../hooks/usePatientViewPresentation";
 import { getSummaryDetailSections } from "../controllers/patientSummary";
 import { isRealDataDeployment } from "../config";
 import { applyHighContrast } from "./filters/filterAppearance";
+import { TYPE } from "../constants/typography";
 
 const DEFAULT_THEME_KEY = "govuk";
 
@@ -668,7 +669,7 @@ export default function PatientView() {
                   id="patient-page-title"
                   component="h1"
                   variant="subtitle1"
-                  sx={{ fontWeight: 800 }}
+                  sx={TYPE.pageTitle}
                 >
                   Patient View
                 </Typography>

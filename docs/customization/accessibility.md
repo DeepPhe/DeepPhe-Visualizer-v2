@@ -13,13 +13,13 @@ Select **Accessibility** in the toolbar of the Cohort Explorer or the standalone
 
 ![The Accessibility panel with text size, high contrast, reduce motion, conformance and links](../assets/screenshots/end-user/display-controls.png)
 
-- **Text size** — makes the text in the filter cards smaller or larger. To enlarge everything on the page, use your browser's zoom. The Patient View doesn't have this setting.
+- **Text size** — makes all text smaller or larger, from 75% to 150%, on every page. Rows, charts and both timelines grow to fit it. For text larger than 150%, use your browser's zoom as well.
 - **High contrast** — strengthens text, borders and focus outlines.
 - **Reduce motion** — turns off animation and transitions. The application also follows your operating system's reduced-motion preference.
 - **Conformance** — the WCAG level the Visualizer aims for and where it stands.
 - **Accessibility statement** and **Report a problem** — open in a new tab, so you keep your filters. Reports are public on GitHub, so don't include patient information. Installations that serve real patient data don't show the report link.
 
-The display settings are stored by your browser between visits, and they apply to both pages.
+The display settings are stored by your browser between visits, and they apply to every page.
 
 ## Keyboard navigation
 

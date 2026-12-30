@@ -37,11 +37,9 @@ import { useThemeBuilderState } from "../hooks/useThemeBuilderState";
 import { useMeasurementConvergenceGuard } from "../hooks/useMeasurementConvergenceGuard";
 import {
   CANCER_SOURCE,
-  FONT_SCALE_OPTIONS,
-  findClosestFontScaleIndex,
   useFilterPagePreferences,
 } from "../hooks/useFilterPagePreferences";
-import { getThemeByKey } from "../themes";
+import { createTypography, getThemeByKey } from "../themes";
 import {
   THEME_EDITOR_MENU_VALUE,
   buildThemeColorOverridePatch,
@@ -153,7 +151,6 @@ import {
   FONT_FAMILY_OPTIONS,
   applyHighContrast,
   getInitialFontFamilyKey,
-  getScaledCustomThemeValues,
 } from "./filters/filterAppearance";
 
 // Shared frozen empty array used as a stable fallback for per-card selection
@@ -298,7 +295,6 @@ function FiltersViewContent() {
     isDrawerExpanded: isPatientGridDockExpanded,
     setIsDrawerExpanded: setIsPatientGridDockExpanded,
     changeTheme,
-    changeFontScale,
     toggleHighContrast,
     toggleReducedMotion,
     toggleShowBarBehindDots,
@@ -342,25 +338,16 @@ function FiltersViewContent() {
     const selectedFontFamily = FONT_FAMILY_OPTIONS.find((option) => option.key === fontFamilyKey);
 
     if (selectedFontFamily?.stack) {
-      theme = createTheme(theme, {
-        typography: {
-          fontFamily: selectedFontFamily.stack,
-        },
-      });
+      // Each variant has its own copy of the typeface, so the whole typography is made again.
+      theme = createTheme({ ...theme, typography: createTypography(selectedFontFamily.stack) });
     }
 
     if (highContrast) {
       theme = applyHighContrast(theme);
     }
 
-    if (fontScale !== 1) {
-      theme = createTheme(theme, {
-        custom: getScaledCustomThemeValues(theme.custom || {}, fontScale),
-      });
-    }
-
     return theme;
-  }, [activeThemeColorPatch, fontFamilyKey, fontScale, highContrast, selectedBaseTheme]);
+  }, [activeThemeColorPatch, fontFamilyKey, highContrast, selectedBaseTheme]);
   useRenderCause("body", {
     activeTheme,
     selectedBaseTheme,
@@ -423,9 +410,9 @@ function FiltersViewContent() {
           }
         ),
         filterAreaWidth,
-        FILTER_SECTION_LANE_MIN_WIDTH_PX
+        FILTER_SECTION_LANE_MIN_WIDTH_PX * Math.max(1, fontScale)
       ),
-    [filterAreaWidth, isCompactDensity, isLgUp, isMdUp, isSmUp, isXlUp]
+    [filterAreaWidth, fontScale, isCompactDensity, isLgUp, isMdUp, isSmUp, isXlUp]
   );
   const custom = useMemo(() => activeTheme.custom || {}, [activeTheme.custom]);
   const initialLoadStartRef = useRef(
@@ -451,7 +438,6 @@ function FiltersViewContent() {
     [themeKey, changeTheme, openThemeBuilder]
   );
 
-  const handleFontScaleChange = changeFontScale;
   const handleHighContrastToggle = toggleHighContrast;
   const handleReducedMotionToggle = toggleReducedMotion;
   const handleShowBarBehindDotsToggle = toggleShowBarBehindDots;
@@ -3345,7 +3331,7 @@ function FiltersViewContent() {
           )
         : 0;
     const minimumMasonryColumnFootprint =
-      FILTER_CARD_MIN_WIDTH_PX + FILTER_PANEL_SPACING_PX;
+      FILTER_CARD_MIN_WIDTH_PX * Math.max(1, fontScale) + FILTER_PANEL_SPACING_PX;
     return capColumnsByWidth(
       columnCount,
       approxLaneContentWidth,
@@ -3617,13 +3603,9 @@ function FiltersViewContent() {
       },
     };
   };
-  const fontScaleIndex = findClosestFontScaleIndex(fontScale);
-  const canDecreaseFontScale = fontScaleIndex > 0;
-  const canIncreaseFontScale = fontScaleIndex < FONT_SCALE_OPTIONS.length - 1;
-  const fontScalePercentLabel = `${Math.round(fontScale * 100)}%`;
   const getToggleButtonSx = (isActive) => (theme) => ({
-    height: 32,
-    width: 32,
+    height: "2rem",
+    width: "2rem",
     border: "1px solid",
     borderColor: isActive ? theme.palette.primary.main : theme.palette.divider,
     borderRadius: 1,
@@ -4339,7 +4321,6 @@ function FiltersViewContent() {
       <Box
         sx={{
           minHeight: "100vh",
-          fontSize: fontScalePercentLabel,
           bgcolor: "background.default",
           background: custom.pageBgExtra
             ? `${custom.pageBgExtra}, ${activeTheme.palette.background.default}`
@@ -4356,10 +4337,6 @@ function FiltersViewContent() {
               selectedPatientCount={cohortSize}
               hasActiveFilters={hasSelections}
               isSelectedCountLoading={isCountLoading}
-              fontScalePercentLabel={fontScalePercentLabel}
-              canDecreaseFontScale={canDecreaseFontScale}
-              canIncreaseFontScale={canIncreaseFontScale}
-              onChangeFontScale={handleFontScaleChange}
               highContrast={highContrast}
               onToggleHighContrast={handleHighContrastToggle}
               reducedMotion={reducedMotion}

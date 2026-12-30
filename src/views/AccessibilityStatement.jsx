@@ -49,7 +49,7 @@ function ExternalToolCard({ title, href, description }) {
       }}
     >
       <CardContent sx={{ pb: "16px !important" }}>
-        <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+        <Typography component="h3" variant="subtitle1">
           {title}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1 }}>
@@ -151,8 +151,8 @@ export default function AccessibilityStatement() {
                 <FormControl
                   size="small"
                   sx={{
-                    minWidth: 130,
-                    height: 32,
+                    minWidth: "8.125rem",
+                    height: "2rem",
                     bgcolor: "background.paper",
                   }}
                 >
@@ -164,12 +164,12 @@ export default function AccessibilityStatement() {
                     onChange={(event) => changeTheme(event.target.value)}
                     label="Theme"
                     sx={{
-                      height: 32,
+                      height: "2rem",
                       "& .MuiSelect-select": { py: 0.5 },
                     }}
                   >
                     {THEME_OPTIONS.map((option) => (
-                      <MenuItem key={option.key} value={option.key} sx={{ fontSize: "0.8rem" }}>
+                      <MenuItem key={option.key} value={option.key}>
                         {option.label}
                       </MenuItem>
                     ))}
@@ -178,7 +178,7 @@ export default function AccessibilityStatement() {
               </Box>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography id="accessibility-title" component="h1" variant="h4" sx={{ fontWeight: 700 }}>
+                <Typography id="accessibility-title" component="h1" variant="h4">
                   Accessibility Statement
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mt: 1.25 }}>
@@ -188,7 +188,7 @@ export default function AccessibilityStatement() {
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Conformance Status
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 1.25 }}>
@@ -207,7 +207,7 @@ export default function AccessibilityStatement() {
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   WCAG 2.2 Audit Report
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 1.25 }}>
@@ -217,7 +217,7 @@ export default function AccessibilityStatement() {
                   spacing, target sizes and contrast measurements in Chromium, with 500 synthetic patients. This is a
                   self-assessment. It did not include a screen reader or other browsers.
                 </Typography>
-                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700, mt: 2 }}>
+                <Typography component="h3" variant="subtitle1" sx={{ mt: 2 }}>
                   Criteria not met ({UNMET_CRITERIA.length})
                 </Typography>
                 {UNMET_CRITERIA.length > 0 ? (
@@ -237,7 +237,7 @@ export default function AccessibilityStatement() {
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Measures Taken
                 </Typography>
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
@@ -259,14 +259,14 @@ export default function AccessibilityStatement() {
                   </li>
                   <li>
                     <Typography variant="body1">
-                      High contrast, reduced motion and filter-card text size settings, in the Accessibility menu
+                      Text size, high contrast and reduced motion settings for every page, in the Accessibility menu
                     </Typography>
                   </li>
                 </Box>
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Known Limitations
                 </Typography>
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
@@ -295,7 +295,7 @@ export default function AccessibilityStatement() {
                   boxShadow: "0 0 0 1px rgba(77,208,225,0.25) inset",
                 }}
               >
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Audit Your Experience
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
@@ -321,7 +321,7 @@ export default function AccessibilityStatement() {
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Feedback and Contact
                 </Typography>
                 <Typography variant="body1" sx={{ mt: 1.25 }}>
@@ -343,7 +343,7 @@ export default function AccessibilityStatement() {
               </Paper>
 
               <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}>
-                <Typography component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography component="h2" variant="h5">
                   Standards Reference
                 </Typography>
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>
@@ -379,7 +379,7 @@ export default function AccessibilityStatement() {
                 variant="outlined"
                 sx={{ p: { xs: 2, md: 3 }, borderColor: "divider" }}
               >
-                <Typography id="accessibility-pages-title" component="h2" variant="h5" sx={{ fontWeight: 700 }}>
+                <Typography id="accessibility-pages-title" component="h2" variant="h5">
                   All Pages
                 </Typography>
                 <Box component="ul" sx={{ pl: 2.5, mt: 1.25, mb: 0 }}>

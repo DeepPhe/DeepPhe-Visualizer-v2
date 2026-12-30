@@ -1,6 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { PATIENT_VIEW_TYPE } from "../../constants/patientViewTypography";
+import { TYPE } from "../../constants/typography";
 import usePatientViewPresentation from "../../hooks/usePatientViewPresentation";
 import {
   Box,
@@ -27,7 +27,7 @@ function DemographicItem({ label, value = "", capitalize = false, typeSteps = fa
           letterSpacing: 0.2,
           whiteSpace: "nowrap",
           flex: "0 0 auto",
-          ...(typeSteps ? PATIENT_VIEW_TYPE.fieldLabel : {}),
+          ...(typeSteps ? TYPE.label : {}),
         }}
       >
         {label}
@@ -38,7 +38,7 @@ function DemographicItem({ label, value = "", capitalize = false, typeSteps = fa
         sx={{
           fontWeight: 600,
           lineHeight: 1.12,
-          ...(typeSteps ? PATIENT_VIEW_TYPE.value : {}),
+          ...(typeSteps ? TYPE.value : {}),
           overflowWrap: "anywhere",
           minWidth: 0,
           ...(capitalize ? { textTransform: "capitalize" } : {}),
@@ -93,9 +93,7 @@ export default function PatientDemographicsCard({ patientData = null }) {
           variant="subtitle1"
           component="h2"
           sx={{
-            fontWeight: 800,
-            ...(isImproved ? PATIENT_VIEW_TYPE.panelTitle : {}),
-            fontSize: "0.95rem",
+            ...(isImproved ? TYPE.panelTitle : {}),
             letterSpacing: 0,
             whiteSpace: "nowrap",
           }}
@@ -106,7 +104,7 @@ export default function PatientDemographicsCard({ patientData = null }) {
           data-testid="patient-demographics-grid"
           sx={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 172px), 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr))",
             columnGap: 2.2,
             rowGap: 0.35,
             alignItems: "center",

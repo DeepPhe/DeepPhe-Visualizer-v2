@@ -19,6 +19,7 @@ import {
   STACKED_DOCUMENTS_EXPLANATION,
   STACKED_DOCUMENTS_KEY_LABEL,
 } from "../../../constants/uiExplanations";
+import { TYPE, typePx } from "../../../constants/typography";
 
 // Only where the header has no room for the names. The full name stays in the tooltip and in the
 // button's accessible name.
@@ -111,10 +112,13 @@ EpisodeKeyLabel.propTypes = {
   totalCount: PropTypes.number.isRequired,
 };
 
+// 18 by 20 px at 100% text size.
+const ICON_SIZE = { width: "1.125rem", height: "1.25rem", flexShrink: 0 };
+
 /** Two outlined dots, one above the other. Not filled, so they don't suggest an episode. */
 function StackedDocumentsIcon({ color }) {
   return (
-    <svg width={18} height={20} viewBox="-3 0 18 20" aria-hidden="true" focusable="false">
+    <svg style={ICON_SIZE} viewBox="-3 0 18 20" aria-hidden="true" focusable="false">
       <circle cx={6} cy={5} r={3.75} fill="none" stroke={color} strokeWidth={1.5} />
       <circle cx={6} cy={15} r={3.75} fill="none" stroke={color} strokeWidth={1.5} />
     </svg>
@@ -127,9 +131,9 @@ StackedDocumentsIcon.propTypes = { color: PropTypes.string.isRequired };
  *  as StackedDocumentsIcon, so pressing the button moves nothing. */
 function CollapsedStackIcon({ color }) {
   return (
-    <svg width={18} height={20} viewBox="0 0 18 20" aria-hidden="true" focusable="false">
+    <svg style={ICON_SIZE} viewBox="0 0 18 20" aria-hidden="true" focusable="false">
       <circle cx={9} cy={10} r={7.75} fill="none" stroke={color} strokeWidth={1.5} />
-      <text x={9} y={13} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={color}>
+      <text x={9} y={13} textAnchor="middle" fontSize={typePx(TYPE.badge)} fontWeight={700} fill={color}>
         n
       </text>
     </svg>
@@ -138,7 +142,7 @@ function CollapsedStackIcon({ color }) {
 
 CollapsedStackIcon.propTypes = { color: PropTypes.string.isRequired };
 
-const ITEM_SX = { gap: 0.375, minHeight: 24, px: 0.25, borderRadius: 0.75, flexShrink: 0 };
+const ITEM_SX = { gap: 0.375, minHeight: "max(24px, 1.5rem)", px: 0.25, borderRadius: 0.75, flexShrink: 0 };
 
 const focusRing = (theme) => `2px solid ${theme.palette.primary.main}`;
 
@@ -168,7 +172,7 @@ function EpisodeKeyItem({ episode, size, isHidden, onToggle, strokeColor, emptyC
       {isHidden && !isEmpty ? (
         <VisibilityOffOutlinedIcon
           aria-hidden="true"
-          sx={{ fontSize: 18, color: "text.secondary" }}
+          sx={{ fontSize: "1.125rem", color: "text.secondary" }}
         />
       ) : (
         <EpisodeMarkerIcon

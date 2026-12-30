@@ -3,6 +3,7 @@ import React from "react";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import { MONOSPACE_STACK } from "../../constants/typography";
 
 const MIN_TOOLTIP_TEXT_LENGTH = 25;
 
@@ -97,8 +98,10 @@ export function attributeColumnId(attributeName) {
   return `attribute:${attributeName}`;
 }
 
-export function createColumns({ onToggleRow }) {
-  return [
+export function createColumns({ onToggleRow, textScale = 1 }) {
+  // Wider for larger text, never narrower: the widths below are for 100%.
+  const widthScale = Math.max(1, textScale);
+  const columns = [
     {
       id: "expand",
       header: () => (
@@ -170,7 +173,7 @@ export function createColumns({ onToggleRow }) {
                 maxWidth: "100%",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
-                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                fontFamily: MONOSPACE_STACK,
               }}
             >
               {value}
@@ -314,4 +317,13 @@ export function createColumns({ onToggleRow }) {
       cell: ({ row }) => renderSummaryCell(row.original?.attributeSummaries?.[attributeName]),
     })),
   ];
+  return columns.map((column) => ({
+    ...column,
+    size: column.size * widthScale,
+    minSize: column.minSize * widthScale,
+    ...(column.maxSize ? { maxSize: column.maxSize * widthScale } : {}),
+    ...(column.meta?.stickyLeft
+      ? { meta: { ...column.meta, stickyLeft: column.meta.stickyLeft * widthScale } }
+      : {}),
+  }));
 }

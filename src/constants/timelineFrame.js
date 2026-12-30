@@ -22,4 +22,20 @@ export const TIMELINE_PLOT_INSET = Object.freeze({ left: 237, right: 26 });
 // The document chart sits in a box with a 1px border; the Event chart has none.
 export const DOCUMENT_CHART_BORDER_WIDTH = 1;
 
-export const COMPACT_TIMELINE_WIDTH = 620;
+const COMPACT_TIMELINE_WIDTH = 620;
+
+/**
+ * How a timeline follows the Text size setting. Over 100%, the chart is laid out in a narrower
+ * space (`width`) and drawn `scale` times larger, so that its text, markers, lanes and label
+ * column all grow together and a date stays at the same x in both timelines. Under 100% only the
+ * text gets smaller (getTimelineTypeScale).
+ * `compact` is the narrow layout; it starts earlier when the label column is wider.
+ */
+export function getTimelineFrame(containerWidth, textScale = 1) {
+  const scale = Math.max(1, textScale);
+  return {
+    scale,
+    width: containerWidth / scale,
+    compact: containerWidth < COMPACT_TIMELINE_WIDTH + (scale - 1) * TIMELINE_PLOT_INSET.left,
+  };
+}

@@ -48,7 +48,7 @@ export default function DefaultSortControl({ sortMode, onChangeSortMode = undefi
 
   const getButtonSx = (isActive) => [
     getToggleButtonSx(isActive),
-    { width: 26, height: 26, p: 0 },
+    { width: "max(24px, 1.625rem)", height: "max(24px, 1.625rem)", p: 0 },
     !isActive && { borderColor: "transparent" },
   ];
 
@@ -61,7 +61,7 @@ export default function DefaultSortControl({ sortMode, onChangeSortMode = undefi
         display: "inline-flex",
         alignItems: "center",
         gap: 0.25,
-        height: 32,
+        height: "2rem",
         pl: 1,
         pr: 0.25,
         border: 1,
@@ -85,12 +85,12 @@ export default function DefaultSortControl({ sortMode, onChangeSortMode = undefi
               aria-pressed={isActive}
               sx={getButtonSx(isActive)}
             >
-              <Icon sx={{ fontSize: 18 }} />
+              <Icon sx={{ fontSize: "1.125rem" }} />
             </IconButton>
           </Tooltip>
         );
       })}
-      <Box aria-hidden="true" sx={{ width: "1px", height: 18, bgcolor: "divider", mx: 0.25 }} />
+      <Box aria-hidden="true" sx={{ width: "1px", height: "1.125rem", bgcolor: "divider", mx: 0.25 }} />
       <Tooltip title={`Sorted ${DESCRIPTION_BY_MODE[sortMode]}. Click to reverse.`}>
         <IconButton
           size="small"
@@ -98,7 +98,7 @@ export default function DefaultSortControl({ sortMode, onChangeSortMode = undefi
           aria-label={isAscending ? "Sort direction: ascending" : "Sort direction: descending"}
           sx={getButtonSx(false)}
         >
-          {isAscending ? <ArrowUpwardIcon sx={{ fontSize: 18 }} /> : <ArrowDownwardIcon sx={{ fontSize: 18 }} />}
+          {isAscending ? <ArrowUpwardIcon sx={{ fontSize: "1.125rem" }} /> : <ArrowDownwardIcon sx={{ fontSize: "1.125rem" }} />}
         </IconButton>
       </Tooltip>
       <Box component="span" role="status" sx={visuallyHidden}>

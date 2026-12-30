@@ -18,7 +18,7 @@ export default function PatientSearchForm({
   return (
     <Paper elevation={0} sx={{ border: 1, borderColor: "divider", p: 1.5 }}>
       <Stack component="form" spacing={1.25} onSubmit={handleSubmit}>
-        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>
+        <Typography component="h2" variant="subtitle1">
           Patient Lookup
         </Typography>
         <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", alignItems: "flex-end" }}>

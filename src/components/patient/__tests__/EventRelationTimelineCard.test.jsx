@@ -10,7 +10,7 @@ import { THEME_OPTIONS, getThemeByKey } from "../../../themes";
 import { WCAG_AA_TEXT_CONTRAST, WCAG_UI_CONTRAST } from "../../../utils/colorContrast";
 import { resetStaticEventRelationTimelineCacheForTests } from "../../../clients/eventRelationTimeline";
 import { TIMELINE_PLOT_INSET } from "../../../constants/timelineFrame";
-import { getTimelineTypeScale } from "../../../constants/patientViewTypography";
+import { getTimelineTypeScale } from "../../../constants/typography";
 import PatientViewPresentationProvider from "../PatientViewPresentationProvider";
 
 // Composited panel background the timeline SVG sits on, per theme (the vapor
@@ -214,7 +214,7 @@ describe("EventRelationTimelineCard", () => {
         .join("\n");
       expect(css).not.toMatch(hardCoded);
 
-      const timelineType = getTimelineTypeScale(false);
+      const timelineType = getTimelineTypeScale();
       const svg = container.querySelector('svg[aria-label="Event relation timeline chart"]');
       expect(
         svg.querySelector(".report_type_label").getAttribute("font-size")

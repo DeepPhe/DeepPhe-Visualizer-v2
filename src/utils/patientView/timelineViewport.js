@@ -10,6 +10,7 @@
 // Pure functions only: no React, no DOM.
 
 import { resolveTicks } from "./timelineChartLayout";
+import { TYPE, typePx } from "../../constants/typography";
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 16;
@@ -366,7 +367,7 @@ export const LABEL_GAP = 8;
 const LABEL_EDGE_INSET = 6;
 
 /** Rough rendered width of a label. SVG text can't be measured in jsdom. */
-export function estimateLabelWidth(label, fontSize = 12) {
+export function estimateLabelWidth(label, fontSize = typePx(TYPE.caption)) {
   return String(label ?? "").length * Number(fontSize) * 0.58;
 }
 
@@ -381,7 +382,7 @@ export function resolveOverviewTicks({
   plotWidth,
   tickCount = 5,
   timeZone,
-  fontSize = 12,
+  fontSize = typePx(TYPE.caption),
   endLabelsOnly = false,
 }) {
   const ticks = resolveTicks(startDate, endDate, plotWidth, plotLeft, Math.max(2, tickCount), {
@@ -424,7 +425,7 @@ export function layoutHandleLabels({
   endLabel,
   plotLeft,
   plotWidth,
-  fontSize = 12,
+  fontSize = typePx(TYPE.caption),
   zoomed = true,
 }) {
   if (!zoomed) {
