@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Patient Summary**: the "historic" and "uncertain" labels are gone, and historic findings have the
   same color as others, on the patient page and in an expanded row of the Selected Patients table. Every
   finding is still listed, and "negated" stays (#49)
+- **Patient View**: opens with no document open, so the Document Viewer no longer covers the timelines.
+  The most recent document used to open by itself (#54)
 - **Patient dots**: a row whose dots would touch is a plain bar. In narrow cards such dots ran together
   into a white bar (#58)
 - **Patient dots**: where dots are close together, a click lists the row's patients, starting at the

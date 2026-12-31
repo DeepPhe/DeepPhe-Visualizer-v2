@@ -13,13 +13,12 @@ The **Document Viewer** shows the text of a source note and highlights the clini
 
 A note opens in the viewer when you:
 
-- open a patient (the **most recent** note opens automatically);
 - select a point on the [Patient Document Timeline](document-timeline.md);
 - select a [cancer or tumor fact](cancer-tumor-detail.md);
 - select an item in the [Patient Summary](patient-summary.md); or
 - select a **linked** note related to a fact.
 
-The viewer opens as a panel over the patient view. Close it with **×** or **Escape** to go back to the rest of the view. On a narrow screen the concept list sits above the note text, and has its own control to fold it away.
+No note is open when you open a patient, so nothing covers the timelines. The viewer opens as a panel over the patient view. Close it with **×** or **Escape** to go back to the rest of the view. On a narrow screen the concept list sits above the note text, and has its own control to fold it away.
 
 ## Where the document came from
 
@@ -27,7 +26,6 @@ The document's **episode** is under its name, with the marker it has on the time
 
 A **breadcrumb** line below that tells you how the current note was chosen. It names the source context — for example:
 
-- **Auto-selected · most recent document**;
 - **Timeline**;
 - **Cancer fact** or **Tumor fact**;
 - **Linked document**; or

@@ -27,7 +27,7 @@ import { TYPE } from "../constants/typography";
 
 /**
  * @typedef {Object} SelectionContext
- * @property {"auto"|"timeline"|"fact"|"related-document"|"summary"} source
+ * @property {"timeline"|"fact"|"related-document"|"summary"} source
  * @property {string|null} [documentType]   - report type, e.g. "NOTE"
  * @property {string|null} [documentDate]   - formatted date string, e.g. "2010/02/05"
  * @property {string|null} [categoryName]   - fact category, e.g. "Location"

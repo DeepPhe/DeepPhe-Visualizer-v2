@@ -777,13 +777,6 @@ function SelectionSummary({ context }) {
   };
 
   switch (context.source) {
-    case "auto":
-      push("Auto-selected", "muted");
-      push("most recent document", "muted");
-      if (context.documentType) push(formatDocumentType(context.documentType), "meta");
-      if (context.documentDate) push(formatDisplayDate(context.documentDate), "meta");
-      break;
-
     case "timeline":
       push("Timeline", "muted");
       if (context.documentType) push(formatDocumentType(context.documentType), "accent");
@@ -898,7 +891,7 @@ function SelectionSummary({ context }) {
 
 SelectionSummary.propTypes = {
   context: PropTypes.shape({
-    source: PropTypes.oneOf(["auto", "timeline", "fact", "related-document", "summary"]),
+    source: PropTypes.oneOf(["timeline", "fact", "related-document", "summary"]),
     documentType: PropTypes.string,
     documentDate: PropTypes.string,
     categoryName: PropTypes.string,
@@ -2502,7 +2495,7 @@ PatientDocumentViewerCard.propTypes = {
   confidenceThreshold: PropTypes.number,
   onConfidenceThresholdChange: PropTypes.func,
   selectionContext: PropTypes.shape({
-    source: PropTypes.oneOf(["auto", "timeline", "fact", "related-document", "summary"]),
+    source: PropTypes.oneOf(["timeline", "fact", "related-document", "summary"]),
     documentType: PropTypes.string,
     documentDate: PropTypes.string,
     categoryName: PropTypes.string,

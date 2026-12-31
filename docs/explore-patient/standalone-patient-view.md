@@ -21,7 +21,7 @@ Or select **Random** to load a randomly chosen patient — useful for demonstrat
 
 ## After a patient loads
 
-When the patient loads, the **most recent document is opened automatically** in the Document Viewer, so you start with the latest note.
+No document is open when the patient loads, so you start with the whole page in view. Select a document, a fact or a summary item to open its note in the Document Viewer.
 
 The standalone view shows:
 

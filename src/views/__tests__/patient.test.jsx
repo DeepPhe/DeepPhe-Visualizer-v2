@@ -213,11 +213,12 @@ describe("PatientView", () => {
       expect(rendered.container.textContent).toContain("Patient Document Timeline");
       expect(rendered.container.textContent).toContain("Event Timeline");
       expect(rendered.container.textContent).toContain("Patient Summary");
-      // The viewer heading shows the auto-selected document's name, so assert
-      // on the viewer's aria-live announcement instead of a static title.
-      expect(rendered.container.textContent).toContain("Document viewer opened: Doc 1");
-      expect(rendered.container.querySelector('[data-testid="patient-document-panel"]')).toBeNull();
-      expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).not.toBeNull();
+      // No document opens by itself: the viewer would cover the timelines (#54).
+      expect(rendered.container.textContent).not.toContain("Document viewer opened");
+      expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).toBeNull();
+      const getReportScope = () =>
+        rendered.container.querySelector('[data-testid="event-relation-scope"] option[value="current-report"]');
+      expect(getReportScope().disabled).toBe(true);
       expect(
         rendered.container.querySelector('svg[aria-label="Patient document timeline chart"]')
       ).not.toBeNull();
@@ -235,19 +236,28 @@ describe("PatientView", () => {
       ]);
 
       act(() => {
+        rendered.container
+          .querySelector(".patient-timeline-point")
+          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+      await waitFor(() => {
+        expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).not.toBeNull();
+      });
+      expect(rendered.container.textContent).toContain("Document viewer opened: Doc 1");
+
+      act(() => {
         document.body.querySelector('button[aria-label="Close document"]')
           .dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
       await waitFor(() => {
         expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).toBeNull();
       });
-      // That document opened by itself, so closing it has no button to return to.
+      // Nothing had the focus when it opened, so closing it has no button to return to.
       await waitFor(() => {
         expect(document.activeElement.textContent).toBe("Loaded patient: fake_patient1");
       });
       expect(document.title).toBe("fake_patient1, Patient View - DeepPhe Visualizer");
-      const scope = rendered.container.querySelector('[data-testid="event-relation-scope"]');
-      expect(scope.querySelector('option[value="current-report"]').disabled).toBe(false);
+      expect(getReportScope().disabled).toBe(false);
       expect(rendered.container.textContent).toContain("Current report: Doc 1");
       expect(rendered.container.textContent).not.toContain("Document viewer opened: Doc 1");
       act(() => {
@@ -299,7 +309,7 @@ describe("PatientView", () => {
 
       const input = rendered.container.querySelector('input[name="patient-id"]');
       expect(input?.value).toBe("fake_patient1");
-      expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).not.toBeNull();
+      expect(document.body.querySelector('[data-testid="patient-document-drawer"]')).toBeNull();
     } finally {
       rendered.unmount();
     }

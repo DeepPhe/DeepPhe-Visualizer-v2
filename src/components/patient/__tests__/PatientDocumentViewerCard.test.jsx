@@ -744,7 +744,7 @@ describe("PatientDocumentViewerCard", () => {
       <PatientDocumentViewerCard
         document={{ ...buildDocumentPayload(), episode: "unknown" }}
         concepts={buildConceptPayload()}
-        selectionContext={{ source: "auto", documentType: "unknown" }}
+        selectionContext={{ source: "timeline", documentType: "unknown" }}
       />
     );
 

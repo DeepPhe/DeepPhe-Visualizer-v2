@@ -47,7 +47,7 @@ const DEFAULT_THEME_KEY = "govuk";
 
 /**
  * @typedef {Object} SelectionContext
- * @property {"auto"|"timeline"|"fact"|"related-document"|"summary"} source
+ * @property {"timeline"|"fact"|"related-document"|"summary"} source
  * @property {string|null} [documentType]   - report type, e.g. "NOTE"
  * @property {string|null} [documentDate]   - formatted date string, e.g. "2010/02/05"
  * @property {string|null} [categoryName]   - fact category, e.g. "Location"
@@ -57,13 +57,6 @@ const DEFAULT_THEME_KEY = "govuk";
  * @property {number|null} [tumorIndex]     - 1-based position in cancer's tumor list
  * @property {number}      [documentCount]  - number of source documents for a summary item
  */
-
-function getMostRecentDocumentId(reportData = []) {
-  if (!Array.isArray(reportData) || reportData.length === 0) {
-    return "";
-  }
-  return String(reportData[reportData.length - 1]?.id || "").trim();
-}
 
 function toArray(value) {
   return Array.isArray(value) ? value : [];
@@ -388,17 +381,7 @@ export default function PatientView() {
       }
 
       setLoadedPatientId(result.patientData.patientId || normalizedPatientId);
-      const mostRecentId = getMostRecentDocumentId(result.timelineData.reportData);
-      const mostRecentReport = (result.timelineData.reportData || []).find(
-        (r) => String(r?.id || "").trim() === mostRecentId
-      );
-      setSelectedDocumentId(mostRecentId);
-      setIsDocumentDrawerOpen(Boolean(mostRecentId));
-      setSelectionContext({
-        source: "auto",
-        documentType: String(mostRecentReport?.type || "").trim() || null,
-        documentDate: String(mostRecentReport?.formattedDate || "").trim() || null,
-      });
+      // No document is opened: the viewer would cover the timelines.
       return result;
     },
     [loadPatient]
@@ -447,8 +430,9 @@ export default function PatientView() {
     [timelineData]
   );
 
-  // Closing the document that opened by itself has no button to give the focus back to, which drops
-  // it to the top of the page. Then it goes to the line that names the patient (WCAG 2.4.3).
+  // When what opened the document is gone by the time it closes, such as an item of a document picker,
+  // the focus would drop to the top of the page. Then it goes to the line that names the patient
+  // (WCAG 2.4.3).
   const loadedPatientRef = useRef(null);
   const wasDocumentOpenRef = useRef(false);
   useEffect(() => {

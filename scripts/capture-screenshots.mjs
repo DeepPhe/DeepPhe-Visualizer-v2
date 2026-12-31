@@ -648,11 +648,11 @@ function documentViewerCard(page) {
   return page.locator('.MuiCard-root:has([aria-label="Document viewer controls"])').first();
 }
 
-// The latest note opens by itself in a drawer over the page. Close it before a capture of the
-// page underneath, or the drawer is in the picture.
+// An open note is in a drawer over the page. Close it before a capture of the page underneath, or the
+// drawer is in the picture.
 async function closeDocumentDrawer(page) {
   const closeButton = page.getByRole("button", { name: "Close document" }).first();
-  if (await waitForLocator(closeButton, 4000)) {
+  if (await closeButton.isVisible().catch(() => false)) {
     await closeButton.click();
     await closeButton.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     await sleep(400);
@@ -760,6 +760,28 @@ async function captureStandaloneSeries(page) {
     return;
   }
 
+  // Patient Document Timeline chart (the normal date-positioned view).
+  await withCapture(page, {
+    file: "46-document-timeline.png",
+    route: "/patient",
+    target: "Patient Document Timeline chart",
+    optional: true,
+    run: async () => {
+      const timelineCard = page
+        .locator('.MuiCard-root:has(:text("Patient Document Timeline"))')
+        .first();
+      if (!(await waitForLocator(timelineCard, 6000))) {
+        throw new Error("Patient Document Timeline card not found");
+      }
+      await timelineCard.scrollIntoViewIfNeeded().catch(() => {});
+      await sleep(300);
+      await captureLocatorOrFallback(page, timelineCard, "46-document-timeline.png", false);
+    },
+  });
+
+  // No document opens by itself. If this fails, the Document Viewer captures report it.
+  await selectLatestTimelineDocument(page).catch((error) => console.warn(error.message));
+
   // Document Viewer — Concept List (default tab).
   await withCapture(page, {
     file: "42-document-viewer-concept-list.png",
@@ -817,25 +839,6 @@ async function captureStandaloneSeries(page) {
   });
 
   await closeDocumentDrawer(page);
-
-  // Patient Document Timeline chart (the normal date-positioned view).
-  await withCapture(page, {
-    file: "46-document-timeline.png",
-    route: "/patient",
-    target: "Patient Document Timeline chart",
-    optional: true,
-    run: async () => {
-      const timelineCard = page
-        .locator('.MuiCard-root:has(:text("Patient Document Timeline"))')
-        .first();
-      if (!(await waitForLocator(timelineCard, 6000))) {
-        throw new Error("Patient Document Timeline card not found");
-      }
-      await timelineCard.scrollIntoViewIfNeeded().catch(() => {});
-      await sleep(300);
-      await captureLocatorOrFallback(page, timelineCard, "46-document-timeline.png", false);
-    },
-  });
 
   // Cancer/Tumor fact selected, with the note it came from open beside it.
   await withCapture(page, {
@@ -919,11 +922,13 @@ async function scrollElementClearOfDrawer(page, locator, topMargin = 120) {
   await sleep(400);
 }
 
-// Open the most recent document of a given type from the patient timeline.
+// Open the most recent document from the patient timeline, of a given type or of the last type listed.
 // Points are rendered in date order, so the last match is the latest one.
-async function selectLatestTimelineDocument(page, typeLabel) {
+async function selectLatestTimelineDocument(page, typeLabel = "") {
   await closeDocumentDrawer(page);
-  const points = page.locator(`.patient-timeline-point[aria-label*="Type ${typeLabel}."]`);
+  const points = page.locator(
+    typeLabel ? `.patient-timeline-point[aria-label*="Type ${typeLabel}."]` : ".patient-timeline-point"
+  );
   const count = await points.count();
   if (count === 0) {
     throw new Error(`No "${typeLabel}" points on the document timeline`);
@@ -1734,6 +1739,10 @@ async function run() {
       target: "Filters overview",
       fallbackFullPage: false,
       run: async () => {
+        // The cards come after the heading, and the notes under their totals after the cards.
+        await page.locator(".horizontal-bar-filter-row").first().waitFor({ state: "visible" });
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await sleep(5000);
         await captureViewport(page, "02-filters-overview.png", false);
       },
     });
