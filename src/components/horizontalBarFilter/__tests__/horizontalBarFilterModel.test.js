@@ -1,7 +1,9 @@
 import {
   computeChartGeometry,
   createCustomSortIndexMap,
+  doPatientDotsFit,
   formatCountLabel,
+  getPatientDotStep,
   normalizeChartData,
   computeCardChipsLayout,
   computeListRowLayout,
@@ -455,5 +457,28 @@ describe("the Not documented row", () => {
 
   it("is not part of the total", () => {
     expect(sumRowCounts(rows)).toEqual({ total: 95, included: 4 });
+  });
+});
+
+describe("doPatientDotsFit", () => {
+  // Dots of radius 3 are 6 wide with a ring of 1.35, so they need more than 7.35 between centers.
+  it("is true until the next dot's ring would touch", () => {
+    expect(doPatientDotsFit(11, 8 + 10 * 7.4, 3)).toBe(true);
+    expect(doPatientDotsFit(11, 8 + 10 * 7.3, 3)).toBe(false);
+  });
+
+  it("is always true for one dot, and false for more where there is no room at all", () => {
+    expect(doPatientDotsFit(1, 0, 3)).toBe(true);
+    expect(doPatientDotsFit(2, 0, 3)).toBe(false);
+  });
+
+  it("needs more room for the larger dots of a larger text size", () => {
+    expect(doPatientDotsFit(11, 90, 3)).toBe(true);
+    expect(doPatientDotsFit(11, 90, 5)).toBe(false);
+  });
+
+  it("spreads the dots from one end of the track to the other", () => {
+    expect(getPatientDotStep(3, 108, 3)).toBe(50);
+    expect(getPatientDotStep(1, 108, 3)).toBe(0);
   });
 });

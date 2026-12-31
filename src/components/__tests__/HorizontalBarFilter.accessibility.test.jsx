@@ -128,6 +128,8 @@ describe("HorizontalBarFilter accessibility", () => {
   });
 
   it("gives a row of crowded dots one target that lists its patients (WCAG 2.5.8)", async () => {
+    // Wide enough for 20 dots side by side, but not for 20 targets.
+    const clientWidth = jest.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(500);
     const onOpenPatientDocumentView = jest.fn();
     const patientIds = Array.from({ length: 20 }, (_unused, index) => `P${index + 1}`);
     const { container, unmount } = renderFilter({
@@ -162,6 +164,7 @@ describe("HorizontalBarFilter accessibility", () => {
     fire(document.activeElement, "click");
     expect(onOpenPatientDocumentView).toHaveBeenCalledWith("P5");
     unmount();
+    clientWidth.mockRestore();
   });
 
   it("lets the keyboard scroll a long list of unavailable values (WCAG 2.1.1)", () => {

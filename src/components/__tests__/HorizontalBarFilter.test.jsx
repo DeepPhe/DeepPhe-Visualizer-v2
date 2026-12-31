@@ -185,32 +185,46 @@ describe("HorizontalBarFilter patient dots", () => {
     unmount();
   });
 
-  it("renders one dot per patient when count is at or below threshold", () => {
-    const patientIds = Array.from(
-      { length: 20 },
-      (_, index) => `PATIENT_${String.fromCharCode(65 + index)}`
-    );
-    const { container, unmount } = renderComponent(
-      <HorizontalBarFilter
-        title="Test"
-        data={[
-          {
-            label: "Group A",
-            displayLabel: "Group A",
-            value: 20,
-            patientIds,
-          },
-        ]}
-        inlinePatientIdsThreshold={20}
-      />
-    );
+  describe("with 20 patients in a row", () => {
+    let clientWidth;
+    beforeEach(() => {
+      clientWidth = jest.spyOn(Element.prototype, "clientWidth", "get");
+    });
+    afterEach(() => clientWidth.mockRestore());
 
-    const dots = container.querySelectorAll('circle[data-patient-dot="true"]');
-    const classDots = container.querySelectorAll("circle.horizontal-bar-filter-patient-dot");
-    expect(dots).toHaveLength(20);
-    expect(classDots).toHaveLength(20);
+    const renderRow = (width, props) => {
+      clientWidth.mockReturnValue(width);
+      const patientIds = Array.from({ length: 20 }, (_, index) => `PATIENT_${String.fromCharCode(65 + index)}`);
+      return renderComponent(
+        <HorizontalBarFilter
+          title="Test"
+          data={[{ label: "Group A", displayLabel: "Group A", value: 20, patientIds }]}
+          inlinePatientIdsThreshold={20}
+          {...props}
+        />
+      );
+    };
 
-    unmount();
+    it("renders one dot per patient where they fit", () => {
+      const { container, unmount } = renderRow(600);
+      expect(container.querySelectorAll('circle[data-patient-dot="true"]')).toHaveLength(20);
+      expect(container.querySelectorAll("circle.horizontal-bar-filter-patient-dot")).toHaveLength(20);
+      unmount();
+    });
+
+    it("renders a plain bar that selects the value where the dots would touch", async () => {
+      const onSelectionChange = jest.fn();
+      const { container, unmount } = renderRow(260, { onSelectionChange, showBarBehindDots: true });
+      expect(container.querySelectorAll('circle[data-patient-dot="true"]')).toHaveLength(0);
+      expect(container.querySelector(".horizontal-bar-filter-patient-strip")).toBeNull();
+      expect(container.querySelector(".horizontal-bar-filter-row-bar-behind-dots")).toBeNull();
+      const bar = container.querySelector(".horizontal-bar-filter-row-bar");
+      expect(Number(bar.getAttribute("width"))).toBeGreaterThan(0);
+      expect(bar.textContent).not.toContain("dot");
+      await clickAsync(container.querySelector(".horizontal-bar-filter-row-overlay"));
+      expect(onSelectionChange).toHaveBeenCalledWith(["Group A"]);
+      unmount();
+    });
   });
 
   it("does not render dots when patientIds are missing", () => {

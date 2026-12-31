@@ -24,6 +24,9 @@ import {
   getSelectedRowsInPickOrder,
   normalizeChartData,
   partitionRowsBySelection,
+  doPatientDotsFit,
+  getPatientDotRingWidth,
+  getPatientDotStep,
   shouldShowPatientDots,
   sortChartData,
   sumRowCounts,
@@ -1213,13 +1216,13 @@ function HorizontalBarFilter({
     const isSelected = selectedSet.has(row.label);
     const isDisabled = isRowDisabled(row);
 
-    const showPatientDots = shouldShowPatientDots(row, inlinePatientIdsThreshold);
-    const dotPatientIds = showPatientDots ? toDotPatientIds(row) : [];
+    const rowPatientIds = shouldShowPatientDots(row, inlinePatientIdsThreshold) ? toDotPatientIds(row) : [];
+    // Dots that would run together say nothing, so such a row is a plain bar, like one with more patients.
+    const showPatientDots =
+      rowPatientIds.length > 0 && doPatientDotsFit(rowPatientIds.length, barMaxWidth, dotRadius);
+    const dotPatientIds = showPatientDots ? rowPatientIds : [];
     const dotTrackStartX = barStartX + dotRadius + 1;
-    const dotTrackEndX = barStartX + barMaxWidth - dotRadius - 1;
-    const dotTrackRange = Math.max(0, dotTrackEndX - dotTrackStartX);
-    const dotStep =
-      dotPatientIds.length > 1 ? dotTrackRange / (dotPatientIds.length - 1) : 0;
+    const dotStep = getPatientDotStep(dotPatientIds.length, barMaxWidth, dotRadius);
     const patientsDescription = row.isNotDocumented
       ? "patients with no value documented"
       : `patients with ${row.displayLabel}`;
@@ -1597,7 +1600,7 @@ function HorizontalBarFilter({
                     // On a bar of the same color, a ring in the card's color keeps the dot visible.
                     stroke={showBarBehindDots ? patientDotHaloColor : rowFillColor}
                     strokeOpacity={showBarBehindDots ? 1 : patientDotStrokeOpacity}
-                    strokeWidth={Math.max(1, dotRadius * 0.45)}
+                    strokeWidth={getPatientDotRingWidth(dotRadius)}
                     data-patient-dot="true"
                     data-dot-key={`${row.label}-${patientId}`}
                     data-patient-id={patientId}

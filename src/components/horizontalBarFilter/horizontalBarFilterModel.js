@@ -62,6 +62,25 @@ export function shouldShowPatientDots(row, threshold) {
   return row.value > 0 && row.value <= threshold && row.patientIds.length > 0;
 }
 
+/** The ring around a patient dot, half of it outside the dot. */
+export const getPatientDotRingWidth = (dotRadius) => Math.max(1, dotRadius * 0.45);
+
+/** How far apart a row's dots are when they are spread over the bar's track. */
+export function getPatientDotStep(dotCount, trackWidth, dotRadius) {
+  return dotCount > 1 ? Math.max(0, trackWidth - 2 * (dotRadius + 1)) / (dotCount - 1) : 0;
+}
+
+/**
+ * Whether a row's dots can be told apart: no dot's ring touches the next one's. The rings are only drawn
+ * over a bar, but they count without it too, so that hiding the bars does not change which rows have dots.
+ */
+export function doPatientDotsFit(dotCount, trackWidth, dotRadius) {
+  return (
+    dotCount <= 1 ||
+    getPatientDotStep(dotCount, trackWidth, dotRadius) > 2 * dotRadius + getPatientDotRingWidth(dotRadius)
+  );
+}
+
 export function toDotPatientIds(row) {
   const safeCount = Math.max(0, Math.round(Number(row?.value) || 0));
   if (safeCount === 0) {

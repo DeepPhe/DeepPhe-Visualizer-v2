@@ -41,7 +41,7 @@ CSV export includes the **currently loaded page** only, after its search and sor
 
 ## Patient dots aren't showing
 
-Dots appear only for values representing **20 or fewer** patients **and** only when patient IDs are available. Larger values stay solid bars. See [Patient dots](../cohort-explorer/patient-dots.md).
+Dots appear only for values representing **20 or fewer** patients, only when patient IDs are available, and only where they fit in the row without touching. Other values are plain bars. To see the dots of a value that has none on a narrow card, open the card's **Details** dialog. See [Patient dots](../cohort-explorer/patient-dots.md).
 
 ## A patient section is missing
 

@@ -11,12 +11,13 @@ When a filter value represents a **small** group, the Visualizer draws one **dot
 
 ## When dots appear
 
-Dots appear only when **both** are true:
+Dots appear only when **all** of these are true:
 
-- the value represents **20 or fewer** patients, and
-- patient IDs are available for that value.
+- the value represents **20 or fewer** patients;
+- patient IDs are available for that value; and
+- the dots fit side by side in the row without touching.
 
-A value above the threshold stays a normal proportional bar. A faint bar behind the dots shows the scale. The **Bars behind dots** toolbar control hides or shows it, and your browser remembers the choice.
+Any other value is a plain bar, which you click to select the value. A narrow card fits fewer dots. The same value can have dots in the [Filter Details dialog](filter-details.md), where the rows are wider. A faint bar behind the dots shows the scale. The **Bars behind dots** toolbar control hides or shows it, and your browser remembers the choice.
 
 ## Hover a dot to preview a patient
 
